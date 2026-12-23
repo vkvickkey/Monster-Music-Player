@@ -556,6 +556,7 @@ object AudioPreferences {
         return isHiresOutputEnabled().not()
                 || isAaudioEnabled()
                 || isOboeEnabled()
+                || isOpenSlEnabled()
     }
 
     /**

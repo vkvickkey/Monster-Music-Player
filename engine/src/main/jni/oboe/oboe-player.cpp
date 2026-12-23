@@ -164,6 +164,10 @@ namespace {
                 builder.setAudioApi(oboe::AudioApi::OpenSLES);
             }
 
+            // Ask for room for twice the target queue; the platform may still give less.
+            builder.setBufferCapacityInFrames(static_cast<int32_t>(
+                    (static_cast<int64_t>(ctx->sampleRate) * ctx->targetMs * 2) / 1000));
+
             if (ctx->safeBufferMode) {
                 builder.setPerformanceMode(oboe::PerformanceMode::None)
                         ->setSharingMode(oboe::SharingMode::Shared);
@@ -646,6 +650,11 @@ Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeStop(
     std::unique_lock<std::timed_mutex> lock(ctx->streamMutex, kLockTimeout);
     if (!lock.owns_lock() || !ctx->stream) return;
 
+    // Pause and flush first so up to 200 ms of queued audio from the old position is
+    // dropped instead of played out (stop is only used by the seek/skip flush).
+    if (ctx->stream->pause(100'000'000LL) == oboe::Result::OK) {
+        ctx->stream->flush(100'000'000LL);
+    }
     const oboe::Result result = ctx->stream->requestStop();
     if (result != oboe::Result::OK) {
         OBOE_LOGW("nativeOboeStop: requestStop returned (%s)",

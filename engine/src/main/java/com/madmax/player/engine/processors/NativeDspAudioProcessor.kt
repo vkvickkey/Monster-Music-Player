@@ -565,6 +565,7 @@ class NativeDspAudioProcessor(
         if (isBypassedForBitPerfect) return
         val dsp = dspProcessor ?: return
         val preamp = preampLinearGain
+        syncOutputStages(dsp, force = false)
 
         // Direct outputs (USB DAC, AAudio) take float samples and pick their own word length,
         // so dither would only add noise here.

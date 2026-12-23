@@ -123,6 +123,9 @@ static AAudioStream *openAaudioStream(AaudioContext *ctx, aaudio_format_t *outFo
     AAudioStreamBuilder_setContentType(builder, AAUDIO_CONTENT_TYPE_MUSIC);
     AAudioStreamBuilder_setDirection(builder, AAUDIO_DIRECTION_OUTPUT);
     AAudioStreamBuilder_setErrorCallback(builder, aaudioErrorCallback, ctx);
+    // Ask for room for twice the target queue; the platform may still give less.
+    AAudioStreamBuilder_setBufferCapacityInFrames(builder, static_cast<int32_t>(
+            (static_cast<int64_t>(ctx->sampleRate) * ctx->targetMs * 2) / 1000));
 
     AAudioStream *stream = nullptr;
     if (ctx->safeBufferMode) {
@@ -655,6 +658,14 @@ Java_com_madmax_player_engine_processors_AAudioOutputProcessor_nativeAaudioStop(
     std::unique_lock<std::timed_mutex> lock(ctx->streamMutex, kLockTimeout);
     if (!lock.owns_lock() || !ctx->stream) return;
 
+    // Pause and flush first so up to 200 ms of queued audio from the old position is
+    // dropped instead of played out (stop is only used by the seek/skip flush).
+    if (AAudioStream_requestPause(ctx->stream) == AAUDIO_OK) {
+        aaudio_stream_state_t next = AAUDIO_STREAM_STATE_UNINITIALIZED;
+        AAudioStream_waitForStateChange(ctx->stream, AAUDIO_STREAM_STATE_PAUSING, &next,
+                                        100'000'000LL);
+        if (next == AAUDIO_STREAM_STATE_PAUSED) AAudioStream_requestFlush(ctx->stream);
+    }
     const aaudio_result_t result = AAudioStream_requestStop(ctx->stream);
     if (result != AAUDIO_OK) {
         AAUDIO_LOGW("nativeAaudioStop: requestStop returned (%d)", result);

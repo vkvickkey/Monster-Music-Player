@@ -18,11 +18,11 @@ object NaturalOrder {
         while (i < a.length && j < b.length) {
             val ca = a[i]
             val cb = b[j]
-            if (ca.isDigit() && cb.isDigit()) {
+            if (ca.isAsciiDigit() && cb.isAsciiDigit()) {
                 val startA = i
                 val startB = j
-                while (i < a.length && a[i].isDigit()) i++
-                while (j < b.length && b[j].isDigit()) j++
+                while (i < a.length && a[i].isAsciiDigit()) i++
+                while (j < b.length && b[j].isAsciiDigit()) j++
                 val numA = a.substring(startA, i).trimStart('0')
                 val numB = b.substring(startB, j).trimStart('0')
                 if (numA.length != numB.length) return numA.length - numB.length
@@ -40,4 +40,7 @@ object NaturalOrder {
         val rest = (a.length - i) - (b.length - j)
         return if (rest != 0) rest else tie
     }
+
+    /** Only 0-9 count as numbers; other scripts' digits sort as text so the order stays consistent. */
+    private fun Char.isAsciiDigit(): Boolean = this in '0'..'9'
 }

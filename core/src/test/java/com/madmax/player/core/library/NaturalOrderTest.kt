@@ -32,6 +32,21 @@ class NaturalOrderTest {
     }
 
     @Test
+    fun nonAsciiDigitsStayTransitive() {
+        // Arabic-Indic two, ASCII ten, letter a: must order consistently (no cycle).
+        val a = "\u0662"
+        val b = "10"
+        val c = "a"
+        val ab = NaturalOrder.compare(a, b) < 0
+        val bc = NaturalOrder.compare(b, c) < 0
+        val ac = NaturalOrder.compare(a, c) < 0
+        if (ab && bc) assertTrue("cycle: a<b<c but a>=c", ac)
+        // Full-width digits sort as plain text, so a list holding them sorts without throwing.
+        val names = (1..40).map { if (it % 3 == 0) "\uFF12$it" else if (it % 3 == 1) "$it" else "a$it" }
+        names.sortedWith(NaturalOrder.COMPARATOR)
+    }
+
+    @Test
     fun hugeDigitRunsDoNotOverflow() {
         assertTrue(NaturalOrder.compare("99999999999999999999999", "100000000000000000000000") < 0)
     }
