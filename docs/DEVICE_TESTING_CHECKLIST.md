@@ -283,3 +283,19 @@ General:
 - [ ] Lyrics server set to another LRCLIB-compatible address downloads from there; an invalid address is refused
 - [ ] Lyrics on Wi-Fi only: on mobile data no lyrics download; on Wi-Fi they do
 - [ ] A radio stream that refuses unknown players plays after setting its accepted User-Agent
+
+## 21. Glitch-free setting changes, decoder, OpenSL ES, mixes, folder sort (2026-12-23)
+
+Built and unit-tested only; none of this has been tried on a phone yet.
+
+Audio:
+- [ ] While a song plays, turn limiter, crossfeed, mono and dither on and off, change dither type, resampler quality and cutoff, on each output: AudioTrack, AAudio, Oboe, OpenSL ES. No click, crackle or gap
+- [ ] Output buffer Normal vs Low latency on Oboe and AAudio: scroll the settings fast while playing; Normal never crackles
+- [ ] Change Output Sink or Output buffer while playing: playback resumes at the same spot and only one stream plays
+- [ ] Output Sink = OpenSL ES: Audio Info shows "OpenSL ES (Oboe)"; Bluetooth connect/disconnect keeps playing
+- [ ] Decoder after updating from an older install shows Automatic; MP3/FLAC play with Android's decoder, APE/DSF/WavPack play through FFmpeg (Audio Info names the decoder)
+
+Library:
+- [ ] Mix size 200 on a big library: each mix holds 200 different songs; on a library of 30 songs Random Picks holds all 30 once; changing Mix size refreshes the mixes
+- [ ] A folder with tracks named 1–12 sorts 1, 2, … 10, 11, 12 in Folders, Folder Hierarchy and the folder page; Reversed gives 12 … 1
+- [ ] Folder Hierarchy sorted by "Number of songs (folders)": folders order by song count, the songs below by name
