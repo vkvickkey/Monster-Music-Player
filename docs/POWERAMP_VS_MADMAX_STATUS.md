@@ -115,8 +115,12 @@ pass. Latest build: both app versions build, 250 test runs, 0 failures.
 | Poweramp has | MadMax | Mark |
 |---|---|---|
 | Themes, accents, language, keep screen on, UI scale | Yes | ✅ 🟡 |
-| Poweramp-style player / library / settings look | Not yet (separate design round) | ⏳ |
-| Star ratings, custom player buttons | No | ⏳ |
+| Skin-style players: big art, left-aligned title, thin progress bar, format pill, 4-icon bottom bar | **New** "Full Art" and "Card" player styles (MadMax's own drawing; nothing copied from any skin) | 🟡 |
+| Library list with tinted icon tiles, settings with dividers, Audio menu with sub-screens | Yes | 🟡 |
+| Star ratings | Yes, on the Card player (tap to rate, tap again to clear; kept per song) | 🟡 |
+| Volume slider on the player | Yes, Card player (optional) | 🟡 |
+| Skin extras: 68 accent colours, font styles, navigation styles, linear EQ / spectrum, Material You | No | ⏳ |
+| Custom player buttons | No | ⏳ |
 | Launcher icon choice | No | ⏳ |
 | Skins | MadMax themes instead | ✖ (different system) |
 
@@ -156,6 +160,10 @@ Work in this order. Each step ends with a build, unit tests and the phone checkl
 - **Size:** 1–2 days of testing; fixes depend on what breaks.
 
 ### Step 1 — Poweramp-style look (player, library tabs, settings)
+- **Done so far (🟡):** Full Art and Card player styles, bottom bar, star ratings, volume slider,
+  library tiles, Audio settings menu (design: `superpowers/specs/2026-12-23-skin-style-player-design.md`).
+- **Still to do:** more accent colours and gradient packs, font styles, navigation styles,
+  linear equalizer with spectrum, Material You colours.
 - **Why:** your biggest request; today MadMax looks like its own app.
 - **How:** first a design round (mockups of the player, library tabs, settings list, to agree the look),
   then build screen by screen: player screen layout and buttons → library tab bar and list rows →

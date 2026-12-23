@@ -300,3 +300,18 @@ Library:
 - [ ] A folder with tracks named 1–12 sorts 1, 2, … 10, 11, 12 in Folders, Folder Hierarchy and the folder page; Reversed gives 12 … 1
 - [ ] Folder Hierarchy sorted by "Number of songs (folders)": folders order by song count, the songs below by name
 - [ ] Separate settings per output on: speaker set to OpenSL ES, wired headphones set to AAudio + Low latency. Plug and unplug while playing: Output Sink and Output buffer switch with the device, playback continues, and Audio Info names the right output
+
+## 22. Full Art and Card player styles (2026-12-23)
+
+Settings > Interface > Player interface: choose Full Art, then Card.
+
+- [ ] Full Art: artwork fills the top, title/artist/album left-aligned and readable over the background; format pill sits centred between the two times
+- [ ] Flat progress bar: drag moves the position smoothly; times update; a radio stream or a song with unknown length shows an empty bar and 0:00 without crashing
+- [ ] Bottom bar on both styles: Library closes the player, Equalizer opens the equalizer, Search opens search, the last icon opens the queue/song menu
+- [ ] Repeat and shuffle work from both styles; the old Simple, Faded and Carousel players still open and work
+- [ ] Switching style while music plays: the new style shows the same song, position and play state
+- [ ] A song with no artwork: the placeholder shows; nothing overlaps
+- [ ] Card: tap the 4th star, skip to another song and back: 4 stars again; tap the 4th star again: rating cleared; ratings survive an app restart and a full rescan
+- [ ] Card: queue position reads e.g. "12/340" and opens the queue
+- [ ] Card: turn on Volume slider on player; the slider moves media volume, and the hardware volume keys move the slider; turn it off and it disappears; on a device with fixed volume it never shows
+- [ ] Star ratings on player off: the stars disappear from the Card player
