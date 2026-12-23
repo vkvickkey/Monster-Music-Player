@@ -328,7 +328,7 @@ Open Audio Info (player menu, or Settings > Audio > Audio Info) while a song pla
 - [ ] Rate row: on the speaker with a 44.1 kHz song it can show `44.1 kHz → Android → 48 kHz`; on Bluetooth, USB DAC and bit-perfect it shows no Android step.
 - [ ] Flags: bit-perfect shows BIT_PERFECT NO_EQ NO_DVC; USB DAC shows EXCLUSIVE.
 - [ ] DSP score is 0 with EQ off, tone flat, no resampling; it goes up when EQ is on with boosts.
-- [ ] System effects: Settings > Audio > Focus/Playback > Allow system effects ON, output AudioTrack, then System Equalizer. With Dolby/the maker's EQ/Wavelet, its changes are heard in MadMax. Flags show SYSTEM_FX.
+- [ ] System effects: Settings > Audio > Playback > Allow system effects ON, output AudioTrack, then System Equalizer. With Dolby/the maker's EQ/Wavelet, its changes are heard in MadMax. Flags show SYSTEM_FX.
 - [ ] With Allow system effects OFF the same panel no longer changes MadMax's sound.
 - [ ] On AAudio, Oboe or USB DAC, SYSTEM_FX does not show and effects do not apply (expected).
 
