@@ -5,6 +5,7 @@ import android.widget.TextView
 import androidx.lifecycle.lifecycleScope
 import com.madmax.player.R
 import com.madmax.player.core.playback.PlayCountPolicy
+import com.madmax.player.core.library.MixSize
 import com.madmax.player.core.playback.QueuePolicy
 import com.madmax.player.decorations.popups.PopupMenuItem
 import com.madmax.player.decorations.popups.SharedScrollViewPopup
@@ -13,6 +14,7 @@ import com.madmax.player.decorations.toggles.MadMaxSwitch
 import com.madmax.player.enums.PreferenceType
 import com.madmax.player.models.Preference
 import com.madmax.player.models.SeekbarState
+import com.madmax.player.preferences.HomePreferences
 import com.madmax.player.preferences.LibraryPreferences
 import com.madmax.player.preferences.PlaybackPreferences
 import com.madmax.player.repository.repositories.PlaylistRepository
@@ -155,6 +157,12 @@ internal fun BasePreferenceFragment.buildLibraryPanel(): List<Preference> {
                 else R.string.queue_end_go_to_first)
             },
             PlaybackPreferences::getQueueEndAction, PlaybackPreferences::setQueueEndAction)
+
+    val mixSizePopup = choicePopup(
+            R.string.mix_size, R.string.mix_size_summary,
+            MixSize.CHOICES,
+            { getString(R.string.mix_size_songs, it) },
+            HomePreferences::getMixSize, HomePreferences::setMixSize)
 
     val playlistsHeader = Preference(type = PreferenceType.SUB_HEADER, title = R.string.playlists)
 
@@ -428,6 +436,7 @@ internal fun BasePreferenceFragment.buildLibraryPanel(): List<Preference> {
     preferences.add(confirmQueueReplacementToggle)
     preferences.add(playNextKeepOrderToggle)
     preferences.add(queueEndPopup)
+    preferences.add(mixSizePopup)
     preferences.addAll(libraryQueueExtraRows())
     preferences.add(playlistsHeader)
     preferences.add(playlistAddAtStartToggle)

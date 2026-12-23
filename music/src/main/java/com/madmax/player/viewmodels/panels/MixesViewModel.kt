@@ -1,10 +1,12 @@
 package com.madmax.player.viewmodels.panels
 
 import android.app.Application
+import android.content.SharedPreferences
 import android.util.Log
 import androidx.lifecycle.viewModelScope
 import com.madmax.player.R
 import com.madmax.player.extensions.viewmodels.WrappedViewModel
+import com.madmax.player.preferences.HomePreferences
 import com.madmax.player.repository.engines.OfflineRecommendationEngine
 import com.madmax.player.repository.models.Audio
 import com.madmax.player.repository.repositories.SongStatRepository
@@ -64,10 +66,11 @@ class MixesViewModel @Inject constructor(
             return@combine cachedMixes
         }
 
+        val size = HomePreferences.getMixSize()
         val newMixes = listOf(
-                Mix(MixType.RECOMMENDED, R.string.recommended, recommendationEngine.recommendOverallMix(library).map { it.audio }),
-                Mix(MixType.DISCOVER, R.string.discover, recommendationEngine.recommendDiscover(library).map { it.audio }),
-                Mix(MixType.RANDOM_PICKS, R.string.random_picks, recommendationEngine.recommendRandomPicks(library).map { it.audio })
+                Mix(MixType.RECOMMENDED, R.string.recommended, recommendationEngine.recommendOverallMix(library, size).map { it.audio }),
+                Mix(MixType.DISCOVER, R.string.discover, recommendationEngine.recommendDiscover(library, size).map { it.audio }),
+                Mix(MixType.RANDOM_PICKS, R.string.random_picks, recommendationEngine.recommendRandomPicks(library, size).map { it.audio })
         ).filter { it.songs.isNotEmpty() }
 
         appliedTrigger = trigger
@@ -81,6 +84,11 @@ class MixesViewModel @Inject constructor(
     /** Generates a fresh shuffle of every mix. */
     fun refresh() {
         refreshTrigger.value++
+    }
+
+    override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
+        super.onSharedPreferenceChanged(sharedPreferences, key)
+        if (key == HomePreferences.MIX_SIZE) refresh()
     }
 
     companion object {
