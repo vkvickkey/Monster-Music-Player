@@ -1,0 +1,207 @@
+# Poweramp vs MadMax — what's done, what's not, and the plan
+
+Date: 2026-12-23 · Branch: `feature/phase1-output-engine` · Poweramp was used only as a checklist
+(the decompiled APK in `D:\22\code\zmax\apk` and the build-893 settings article). No Poweramp code,
+text or artwork is copied.
+
+## How to read the marks
+
+| Mark | Means |
+|------|-------|
+| ✅ | MadMax already had it before our work |
+| 🟡 | We added it. It builds, its unit tests pass, but **nobody has tried it on a phone yet** |
+| ⏳ | Not done yet — see Part 2 for the plan |
+| ✖ | Not possible on Android for a normal app |
+
+Honest note: nothing marked 🟡 is proven until the phone checks in `DEVICE_TESTING_CHECKLIST.md`
+pass. Latest build: both app versions build, 250 test runs, 0 failures.
+
+---
+
+# Part 1 — The full comparison
+
+## 1. Sound engine (how the music is processed)
+
+| Poweramp has | MadMax | Mark |
+|---|---|---|
+| Own native audio engine | Media3/ExoPlayer + own native C++ effects engine | ✅ |
+| Float (32-bit) processing | Hi-Res Output (float) | ✅ |
+| 64-bit processing option | Not yet | ⏳ |
+| Resampler with quality and cutoff (97%) | Own resampler, 4 qualities, cutoff 90–99% | ✅ 🟡 |
+| SoX resampler choice | Not yet (own resampler instead) | ⏳ |
+| Dither: none + several types | 9 types incl. Shibata noise shaping | 🟡 |
+| Limiter, no clipping | Output limiter, now fades on/off | 🟡 |
+| Crossfeed, mono | Yes, now fade on/off over 20 ms (no clicks) | 🟡 |
+| No crackle when changing settings | Output buffer *Normal* (~0.2 s) by default + fades | 🟡 |
+| Gapless, crossfade, fade on pause/seek | Yes + rate switch between gapless tracks | ✅ 🟡 |
+| ReplayGain (track/album, preamp, untagged, prevent clipping) | Yes + Opus R128 tags | ✅ 🟡 |
+
+## 2. Decoding (which files play)
+
+| Poweramp has | MadMax | Mark |
+|---|---|---|
+| MP3, AAC, FLAC, Opus, Vorbis, WAV, AIFF, ALAC | Yes | ✅ |
+| Decoder choice | **Automatic** (Android first, FFmpeg when needed) — new default; Android; FFmpeg | 🟡 |
+| APE, WMA, TAK, WavPack, Musepack, TTA | Own FFmpeg demuxer | 🟡 |
+| DSD (DSF/DFF) to PCM, DoP, DSD remastering | Yes (DoP needs MadMax's USB driver) | 🟡 |
+| CUE sheets | Yes | 🟡 |
+| Tracker music (MOD/XM/IT/S3M) | No | ⏳ |
+
+## 3. Output (where the sound goes)
+
+| Poweramp has | MadMax | Mark |
+|---|---|---|
+| AudioTrack | Yes | ✅ |
+| OpenSL ES | **New** Output Sink choice (through Oboe) | 🟡 |
+| AAudio / low-latency path | AAudio and Oboe | ✅ 🟡 |
+| Buffer size per output (e.g. 60 ms × 2) | Output buffer Normal / Low latency (not ms × count) | 🟡 / ⏳ finer presets |
+| Different output engine per device (speaker vs headphones) | **New:** Output Sink + buffer saved per device | 🟡 |
+| Per-device settings (EQ, rate, No DVC, No Duck, visualizer delay…) | Yes | 🟡 |
+| Hi-Res sample rate: follow track, fixed, allowed rates | Yes + Auto-Configure | 🟡 |
+| 16/24/32-bit integer output | USB DAC only | 🟡 / ⏳ other outputs |
+| USB DAC exclusive / bit-perfect | Own USB driver (debug builds), Android 14 bit-perfect | 🟡 |
+| Vendor "Direct HD" tricks | No (hidden APIs, unsafe) | ✖ |
+| Bluetooth codec choice (LDAC/aptX) | Shown, not changeable | ✖ (system apps only) |
+| Chromecast | No | ✖ (needs Google's closed SDK) |
+
+## 4. Volume
+
+| Poweramp has | MadMax | Mark |
+|---|---|---|
+| Direct Volume Control (DVC) | Yes, + max boost, key step, smooth EQ | ✅ 🟡 |
+| No DVC headroom gain (−6 dB) | Yes, 0 to −12 dB, per device | 🟡 |
+| Bluetooth absolute volume shortcut | Opens Developer options, shows codec | 🟡 |
+| Volume panel / custom volume levels | No | ⏳ |
+
+## 5. Equalizer and effects
+
+| Poweramp has | MadMax | Mark |
+|---|---|---|
+| Graphic + parametric EQ, presets, AutoEq | Yes (up to 64 bands) | ✅ |
+| Bass / treble with frequency | Yes | 🟡 |
+| Tone Q / slope, AutoEq suggestions | No | ⏳ |
+| Reverb, stereo width, balance, tempo | Yes | ✅ |
+
+## 6. Audio Info
+
+| Poweramp has | MadMax | Mark |
+|---|---|---|
+| Processing chain (file → decoder → resampler → DSP → output) | Yes + fidelity score, meters, spectrogram; now names OpenSL ES | ✅ 🟡 |
+
+## 7. Library
+
+| Poweramp has | MadMax | Mark |
+|---|---|---|
+| Folders, songs, albums, artists, genres, years, composers | Yes | ✅ |
+| Folder hierarchy | Yes, **number-aware sorting now** (1, 2 … 10) | 🟡 |
+| Ignore The/A/An, hide Unknown | Yes | 🟡 |
+| Tag text encoding (fix garbled tags) | Yes, Auto + 15 sets | 🟡 |
+| Auto-scan when files change | No | ⏳ |
+| Track numbers in lists, join albums | No | ⏳ |
+| Mixes / smart lists | 3 mixes, **up to 200 songs** (Mix size setting) | 🟡 |
+
+## 8. Queue, playlists, shuffle
+
+| Poweramp has | MadMax | Mark |
+|---|---|---|
+| Play next, add to queue, queue-end action | Yes | 🟡 |
+| Playlists: import/export, duplicates, add at start | Yes | ✅ 🟡 |
+| Shuffle randomness | Yes | 🟡 |
+| Category shuffle (shuffle albums/folders) | No | ⏳ |
+| Resume each long track where you left it | Yes | 🟡 |
+
+## 9. Player screen and look (UI)
+
+| Poweramp has | MadMax | Mark |
+|---|---|---|
+| Themes, accents, language, keep screen on, UI scale | Yes | ✅ 🟡 |
+| Poweramp-style player / library / settings look | Not yet (separate design round) | ⏳ |
+| Star ratings, custom player buttons | No | ⏳ |
+| Launcher icon choice | No | ⏳ |
+| Skins | MadMax themes instead | ✖ (different system) |
+
+## 10. Notifications, headset, lock screen
+
+| Poweramp has | MadMax | Mark |
+|---|---|---|
+| Extra notification buttons | 2 extra slots (shuffle, repeat, favorite, ±10 s) | 🟡 |
+| Headset button double/triple press, hold | Yes | 🟡 |
+| Resume on reconnect, pause on screen off | Yes | 🟡 |
+| Own lock-screen player | Android's media controls instead | ✖ |
+| Notification colour | Android 13+ ignores it | ✖ |
+
+## 11. Lyrics, art, radio, other
+
+| Poweramp has | MadMax | Mark |
+|---|---|---|
+| LRC lyrics, offset, server, Wi-Fi only | Yes | ✅ 🟡 |
+| Synced lyrics inside MP3 tags (SYLT) | No | ⏳ |
+| Album art: embedded, folder, online | Yes (MusicBrainz) | ✅ |
+| Album art Wi-Fi only / HD | No online download limits yet | ⏳ |
+| Radio: user agent, redirects | Yes | 🟡 |
+| Scrobbling | Yes (broadcast to scrobbler apps) | 🟡 |
+| Settings backup / restore | Yes | 🟡 |
+| Update checker | No | ⏳ |
+
+---
+
+# Part 2 — Not done yet: the plan
+
+Work in this order. Each step ends with a build, unit tests and the phone checklist.
+
+### Step 0 — Test on a real phone (most important)
+- **Why:** about 120 rows above are 🟡. Until they're played on a phone, none are proven.
+- **How:** install `music-foss-debug.apk`, go through `DEVICE_TESTING_CHECKLIST.md` (sections 1–21),
+  note every failure, fix it, then turn rows into ✅.
+- **Size:** 1–2 days of testing; fixes depend on what breaks.
+
+### Step 1 — Poweramp-style look (player, library tabs, settings)
+- **Why:** your biggest request; today MadMax looks like its own app.
+- **How:** first a design round (mockups of the player, library tabs, settings list, to agree the look),
+  then build screen by screen: player screen layout and buttons → library tab bar and list rows →
+  settings rows and sub-menus → colours/theme.
+- **Files:** `music/src/main/res/layout/*`, `ui/panels/*`, `ui/preferences/*`, `theme/`.
+- **Note:** another program is editing these files right now. Only one tool should work on the UI.
+- **Size:** large (several passes).
+
+### Step 2 — Review the other program's uncommitted work
+- **Why:** it changed the settings screen, 9 layouts, the theme and the resampler defaults, and
+  added `AudioSubPanel.kt` and `strings_poweramp_menu.xml`. None of it is reviewed or committed.
+- **How:** read the diff, build, keep what's good in its own commit, drop the rest.
+
+### Step 3 — SoX resampler
+- **Why:** Poweramp's recommended resampler; the article sets it.
+- **How:** cross-compile `libsoxr` (LGPL) with the NDK like FFmpeg; add a native path next to the own
+  resampler; add a "Resampler type: Built-in / SoX" setting; credit it in `NOTICE`.
+- **Files:** `engine/src/main/jni/resampler/`, `NativeResampler.kt`, `AudioPreferences`, settings panel.
+- **Size:** medium.
+
+### Step 4 — Finer output buffer and 24/32-bit on normal outputs
+- **Why:** Poweramp lets you pick buffer ms × count and integer 24/32-bit on every output.
+- **How:** replace Normal/Low latency with presets (40/60/80/120/200 ms); pass integer formats to
+  AAudio/Oboe when the device accepts them (`AudioCapabilityProbe` decides), dither when reducing.
+- **Files:** `core/output/OutputBuffer.kt`, `oboe-player.cpp`, `aaudio-player.cpp`, `MadMaxAudioSink.kt`.
+
+### Step 5 — Library extras
+- Auto-scan when files change: watch Android's media store; rescan changed folders only.
+- Track numbers in lists, join albums with the same name, category shuffle.
+- **Files:** `AudioDatabaseService`, new `LibraryChangeWatcher.kt`, list adapters, `MediaPlaybackManager`.
+
+### Step 6 — Player extras
+- Star ratings (stored in the database, optional write to tags), custom player buttons,
+  launcher icon choice (needs icon artwork), SYLT synced lyrics from MP3 tags.
+
+### Step 7 — Big engine work (after phone testing)
+- 64-bit processing path in the native DSP; tracker music via `libopenmpt`.
+- **Size:** large; only worth it once the current engine is proven on phones.
+
+### Step 8 — Small fixes left from the code review
+- After a sample-rate change, crossfeed/mono fade in over 20 ms.
+- Changing Output buffer on AudioTrack or USB restarts playback for nothing.
+- Bluetooth connect in Normal mode reopens an identical stream.
+- Songs with empty titles sort first, songs with no title last.
+- The decoder switch to Automatic runs only once the playback service starts.
+
+### Not planned (not possible or not allowed)
+Bluetooth codec choice, Chromecast in the free build, vendor "Direct HD" hacks, own lock-screen
+player, notification colour on Android 13+, Poweramp skins.
