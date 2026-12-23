@@ -18,7 +18,7 @@ built, not yet played · ⚠️ partial · ❌ missing · 🚫 not possible or n
 
 **Honest state of this branch (`feature/phase1-output-engine`):** Built and unit-tested on 2026-12-23 with Gradle 9.8.1, JDK 21, SDK 37 and NDK 28.2: all modules compile, the foss and play debug APKs build (with the native libraries), and 159 JUnit tests pass (core 62, engine 68, music 22, repository 7).
 Nothing has been played on a phone yet.
-Nothing is committed.
+Committed on the branch in 21aa9c6 (not pushed).
 
 **Paths:** `engine/…` = `engine/src/main/java/com/madmax/player/engine/…`, `repo/…` =
 `repository/src/main/java/com/madmax/player/repository/…`, `prefs/…` =

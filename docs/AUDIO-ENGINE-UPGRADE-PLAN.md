@@ -12,7 +12,7 @@
 
 ---
 
-## Implementation status (updated 2026-12-23, branch `feature/phase1-output-engine`, nothing committed)
+## Implementation status (updated 2026-12-23, branch `feature/phase1-output-engine`, committed in 21aa9c6, not pushed)
 
 **Legend**
 - ✅ **Tested**: pure-Kotlin logic compiled and its JUnit tests run and passing (159 tests, run with Gradle 9.8.1 / Kotlin 2.4.20 on 2026-12-23).
