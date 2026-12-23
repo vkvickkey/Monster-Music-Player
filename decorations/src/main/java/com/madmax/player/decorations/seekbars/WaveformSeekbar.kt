@@ -25,6 +25,7 @@ import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
 import android.view.animation.PathInterpolator
 import android.widget.OverScroller
+import com.madmax.player.core.ui.FlatBar
 import com.madmax.player.decoration.R
 import com.madmax.player.decorations.seekbars.WaveformSeekbar.Companion.BAR_ANIM_DURATION_MS
 import com.madmax.player.decorations.seekbars.WaveformSeekbar.Companion.BAR_YAW_STRENGTH
@@ -226,9 +227,26 @@ class WaveformSeekbar @JvmOverloads constructor(
      */
     var layoutMode: Int = LAYOUT_MODE_SCROLLING
         set(value) {
+            // The flat bar always spans the whole track, so relative seeking stays proportional.
+            val mode = if (barStyle == BAR_STYLE_FLAT) LAYOUT_MODE_FULL else value
+            if (field == mode) return
+            field = mode
+            startLayoutTransition(mode)
+        }
+
+    /**
+     * [BAR_STYLE_WAVEFORM] (default) draws the waveform; [BAR_STYLE_FLAT] draws a thin rounded
+     * progress bar with the elapsed and total time under its ends. Set by the `wsbBarStyle` attribute.
+     */
+    var barStyle: Int = BAR_STYLE_WAVEFORM
+        set(value) {
             if (field == value) return
             field = value
-            startLayoutTransition(value)
+            if (value == BAR_STYLE_FLAT) {
+                layoutMode = LAYOUT_MODE_FULL
+                setLayoutModeWithoutAnimation(LAYOUT_MODE_FULL)
+            }
+            invalidate()
         }
 
     /**
@@ -538,6 +556,7 @@ class WaveformSeekbar @JvmOverloads constructor(
         if (attrs != null) {
             val ta = context.obtainStyledAttributes(attrs, R.styleable.WaveformSeekbar, defStyleAttr, 0)
             try {
+                barStyle = ta.getInt(R.styleable.WaveformSeekbar_wsbBarStyle, BAR_STYLE_WAVEFORM)
                 waveformMode = ta.getInt(R.styleable.WaveformSeekbar_wsbWaveformMode, WAVEFORM_MODE_HALF)
                 layoutMode = ta.getInt(R.styleable.WaveformSeekbar_wsbLayoutMode, LAYOUT_MODE_SCROLLING)
                 barWidthPx = ta.getDimension(R.styleable.WaveformSeekbar_wsbBarWidth, barWidthPx)
@@ -862,6 +881,10 @@ class WaveformSeekbar @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        if (barStyle == BAR_STYLE_FLAT) {
+            drawFlatBar(canvas)
+            return
+        }
         if (amplitudes.isEmpty() || drawnAmplitudes.isEmpty() || durationMs <= 0L) return
 
         val w = width.toFloat()
@@ -1250,6 +1273,54 @@ class WaveformSeekbar @JvmOverloads constructor(
      * the [HighlightTextView][com.madmax.player.decorations.highlight.HighlightTextView] color
      * model is drawn behind each label first.
      */
+    /**
+     * Flat style: a [FLAT_TRACK_HEIGHT_DP] rounded track near the top, filled up to the
+     * playhead, with the elapsed and total time drawn under its two ends.
+     */
+    private fun drawFlatBar(canvas: Canvas) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w <= 0f || h <= 0f) return
+        val d = resources.displayMetrics.density
+        val inset = paddingStart.toFloat()
+        val trackHeight = FLAT_TRACK_HEIGHT_DP * d
+        val top = paddingTop + FLAT_TOUCH_SLACK_DP * d
+        val r = trackHeight / 2f
+
+        val progressMs = if (isDragging) dragCurrentProgressMs else animatedProgressMs
+        val fraction = if (durationMs > 0L) {
+            progressMs.toFloat().coerceIn(0f, durationMs.toFloat()) / durationMs.toFloat()
+        } else 0f
+
+        barPaint.style = Paint.Style.FILL
+        barPaint.color = unplayedColor
+        pillRect.set(inset, top, w - paddingEnd, top + trackHeight)
+        canvas.drawRoundRect(pillRect, r, r, barPaint)
+
+        if (fraction > 0f) {
+            barPaint.color = playedColor
+            val end = FlatBar.fillEnd(fraction, w - paddingEnd + inset, inset).coerceAtLeast(inset + trackHeight)
+            pillRect.set(inset, top, end, top + trackHeight)
+            canvas.drawRoundRect(pillRect, r, r, barPaint)
+        }
+
+        val shownMs = if (durationMs > 0L) progressMs.coerceIn(0L, durationMs) else 0L
+        val left = leftLabelProvider?.getLabel(shownMs, 0L, durationMs) ?: ""
+        val right = rightLabelProvider?.getLabel(shownMs, 0L, durationMs) ?: ""
+        labelPaint.textSize = FLAT_LABEL_TEXT_SIZE_SP * resources.displayMetrics.scaledDensity
+        labelPaint.color = labelTextColor
+        labelPaint.alpha = 255
+        val textY = top + trackHeight + FLAT_LABEL_GAP_DP * d + labelPaint.textSize
+        if (left.isNotEmpty()) {
+            labelPaint.textAlign = Paint.Align.LEFT
+            canvas.drawText(left, inset, textY, labelPaint)
+        }
+        if (right.isNotEmpty()) {
+            labelPaint.textAlign = Paint.Align.RIGHT
+            canvas.drawText(right, w - paddingEnd, textY, labelPaint)
+        }
+    }
+
     private fun drawLabels(canvas: Canvas, currentProgressMs: Long, w: Float, h: Float) {
         val leftLabel = leftLabelProvider?.getLabel(currentProgressMs, 0L, durationMs)
         val rightLabel = rightLabelProvider?.getLabel(currentProgressMs, 0L, durationMs)
@@ -2184,6 +2255,17 @@ class WaveformSeekbar @JvmOverloads constructor(
          * as a smooth zoom pivoted on the current playhead position.
          */
         const val LAYOUT_MODE_FULL = 1
+
+        /** Waveform bars (default look). */
+        const val BAR_STYLE_WAVEFORM = 0
+
+        /** Thin rounded progress bar with the times under it. */
+        const val BAR_STYLE_FLAT = 1
+
+        private const val FLAT_TRACK_HEIGHT_DP = 4f
+        private const val FLAT_TOUCH_SLACK_DP = 10f
+        private const val FLAT_LABEL_GAP_DP = 8f
+        private const val FLAT_LABEL_TEXT_SIZE_SP = 13f
 
         /** Duration of the scrolling ⇄ full-track zoom transition, in milliseconds. */
         private const val WAVEFORM_MODE_TRANSITION_DURATION_MS = 1000L

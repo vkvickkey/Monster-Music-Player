@@ -386,6 +386,11 @@
             reflection (2) – half spectrum at the top with a faded, inverted mirror image below,
                              separated by a thin line and a small gap.
         -->
+        <!-- waveform (default) or flat: a thin rounded progress bar with the times under it. -->
+        <attr name="wsbBarStyle" format="enum">
+            <enum name="waveform" value="0" />
+            <enum name="flat" value="1" />
+        </attr>
         <attr name="wsbWaveformMode" format="enum">
             <enum name="half" value="0" />
             <enum name="full" value="1" />
