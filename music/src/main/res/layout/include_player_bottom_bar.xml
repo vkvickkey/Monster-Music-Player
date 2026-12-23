@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Four-icon bar at the bottom of the Full Art and Card players. The ids are the ones
+     BasePlayerFragment already wires: back_button closes the player (back to the library),
+     equalizer opens the equalizer, search opens search, menu opens the queue/song menu. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingHorizontal="16dp"
+    android:paddingVertical="6dp">
+
+    <com.madmax.player.decorations.ripple.DynamicRippleImageButton
+        android:id="@+id/back_button"
+        android:layout_width="0dp"
+        android:layout_height="@dimen/button_size"
+        android:layout_weight="1"
+        android:contentDescription="@string/cd_library"
+        android:src="@drawable/ic_grid_16dp"
+        android:scaleType="center"
+        app:buttonTintType="regular" />
+
+    <com.madmax.player.decorations.ripple.DynamicRippleImageButton
+        android:id="@+id/equalizer"
+        android:layout_width="0dp"
+        android:layout_height="@dimen/button_size"
+        android:layout_weight="1"
+        android:contentDescription="@string/equalizer"
+        android:src="@drawable/ic_equalizer"
+        app:buttonTintType="regular" />
+
+    <com.madmax.player.decorations.ripple.DynamicRippleImageButton
+        android:id="@+id/search"
+        android:layout_width="0dp"
+        android:layout_height="@dimen/button_size"
+        android:layout_weight="1"
+        android:contentDescription="@string/search"
+        android:src="@drawable/ic_search"
+        app:buttonTintType="regular" />
+
+    <com.madmax.player.decorations.ripple.DynamicRippleImageButton
+        android:id="@+id/menu"
+        android:layout_width="0dp"
+        android:layout_height="@dimen/button_size"
+        android:layout_weight="1"
+        android:contentDescription="@string/cd_player_menu"
+        android:src="@drawable/ic_menu"
+        app:buttonTintType="regular" />
+
+</LinearLayout>

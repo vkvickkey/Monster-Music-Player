@@ -46,6 +46,8 @@ object UserInterfacePreferences {
     const val PLAYER_INTERFACE_SIMPLE = 0
     const val PLAYER_INTERFACE_FADED = 1
     const val PLAYER_INTERFACE_CAROUSEL = 2
+    const val PLAYER_INTERFACE_FULL_ART = 3
+    const val PLAYER_INTERFACE_CARD = 4
 
     const val TIMER_POSITION_TOP = 0
     const val TIMER_POSITION_CENTER = 1

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="full_art">Full Art</string>
+    <string name="full_art_ui_desc">Album art fills the top of the screen and fades into the controls, with a thin progress bar and a bottom bar.</string>
+    <string name="card_player">Card</string>
+    <string name="card_ui_desc">Album art on a rounded card with star ratings, queue position, an optional volume slider and a bottom bar.</string>
+    <string name="star_ratings_on_player">Star ratings on player</string>
+    <string name="star_ratings_on_player_summary">Show five stars on the Card player. Tap a star to rate the song; tap it again to clear the rating.</string>
+    <string name="volume_slider_on_player">Volume slider on player</string>
+    <string name="volume_slider_on_player_summary">Show a media volume slider on the Card player.</string>
+    <string name="cd_library">Library</string>
+    <string name="cd_rating">Rating</string>
+    <string name="cd_player_menu">Queue and song menu</string>
+</resources>

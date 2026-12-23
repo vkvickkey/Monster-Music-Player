@@ -82,6 +82,7 @@ import com.madmax.player.ui.pages.ArtistPage
 import com.madmax.player.ui.panels.Milkdrop
 import com.madmax.player.ui.player.CarouselPlayer
 import com.madmax.player.ui.player.PlayerFaded
+import com.madmax.player.ui.player.PlayerStyles
 import com.madmax.player.ui.player.SimplePlayer
 import com.madmax.player.ui.subpanels.MetadataEditor
 import com.madmax.player.utils.AdapterUtils.addAudioQualityIcon
@@ -411,11 +412,7 @@ open class MediaFragment : KeyboardScopedFragment(), MiniPlayerPolicy {
     }
 
     protected fun openDefaultPlayer() {
-        val player = when (UserInterfacePreferences.getPlayerInterface()) {
-            UserInterfacePreferences.PLAYER_INTERFACE_FADED -> PlayerFaded.newInstance()
-            UserInterfacePreferences.PLAYER_INTERFACE_CAROUSEL -> CarouselPlayer.newInstance()
-            else -> SimplePlayer.newInstance()
-        }
+        val player = PlayerStyles.create(UserInterfacePreferences.getPlayerInterface())
         openFragment(player, BasePlayerFragment.TAG)
     }
 

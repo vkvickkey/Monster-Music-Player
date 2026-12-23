@@ -74,6 +74,7 @@ import com.madmax.player.ui.launcher.TrialExpired
 import com.madmax.player.ui.panels.Selections
 import com.madmax.player.ui.player.CarouselPlayer
 import com.madmax.player.ui.player.PlayerFaded
+import com.madmax.player.ui.player.PlayerStyles
 import com.madmax.player.ui.player.SimplePlayer
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
@@ -393,11 +394,7 @@ class MainActivity : BaseActivity(), MiniPlayerCallbacks {
      * @return a [BasePlayerFragment] subclass instance ready to be committed
      */
     private fun openPlayerForCurrentPreference(): BasePlayerFragment {
-        return when (UserInterfacePreferences.getPlayerInterface()) {
-            UserInterfacePreferences.PLAYER_INTERFACE_FADED -> PlayerFaded.newInstance()
-            UserInterfacePreferences.PLAYER_INTERFACE_CAROUSEL -> CarouselPlayer.newInstance()
-            else -> SimplePlayer.newInstance()
-        }
+        return PlayerStyles.create(UserInterfacePreferences.getPlayerInterface())
     }
 
     fun showHome() {

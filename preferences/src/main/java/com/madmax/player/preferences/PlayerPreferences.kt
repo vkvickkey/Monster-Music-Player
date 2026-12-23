@@ -12,6 +12,8 @@ import com.madmax.player.manager.SharedPreferences
 object PlayerPreferences {
 
     private const val SHOW_LYRICS = "show_lyrics"
+    const val SHOW_RATINGS = "player_show_ratings"
+    const val SHOW_VOLUME_SLIDER = "player_volume_slider"
 
     const val REPEAT_MODE = "repeat_mode"
 
@@ -95,6 +97,22 @@ object PlayerPreferences {
 
     fun setShowLyrics(value: Boolean) {
         SharedPreferences.getSharedPreferences().edit { putBoolean(SHOW_LYRICS, value) }
+    }
+
+    /** Five stars on the Card player (on by default). */
+    fun isShowRatings(): Boolean =
+        SharedPreferences.getSharedPreferences().getBoolean(SHOW_RATINGS, true)
+
+    fun setShowRatings(value: Boolean) {
+        SharedPreferences.getSharedPreferences().edit { putBoolean(SHOW_RATINGS, value) }
+    }
+
+    /** Media volume slider on the Card player (off by default). */
+    fun isShowVolumeSlider(): Boolean =
+        SharedPreferences.getSharedPreferences().getBoolean(SHOW_VOLUME_SLIDER, false)
+
+    fun setShowVolumeSlider(value: Boolean) {
+        SharedPreferences.getSharedPreferences().edit { putBoolean(SHOW_VOLUME_SLIDER, value) }
     }
 
     fun isShowLyrics(): Boolean {

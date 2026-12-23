@@ -132,6 +132,8 @@ internal fun BasePreferenceFragment.buildUserInterfacePanel(): List<Preference> 
                     UserInterfacePreferences.PLAYER_INTERFACE_FADED -> getString(R.string.faded)
                     UserInterfacePreferences.PLAYER_INTERFACE_SIMPLE -> getString(R.string.simple)
                     UserInterfacePreferences.PLAYER_INTERFACE_CAROUSEL -> getString(R.string.carousel)
+                    UserInterfacePreferences.PLAYER_INTERFACE_FULL_ART -> getString(R.string.full_art)
+                    UserInterfacePreferences.PLAYER_INTERFACE_CARD -> getString(R.string.card_player)
                     else -> getString(R.string.simple)
                 }
             },
@@ -142,7 +144,9 @@ internal fun BasePreferenceFragment.buildUserInterfacePanel(): List<Preference> 
                         menuItems = listOf(
                                 PopupMenuItem(title = R.string.simple, summary = getString(R.string.simple_ui_desc)),
                                 PopupMenuItem(title = R.string.faded, summary = getString(R.string.faded_ui_desc)),
-                                PopupMenuItem(title = R.string.carousel, summary = getString(R.string.carousel_ui_desc))
+                                PopupMenuItem(title = R.string.carousel, summary = getString(R.string.carousel_ui_desc)),
+                                PopupMenuItem(title = R.string.full_art, summary = getString(R.string.full_art_ui_desc)),
+                                PopupMenuItem(title = R.string.card_player, summary = getString(R.string.card_ui_desc))
                         ),
                         onMenuItemClick = {
                             when (it) {
@@ -157,6 +161,14 @@ internal fun BasePreferenceFragment.buildUserInterfacePanel(): List<Preference> 
                                 R.string.carousel -> {
                                     UserInterfacePreferences.setPlayerInterface(UserInterfacePreferences.PLAYER_INTERFACE_CAROUSEL)
                                     (view as TextView).text = getString(R.string.carousel)
+                                }
+                                R.string.full_art -> {
+                                    UserInterfacePreferences.setPlayerInterface(UserInterfacePreferences.PLAYER_INTERFACE_FULL_ART)
+                                    (view as TextView).text = getString(R.string.full_art)
+                                }
+                                R.string.card_player -> {
+                                    UserInterfacePreferences.setPlayerInterface(UserInterfacePreferences.PLAYER_INTERFACE_CARD)
+                                    (view as TextView).text = getString(R.string.card_player)
                                 }
                             }
                         },
@@ -175,6 +187,32 @@ internal fun BasePreferenceFragment.buildUserInterfacePanel(): List<Preference> 
             },
             valueProvider = Supplier {
                 PlayerPreferences.isShowLyrics()
+            }
+    )
+
+    val ratingsToggle = Preference(
+            title = R.string.star_ratings_on_player,
+            summary = R.string.star_ratings_on_player_summary,
+            icon = R.drawable.ic_star_16dp,
+            type = PreferenceType.SWITCH,
+            onPreferenceAction = { view, _ ->
+                PlayerPreferences.setShowRatings((view as MadMaxSwitch).isChecked)
+            },
+            valueProvider = Supplier {
+                PlayerPreferences.isShowRatings()
+            }
+    )
+
+    val volumeSliderToggle = Preference(
+            title = R.string.volume_slider_on_player,
+            summary = R.string.volume_slider_on_player_summary,
+            icon = R.drawable.ic_volume_up,
+            type = PreferenceType.SWITCH,
+            onPreferenceAction = { view, _ ->
+                PlayerPreferences.setShowVolumeSlider((view as MadMaxSwitch).isChecked)
+            },
+            valueProvider = Supplier {
+                PlayerPreferences.isShowVolumeSlider()
             }
     )
 
@@ -307,6 +345,8 @@ internal fun BasePreferenceFragment.buildUserInterfacePanel(): List<Preference> 
     preferences.add(homeInterface)
     preferences.add(playerHeader)
     preferences.add(playerInterface)
+    preferences.add(ratingsToggle)
+    preferences.add(volumeSliderToggle)
     preferences.add(lyricsToggle)
     preferences.add(stackMediaControlsToggle)
     preferences.add(showForwardAndRewindButtons)
