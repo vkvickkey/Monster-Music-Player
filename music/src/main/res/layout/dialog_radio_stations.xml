@@ -5,13 +5,13 @@
     android:layout_height="wrap_content"
     android:padding="@dimen/padding_15">
 
-    <app.simple.felicity.decorations.corners.DynamicCornerLinearLayout
+    <com.madmax.player.decorations.corners.DynamicCornerLinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:padding="@dimen/padding_15"
         android:orientation="vertical">
 
-        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+        <com.madmax.player.decorations.typeface.TypeFaceTextView
             android:drawablePadding="@dimen/padding_5"
             android:gravity="center_vertical"
             android:layout_height="wrap_content"
@@ -24,7 +24,7 @@
             app:drawableTintStyle="accent"
             app:textColorStyle="accent" />
 
-        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+        <com.madmax.player.decorations.typeface.TypeFaceTextView
             android:id="@+id/empty"
             android:layout_height="wrap_content"
             android:layout_width="match_parent"
@@ -48,6 +48,6 @@
 
         </androidx.core.widget.NestedScrollView>
 
-    </app.simple.felicity.decorations.corners.DynamicCornerLinearLayout>
+    </com.madmax.player.decorations.corners.DynamicCornerLinearLayout>
 
 </FrameLayout>

@@ -6,7 +6,7 @@
     android:orientation="vertical"
     android:padding="@dimen/padding_15">
 
-    <app.simple.felicity.decorations.typeface.TypeFaceTextView
+    <com.madmax.player.decorations.typeface.TypeFaceTextView
         android:id="@+id/title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -14,7 +14,7 @@
         app:appFontStyle="black"
         app:textColorStyle="primary" />
 
-    <app.simple.felicity.decorations.typeface.TypeFaceTextView
+    <com.madmax.player.decorations.typeface.TypeFaceTextView
         android:id="@+id/summary"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

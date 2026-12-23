@@ -13,7 +13,7 @@
         android:orientation="vertical"
         app:layout_constraintGuide_percent="0.5" />
 
-    <app.simple.felicity.decorations.knobs.FelicityKnobView
+    <com.madmax.player.decorations.knobs.MadMaxKnobView
         android:id="@+id/speedKnob"
         android:layout_width="@dimen/optimal_knob_dimension"
         android:layout_height="@dimen/optimal_knob_dimension"
@@ -21,7 +21,7 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
-    <app.simple.felicity.decorations.typeface.TypeFaceTextView
+    <com.madmax.player.decorations.typeface.TypeFaceTextView
         android:id="@+id/speed_label"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
@@ -39,7 +39,7 @@
         app:layout_constraintTop_toBottomOf="@+id/speedKnob"
         app:textColorStyle="heading" />
 
-    <app.simple.felicity.decorations.knobs.FelicityKnobView
+    <com.madmax.player.decorations.knobs.MadMaxKnobView
         android:id="@+id/pitchKnob"
         android:layout_width="@dimen/optimal_knob_dimension"
         android:layout_height="@dimen/optimal_knob_dimension"
@@ -47,7 +47,7 @@
         app:layout_constraintStart_toEndOf="@+id/speed_mid_guideline"
         app:layout_constraintTop_toTopOf="parent" />
 
-    <app.simple.felicity.decorations.ripple.DynamicRippleImageButton
+    <com.madmax.player.decorations.ripple.DynamicRippleImageButton
         android:id="@+id/lock_pitch_speed_button"
         android:layout_width="20dp"
         android:layout_height="20dp"
@@ -60,7 +60,7 @@
         app:layout_constraintTop_toTopOf="@+id/speedKnob"
         app:layout_constraintVertical_chainStyle="packed" />
 
-    <app.simple.felicity.decorations.ripple.DynamicRippleImageButton
+    <com.madmax.player.decorations.ripple.DynamicRippleImageButton
         android:id="@+id/reset_speed_button"
         android:layout_width="20dp"
         android:layout_height="20dp"
@@ -73,7 +73,7 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/lock_pitch_speed_button" />
 
-    <app.simple.felicity.decorations.typeface.TypeFaceTextView
+    <com.madmax.player.decorations.typeface.TypeFaceTextView
         android:id="@+id/pitch_label"
         android:layout_width="0dp"
         android:layout_height="wrap_content"

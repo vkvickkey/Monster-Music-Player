@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * context.js — Felicity Web Player
+ * context.js — MadMax Web Player
  *
  * Right-click context menu: positioning, show/hide, and all three actions
  * (Play, Add to Queue, Delete).

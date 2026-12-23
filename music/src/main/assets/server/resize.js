@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * resize.js — Felicity Web Player
+ * resize.js — MadMax Web Player
  *
  * Blender-style resizable pane dividers for the navigation pane (left/right)
  * and the player bar (top/bottom). Drag the vertical handle to adjust the nav
@@ -16,8 +16,8 @@
 
 (function () {
 
-    const NAV_KEY = "felicity_navW";
-    const BAR_KEY = "felicity_barH";
+    const NAV_KEY = "madmax_navW";
+    const BAR_KEY = "madmax_barH";
 
     const NAV_MIN = 140;
     const NAV_MAX = 420;

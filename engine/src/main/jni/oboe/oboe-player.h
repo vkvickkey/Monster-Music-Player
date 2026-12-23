@@ -1,6 +1,6 @@
 /**
  * @file oboe-player.h
- * @brief Oboe output stream context for the Felicity DSP engine.
+ * @brief Oboe output stream context for the MadMax DSP engine.
  *
  * Defines [OboeContext], the aggregate state for one Oboe output stream.
  *

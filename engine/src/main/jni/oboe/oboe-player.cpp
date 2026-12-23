@@ -1,6 +1,6 @@
 /**
  * @file oboe-player.cpp
- * @brief Oboe output stream implementation for the Felicity DSP engine.
+ * @brief Oboe output stream implementation for the MadMax DSP engine.
  *
  * This file provides the full JNI layer that backs [OboeOutputProcessor.kt].
  * Every function here maps 1-to-1 to a Kotlin [external fun] declaration in
@@ -42,7 +42,7 @@
 #define OBOE_NEON_ENABLED 0
 #endif
 
-#define OBOE_TAG  "FelicityOboe"
+#define OBOE_TAG  "MadMaxOboe"
 #define OBOE_LOGE(...) __android_log_print(ANDROID_LOG_ERROR, OBOE_TAG, __VA_ARGS__)
 #define OBOE_LOGI(...) __android_log_print(ANDROID_LOG_INFO,  OBOE_TAG, __VA_ARGS__)
 #define OBOE_LOGW(...) __android_log_print(ANDROID_LOG_WARN,  OBOE_TAG, __VA_ARGS__)
@@ -130,15 +130,15 @@ namespace {
  * thread that opens a fresh replacement and swaps it into [OboeContext::stream]
  * under [OboeContext::streamMutex].
  */
-    class FelicityOboeErrorCallback : public oboe::AudioStreamErrorCallback {
+    class MadMaxOboeErrorCallback : public oboe::AudioStreamErrorCallback {
     public:
-        explicit FelicityOboeErrorCallback(OboeContext *ctx) : mCtx(ctx) {}
+        explicit MadMaxOboeErrorCallback(OboeContext *ctx) : mCtx(ctx) {}
 
         void onErrorAfterClose(oboe::AudioStream * /*oldStream*/, oboe::Result error) override {
             OBOE_LOGW("onErrorAfterClose: stream closed due to error (%s) — scheduling recovery",
                       oboe::convertToText(error));
             mCtx->running.store(false);
-            std::thread(&FelicityOboeErrorCallback::recover, mCtx).detach();
+            std::thread(&MadMaxOboeErrorCallback::recover, mCtx).detach();
         }
 
         /**
@@ -170,7 +170,7 @@ namespace {
 
             const oboe::Result result = builder.openStream(*outStream);
             if (result != oboe::Result::OK || !*outStream) {
-                OBOE_LOGE("FelicityOboeErrorCallback::openStream: openStream failed (%s)",
+                OBOE_LOGE("MadMaxOboeErrorCallback::openStream: openStream failed (%s)",
                           oboe::convertToText(result));
                 return result;
             }
@@ -266,7 +266,7 @@ extern "C" {
  *   - [oboe::PerformanceMode::None] with [oboe::SharingMode::Shared],
  *     buffer = ~80 ms headroom to prevent the Bluetooth stack from starving.
  *
- * Also registers a [FelicityOboeErrorCallback] so a later forced disconnect
+ * Also registers a [MadMaxOboeErrorCallback] so a later forced disconnect
  * (e.g. a phone call taking over the HAL) triggers automatic stream recovery
  * instead of leaving every subsequent call stuck against a dead handle.
  *
@@ -278,7 +278,7 @@ extern "C" {
  * @return Opaque pointer to [OboeContext] cast to jlong, or 0 on failure.
  */
 JNIEXPORT jlong JNICALL
-Java_app_simple_felicity_engine_processors_OboeOutputProcessor_nativeOboeCreate(
+Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeCreate(
         JNIEnv * /*env*/, jobject /*thiz*/,
         jint sampleRate, jint channelCount, jboolean useSafeBuffers) {
 
@@ -296,10 +296,10 @@ Java_app_simple_felicity_engine_processors_OboeOutputProcessor_nativeOboeCreate(
     ctx->conversionBufferCapacity = 0;
     ctx->latencyMs = -1;
     ctx->running.store(false);
-    ctx->errorCallback = std::make_unique<FelicityOboeErrorCallback>(ctx);
+    ctx->errorCallback = std::make_unique<MadMaxOboeErrorCallback>(ctx);
 
     std::shared_ptr<oboe::AudioStream> stream;
-    const oboe::Result result = FelicityOboeErrorCallback::openStream(ctx, &stream);
+    const oboe::Result result = MadMaxOboeErrorCallback::openStream(ctx, &stream);
     if (result != oboe::Result::OK || !stream) {
         delete ctx;
         return 0L;
@@ -318,7 +318,7 @@ Java_app_simple_felicity_engine_processors_OboeOutputProcessor_nativeOboeCreate(
  * @return [JNI_TRUE] when started successfully; [JNI_FALSE] otherwise.
  */
 JNIEXPORT jboolean JNICALL
-Java_app_simple_felicity_engine_processors_OboeOutputProcessor_nativeOboeStart(
+Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeStart(
         JNIEnv * /*env*/, jobject /*thiz*/, jlong handle) {
 
     auto *ctx = reinterpret_cast<OboeContext *>(handle);
@@ -356,7 +356,7 @@ Java_app_simple_felicity_engine_processors_OboeOutputProcessor_nativeOboeStart(
  * within [kLockTimeout] and this returns 0 immediately rather than touching the
  * dead/being-replaced handle — ExoPlayer will retry the same buffer on the next
  * cycle, and once recovery finishes [OboeOutputProcessor.isRunning] reflects the
- * new stream so [FelicityAudioSink] auto-restarts it.
+ * new stream so [MadMaxAudioSink] auto-restarts it.
  *
  * @param env       JNI environment pointer.
  * @param thiz      Calling object (unused).
@@ -367,7 +367,7 @@ Java_app_simple_felicity_engine_processors_OboeOutputProcessor_nativeOboeStart(
  *         the stream is mid-recovery), or -1 if the stream reported an error.
  */
 JNIEXPORT jint JNICALL
-Java_app_simple_felicity_engine_processors_OboeOutputProcessor_nativeOboeWrite(
+Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeWrite(
         JNIEnv *env, jobject /*thiz*/,
         jlong handle, jfloatArray pcmBuffer) {
 
@@ -454,7 +454,7 @@ Java_app_simple_felicity_engine_processors_OboeOutputProcessor_nativeOboeWrite(
  * @return Estimated latency in ms, or -1 if unavailable.
  */
 JNIEXPORT jint JNICALL
-Java_app_simple_felicity_engine_processors_OboeOutputProcessor_nativeOboeGetLatencyMs(
+Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeGetLatencyMs(
         JNIEnv * /*env*/, jobject /*thiz*/, jlong handle) {
 
     auto *ctx = reinterpret_cast<OboeContext *>(handle);
@@ -489,7 +489,7 @@ Java_app_simple_felicity_engine_processors_OboeOutputProcessor_nativeOboeGetLate
  * @return JNI string, or "Unknown" if the handle is invalid.
  */
 JNIEXPORT jstring JNICALL
-Java_app_simple_felicity_engine_processors_OboeOutputProcessor_nativeOboeGetApiName(
+Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeGetApiName(
         JNIEnv *env, jobject /*thiz*/, jlong handle) {
 
     auto *ctx = reinterpret_cast<OboeContext *>(handle);
@@ -508,7 +508,7 @@ Java_app_simple_felicity_engine_processors_OboeOutputProcessor_nativeOboeGetApiN
  *
  * This is the single source of truth [OboeOutputProcessor.isRunning] delegates to
  * on the Kotlin side. Tying it to live native state (instead of a Kotlin-side
- * cached boolean) is what lets [FelicityAudioSink]'s existing
+ * cached boolean) is what lets [MadMaxAudioSink]'s existing
  * `if (!isPaused && !stream.isRunning) stream.start()` auto-restart check in
  * `handleBuffer` notice — on its own, with no extra plumbing — that a disconnect
  * happened and automatically resume playback once recovery has reopened the
@@ -519,7 +519,7 @@ Java_app_simple_felicity_engine_processors_OboeOutputProcessor_nativeOboeGetApiN
  * @param handle Opaque pointer from [nativeOboeCreate].
  */
 JNIEXPORT jboolean JNICALL
-Java_app_simple_felicity_engine_processors_OboeOutputProcessor_nativeOboeIsRunning(
+Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeIsRunning(
         JNIEnv * /*env*/, jobject /*thiz*/, jlong handle) {
 
     auto *ctx = reinterpret_cast<OboeContext *>(handle);
@@ -542,7 +542,7 @@ Java_app_simple_felicity_engine_processors_OboeOutputProcessor_nativeOboeIsRunni
  * @return Playback position in microseconds, or -1 if the stream is not ready.
  */
 JNIEXPORT jlong JNICALL
-Java_app_simple_felicity_engine_processors_OboeOutputProcessor_nativeOboeGetPlaybackPositionUs(
+Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeGetPlaybackPositionUs(
         JNIEnv * /*env*/, jobject /*thiz*/, jlong handle, jboolean /*sourceEnded*/) {
 
     auto *ctx = reinterpret_cast<OboeContext *>(handle);
@@ -594,7 +594,7 @@ Java_app_simple_felicity_engine_processors_OboeOutputProcessor_nativeOboeGetPlay
  * @param handle Opaque pointer from [nativeOboeCreate].
  */
 JNIEXPORT void JNICALL
-Java_app_simple_felicity_engine_processors_OboeOutputProcessor_nativeOboePause(
+Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboePause(
         JNIEnv * /*env*/, jobject /*thiz*/, jlong handle) {
 
     auto *ctx = reinterpret_cast<OboeContext *>(handle);
@@ -622,7 +622,7 @@ Java_app_simple_felicity_engine_processors_OboeOutputProcessor_nativeOboePause(
  * @param handle Opaque pointer from [nativeOboeCreate].
  */
 JNIEXPORT void JNICALL
-Java_app_simple_felicity_engine_processors_OboeOutputProcessor_nativeOboeStop(
+Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeStop(
         JNIEnv * /*env*/, jobject /*thiz*/, jlong handle) {
 
     auto *ctx = reinterpret_cast<OboeContext *>(handle);
@@ -654,7 +654,7 @@ Java_app_simple_felicity_engine_processors_OboeOutputProcessor_nativeOboeStop(
  * @param handle Opaque pointer from [nativeOboeCreate].
  */
 JNIEXPORT void JNICALL
-Java_app_simple_felicity_engine_processors_OboeOutputProcessor_nativeOboeDestroy(
+Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeDestroy(
         JNIEnv * /*env*/, jobject /*thiz*/, jlong handle) {
 
     auto *ctx = reinterpret_cast<OboeContext *>(handle);

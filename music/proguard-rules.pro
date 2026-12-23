@@ -21,7 +21,7 @@
 #-renamesourcefileattribute SourceFile
 
 -dontobfuscate
--keep class app.simple.felicity.activities.** { *; }
+-keep class com.madmax.player.activities.** { *; }
 -keepattributes Signature
 
 # NanoHTTPD — embedded HTTP server used by the local WiFi server mode

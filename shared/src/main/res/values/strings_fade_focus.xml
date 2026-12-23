@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fades -->
+    <string name="fades">Fades</string>
+    <string name="fade_in">Fade in</string>
+    <string name="fade_in_summary">Fades in when playback starts or resumes.</string>
+    <string name="fade_out">Fade out</string>
+    <string name="fade_out_summary">Fades out before playback pauses or stops.</string>
+    <string name="seek_fade">Fade after seek</string>
+    <string name="seek_fade_summary">Fades in after jumping to another point in the track, so seeks do not click.</string>
+    <string name="fade_curve">Fade curve</string>
+    <string name="fade_curve_summary">Shape of the fade in, fade out and seek fade.</string>
+    <string name="crossfade_curve">Crossfade curve</string>
+    <string name="crossfade_curve_summary">Shape of the crossfade between tracks. Equal power keeps the loudness steady through the overlap.</string>
+    <string name="fade_curve_linear">Linear</string>
+    <string name="fade_curve_equal_power">Equal power</string>
+    <string name="fade_curve_s">S-curve</string>
+    <string name="fade_ms_value">%1$d ms</string>
+    <string name="crossfade_manual_length">Manual skip crossfade length</string>
+    <string name="crossfade_manual_length_summary">A shorter crossfade when you skip tracks yourself, so skipping feels quick.</string>
+    <string name="crossfade_same_as_auto">Same as automatic</string>
+    <string name="track_gap">Silence between tracks</string>
+    <string name="track_gap_summary">Pause between tracks that play one after another, for example between live recordings. Not used while crossfade is on.</string>
+    <string name="track_gap_none">None (gapless)</string>
+    <string name="automatic">Automatic</string>
+    <string name="seconds_value">%1$d s</string>
+    <string name="decode_buffer">Decode buffer</string>
+    <string name="decode_buffer_summary">How much audio is decoded ahead. Larger helps slow SD cards and network folders; smaller saves memory. Applies when playback restarts.</string>
+
+    <string name="dvc_key_step">Volume Key Step</string>
+    <string name="dvc_key_step_summary">How much one press of a volume key changes the volume while Direct Volume Control is on. Smaller steps give finer control.</string>
+    <string name="dvc_key_step_value">%1$d of 100</string>
+
+    <!-- Scrobbling -->
+    <string name="scrobbling">Scrobbling</string>
+    <string name="scrobble_broadcast">Send To Scrobbler Apps</string>
+    <string name="scrobble_broadcast_summary">Tell scrobbler apps (Simple Last.fm Scrobbler, Pano Scrobbler and others) what is playing, so they can send it to Last.fm, Libre.fm or ListenBrainz.</string>
+
+    <!-- Resume -->
+    <string name="resume_on_start">Resume On App Start</string>
+    <string name="resume_on_start_summary">Start playing the last queue straight away when the app opens.</string>
+    <string name="pause_on_screen_off">Pause On Screen Off</string>
+    <string name="pause_on_screen_off_summary">Pause playback when the screen turns off.</string>
+    <string name="resume_on_mount">Wait For Storage</string>
+    <string name="resume_on_mount_summary">If a track could not be read because its SD card or USB drive was not ready, try again and resume once the storage is mounted.</string>
+
+    <string name="pause_at_zero_volume">Pause At Volume 0</string>
+    <string name="pause_at_zero_volume_summary">Pause when the music volume is turned all the way down, and resume when it is turned up again.</string>
+    <string name="system_equalizer">System Equalizer</string>
+    <string name="system_equalizer_summary">Open the device\'s own audio effects panel (MusicFX or the maker\'s equivalent). It acts on top of MadMax\'s own DSP.</string>
+    <string name="system_equalizer_missing">This device has no system equalizer panel</string>
+
+    <!-- Headset extras -->
+    <string name="headset_bt_grace">Bluetooth Connect Grace Period</string>
+    <string name="headset_bt_grace_summary">Ignore media buttons for a moment after a Bluetooth device connects. Some car stereos send Play on connect.</string>
+    <string name="headset_ignore_repeats">Ignore Held Next / Previous</string>
+    <string name="headset_ignore_repeats_summary">A held Next or Previous key skips once instead of repeating.</string>
+    <string name="headset_vibrate">Vibrate On Button Action</string>
+    <string name="headset_vibrate_summary">Short vibration when a double, triple or hold action runs.</string>
+    <string name="headset_recent_presses">Recent Button Presses</string>
+    <string name="headset_recent_presses_summary">See the media-button commands the player received, newest first.</string>
+    <string name="headset_recent_presses_empty">No button presses since the player started.</string>
+
+    <!-- Equalizer extras -->
+    <string name="eq_show_labels">Equalizer Labels</string>
+    <string name="eq_show_labels_summary">Show frequency and gain labels under the equalizer sliders.</string>
+    <string name="eq_auto_save_preset">Auto-Save Preset</string>
+    <string name="eq_auto_save_preset_summary">Changes on the equalizer screen are saved into the preset you applied last. Built-in presets are never changed.</string>
+    <string name="eq_reset_built_in_presets">Reset Built-In Presets</string>
+    <string name="eq_reset_built_in_presets_summary">Restore the factory presets to their original values. Your own presets are kept.</string>
+    <string name="eq_reset_built_in_presets_done">Built-in presets restored</string>
+
+    <!-- Tone shelf Q -->
+    <string name="bass_q">Bass Q</string>
+    <string name="treble_q">Treble Q</string>
+    <string name="shelf_q_summary">Shape of the tone shelf. 0.71 is the smooth classic shelf; higher values add a bump just past the frequency, lower values make a gentler slope.</string>
+    <string name="shelf_q_default">0.71 (classic)</string>
+    <string name="shelf_q_value">%1$.2f</string>
+
+    <!-- Audio focus -->
+    <string name="audio_focus">Audio focus</string>
+    <string name="ignore_audio_focus">Ignore audio focus</string>
+    <string name="ignore_audio_focus_summary">Keeps playing whatever other apps do with audio, including calls and navigation prompts.</string>
+    <string name="pause_on_duck">Pause instead of lowering volume</string>
+    <string name="pause_on_duck_summary">When a notification or navigation prompt plays, pause instead of playing quieter.</string>
+    <string name="duck_level">Lowered volume</string>
+    <string name="duck_level_summary">Volume while another app plays a short sound over the music.</string>
+    <string name="resume_after_call">Resume after a call</string>
+    <string name="resume_after_call_summary">Continues playback when a phone or VoIP call ends.</string>
+    <string name="resume_after_transient_loss">Resume after interruptions</string>
+    <string name="resume_after_transient_loss_summary">Continues playback after another app briefly took over audio (voice note, assistant, navigation).</string>
+    <string name="percent_value">%1$d%%</string>
+
+    <!-- Device volume control -->
+    <string name="dvc">Device volume control</string>
+    <string name="dvc_enabled">Use MadMax volume</string>
+    <string name="dvc_enabled_summary">The volume keys change MadMax\'s own volume in fine steps while the system volume stays at maximum, for cleaner level control. Not on Bluetooth unless enabled below.</string>
+    <string name="dvc_bluetooth">MadMax volume on Bluetooth</string>
+    <string name="dvc_bluetooth_summary">Also use MadMax\'s own volume on Bluetooth outputs. Leave off if the headphones have their own absolute volume.</string>
+    <string name="dvc_max_boost">Volume boost</string>
+    <string name="dvc_max_boost_summary">Extra gain above 100 % with MadMax volume. Can clip loud tracks; turn on the output limiter to catch peaks.</string>
+    <string name="db_plus_value">+%1$d dB</string>
+</resources>

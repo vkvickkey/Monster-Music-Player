@@ -1,6 +1,7 @@
 #include "usb_iso_stream.h"
-#include "felicity_usb_dac.h"
+#include "madmax_usb_dac.h"
 
+#include <cmath>
 #include <cstring>
 #include <cstdlib>
 #include <climits>
@@ -42,7 +43,19 @@ UsbIsoStream::~UsbIsoStream() {
  * All formats are written as little-endian (the USB Audio spec mandates this).
  * The float values are expected to be in the [-1.0, 1.0] range; anything outside
  * is clamped to avoid wrapping artifacts.
+ *
+ * Bit-perfect scaling: decoders map an N-bit sample s to s / 2^(N-1), so the
+ * inverse multiplies by 2^(N-1) and rounds to nearest, then clamps. Scaling by
+ * 2^(N-1) - 1 and truncating (the previous code) changed almost every sample by
+ * one step. The same formulas live in Kotlin as
+ * com.madmax.player.engine.output.PcmQuantizer, where they are unit-tested;
+ * keep the two in step. Rounding is floor(x + 0.5) to match Kotlin's roundToInt.
  */
+static inline int64_t quantize(double scaled, int64_t lo, int64_t hi) {
+    const int64_t v = static_cast<int64_t>(std::floor(scaled + 0.5));
+    return v < lo ? lo : (v > hi ? hi : v);
+}
+
 void UsbIsoStream::convertAndPack(const float *src, uint8_t *dst, int frames) const {
     const int samples = frames * channels_;
 
@@ -51,26 +64,22 @@ void UsbIsoStream::convertAndPack(const float *src, uint8_t *dst, int frames) co
                                                                 : src[i];
 
         if (subslotSize_ == 2) {
-            // 16-bit PCM: scale to [-32768, 32767]
-            const int16_t s16 = static_cast<int16_t>(f * 32767.f);
+            // 16-bit PCM: s16 = round(f * 2^15), clamped to [-32768, 32767]
+            const int16_t s16 = static_cast<int16_t>(quantize((double) f * 32768.0, -32768, 32767));
             dst[0] = static_cast<uint8_t>(s16 & 0xFF);
             dst[1] = static_cast<uint8_t>((s16 >> 8) & 0xFF);
             dst += 2;
         } else if (subslotSize_ == 3) {
-            // 24-bit PCM packed into 3 bytes (the most common high-res DAC format)
-            const int32_t s24 = static_cast<int32_t>(f * 8388607.f); // 2^23 - 1
+            // 24-bit PCM packed into 3 bytes: s24 = round(f * 2^23), clamped
+            const int32_t s24 = static_cast<int32_t>(quantize((double) f * 8388608.0, -8388608, 8388607));
             dst[0] = static_cast<uint8_t>(s24 & 0xFF);
             dst[1] = static_cast<uint8_t>((s24 >> 8) & 0xFF);
             dst[2] = static_cast<uint8_t>((s24 >> 16) & 0xFF);
             dst += 3;
         } else {
-            // 32-bit PCM (subslotSize == 4). We use double-precision here on purpose:
-            // 2147483647 is not exactly representable as a 32-bit float — it rounds up
-            // to 2^31 = 2147483648.0f. Multiplying a near-peak float by that and then
-            // casting to int32_t overflows, which is undefined behavior and produces
-            // garbage (often INT32_MIN) on some platforms — heard as sharp crackle/clipping
-            // at loud volumes. Using double keeps the full integer range without UB.
-            const int32_t s32 = static_cast<int32_t>((double) f * 2147483647.0);
+            // 32-bit PCM (subslotSize == 4): s32 = round(f * 2^31), clamped. Computed in
+            // double and int64 so full scale (f = 1.0 → 2^31) clamps instead of overflowing.
+            const int32_t s32 = static_cast<int32_t>(quantize((double) f * 2147483648.0, INT32_MIN, INT32_MAX));
             dst[0] = static_cast<uint8_t>(s32 & 0xFF);
             dst[1] = static_cast<uint8_t>((s32 >> 8) & 0xFF);
             dst[2] = static_cast<uint8_t>((s32 >> 16) & 0xFF);

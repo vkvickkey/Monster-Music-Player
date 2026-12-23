@@ -1,0 +1,23 @@
+MadMax Music Player
+Copyright (C) 2026 the MadMax Music Player contributors
+
+This program is a modified version of Felicity Music Player
+(https://github.com/Hamza417/Felicity), Copyright (C) 2026 Hamza Rizwan,
+licensed under the GNU Affero General Public License version 3.
+
+Modifications include, among others, the renaming to MadMax Music Player
+(package com.madmax.player) and the audio engine changes described in
+docs/AUDIO-ENGINE-UPGRADE-PLAN.md.
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, version 3. See the LICENSE file for the full text.
+
+Third-party software in optional components
+-------------------------------------------
+When built with scripts/build-ffmpeg-android.sh, the app includes FFmpeg
+(https://ffmpeg.org), licensed under the GNU Lesser General Public License
+version 2.1 or later. Only LGPL parts are enabled (no --enable-gpl or
+--enable-nonfree). The exact FFmpeg version and configure options are in that
+script; FFmpeg's source is available from https://github.com/FFmpeg/FFmpeg at
+the tag named there.

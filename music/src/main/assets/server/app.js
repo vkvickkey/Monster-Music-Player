@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * app.js — Felicity Web Player
+ * app.js — MadMax Web Player
  *
  * Navigation logic: switching between the dashboard and the library screens,
  * drill-down into albums/artists/genres, the back button, live search
@@ -174,10 +174,10 @@ searchInput.addEventListener("input", () => {
 viewToggle.addEventListener("click", () => {
     if (drillItem) {
         drillViewMode = drillViewMode === "list" ? "grid" : "list";
-        localStorage.setItem("felicity_drillViewMode", drillViewMode);
+        localStorage.setItem("madmax_drillViewMode", drillViewMode);
     } else {
         viewMode[section] = viewMode[section] === "list" ? "grid" : "list";
-        localStorage.setItem("felicity_viewMode", JSON.stringify(viewMode));
+        localStorage.setItem("madmax_viewMode", JSON.stringify(viewMode));
     }
     updateViewToggle();
     renderContent(true);

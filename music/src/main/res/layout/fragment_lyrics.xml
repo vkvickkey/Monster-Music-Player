@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<app.simple.felicity.decorations.theme.ThemeFrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<com.madmax.player.decorations.theme.ThemeFrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:orientation="vertical"
@@ -32,7 +32,7 @@
 
     </FrameLayout>
 
-    <app.simple.felicity.decorations.padding.NonThemePaddingAwareLinearLayout
+    <com.madmax.player.decorations.padding.NonThemePaddingAwareLinearLayout
         android:layout_width="match_parent"
         android:orientation="vertical"
         android:paddingHorizontal="@dimen/padding_20"
@@ -49,7 +49,7 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <app.simple.felicity.decorations.ripple.DynamicRippleImageButton
+            <com.madmax.player.decorations.ripple.DynamicRippleImageButton
                 android:id="@+id/back_button"
                 android:layout_width="@dimen/min_touch_target_size"
                 android:layout_height="@dimen/min_touch_target_size"
@@ -59,14 +59,14 @@
 
         </LinearLayout>
 
-        <app.simple.felicity.decorations.lrc.view.FelicityLrcView
+        <com.madmax.player.decorations.lrc.view.MadMaxLrcView
             android:id="@+id/lrc"
             android:layout_width="match_parent"
             android:paddingHorizontal="@dimen/padding_5"
             android:layout_height="0dp"
             android:layout_weight="1" />
 
-        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+        <com.madmax.player.decorations.typeface.TypeFaceTextView
             android:id="@+id/title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -86,7 +86,7 @@
             app:layout_constraintVertical_chainStyle="packed"
             app:textColorStyle="primary" />
 
-        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+        <com.madmax.player.decorations.typeface.TypeFaceTextView
             android:id="@+id/artists"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -112,7 +112,7 @@
             android:clipToPadding="false"
             android:gravity="center_vertical">
 
-            <app.simple.felicity.decorations.ripple.DynamicRippleImageButton
+            <com.madmax.player.decorations.ripple.DynamicRippleImageButton
                 android:id="@+id/settings"
                 android:layout_width="@dimen/button_size"
                 android:layout_height="@dimen/button_size"
@@ -121,7 +121,7 @@
                 android:layout_gravity="center_vertical"
                 app:buttonTintType="regular" />
 
-            <app.simple.felicity.decorations.views.FelicityMediaControls
+            <com.madmax.player.decorations.views.MadMaxMediaControls
                 android:id="@+id/media_controls"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -129,7 +129,7 @@
                 android:clipChildren="false"
                 android:clipToPadding="false" />
 
-            <app.simple.felicity.decorations.ripple.DynamicRippleImageButton
+            <com.madmax.player.decorations.ripple.DynamicRippleImageButton
                 android:id="@+id/search"
                 android:layout_width="@dimen/button_size"
                 android:layout_height="@dimen/button_size"
@@ -140,7 +140,7 @@
 
         </LinearLayout>
 
-        <app.simple.felicity.decorations.seekbars.WaveformSeekbar
+        <com.madmax.player.decorations.seekbars.WaveformSeekbar
             android:id="@+id/seekbar"
             android:layout_width="match_parent"
             android:layout_height="100dp"
@@ -150,6 +150,6 @@
             app:wsbLabelHighlightMode="both"
             app:wsbWaveformMode="full" />
 
-    </app.simple.felicity.decorations.padding.NonThemePaddingAwareLinearLayout>
+    </com.madmax.player.decorations.padding.NonThemePaddingAwareLinearLayout>
 
-</app.simple.felicity.decorations.theme.ThemeFrameLayout>
+</com.madmax.player.decorations.theme.ThemeFrameLayout>

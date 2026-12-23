@@ -32,6 +32,8 @@
 #include <taglib/tvariant.h>
 
 #include <string>
+#include <cstdio>
+#include <cstdlib>
 #include "taglib/tstring.h"
 #include "taglib/flacproperties.h"
 #include "taglib/wavproperties.h"
@@ -69,6 +71,24 @@ static jstring getProperty(JNIEnv *env, const TagLib::PropertyMap &props, const 
     auto it = props.find(k);
     if (it == props.end() || it->second.isEmpty()) return nullptr;
     return toJString(env, it->second.front());
+}
+
+// Reads an EBU R128 gain tag (R128_TRACK_GAIN / R128_ALBUM_GAIN, RFC 7845, used by Opus) and
+// returns it as a ReplayGain 2 string such as "+3.50 dB", or null when the tag is missing or
+// malformed. The tag is a signed Q7.8 integer (dB * 256) relative to -23 LUFS; ReplayGain 2
+// targets -18 LUFS, hence the extra +5 dB. Kotlin's ReplayGainCalculator.r128ToReplayGainDb
+// does the same conversion and is unit-tested.
+static jstring getR128AsReplayGain(JNIEnv *env, const TagLib::PropertyMap &props, const char *key) {
+    auto it = props.find(TagLib::String(key));
+    if (it == props.end() || it->second.isEmpty()) return nullptr;
+    const std::string raw = it->second.front().stripWhiteSpace().to8Bit(true);
+    if (raw.empty()) return nullptr;
+    char *end = nullptr;
+    const long q78 = std::strtol(raw.c_str(), &end, 10);
+    if (end == raw.c_str() || *end != '\0' || q78 < -32768 || q78 > 32767) return nullptr;
+    char buf[32];
+    std::snprintf(buf, sizeof(buf), "%+.2f dB", static_cast<double>(q78) / 256.0 + 5.0);
+    return env->NewStringUTF(buf);
 }
 
 // Converts a jstring to a TagLib::String (UTF-8). Returns an empty TagLib
@@ -127,7 +147,7 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM * /*vm*/, void * /*reserved*/) {
 static bool ensureMetaClassCached(JNIEnv *env) {
     if (g_metaClass && g_metaCtor) return true;
 
-    jclass localClass = env->FindClass("app/simple/felicity/repository/metadata/TagLibMetadata");
+    jclass localClass = env->FindClass("com/madmax/player/repository/metadata/TagLibMetadata");
     if (!localClass) {
         LOGE("Cannot find TagLibMetadata class — check the package name");
         return false;
@@ -175,7 +195,7 @@ static bool ensureMetaClassCached(JNIEnv *env) {
  * missing tags, etc.).
  */
 JNIEXPORT jobject JNICALL
-Java_app_simple_felicity_repository_metadata_TagLibBridge_nativeLoadFromFd(
+Java_com_madmax_player_repository_metadata_TagLibBridge_nativeLoadFromFd(
         JNIEnv *env, jobject thiz, jint fd) {
 
     // Duplicate the fd so TagLib can own its copy and close it at the end of
@@ -303,6 +323,11 @@ Java_app_simple_felicity_repository_metadata_TagLibBridge_nativeLoadFromFd(
     jstring rgAlbumGain = getProperty(env, props, "REPLAYGAIN_ALBUM_GAIN");
     jstring rgAlbumPeak = getProperty(env, props, "REPLAYGAIN_ALBUM_PEAK");
 
+    // Opus files usually carry EBU R128 gain tags instead of ReplayGain ones. Convert them so
+    // they reach the same database fields and player code. ReplayGain tags win when both exist.
+    if (rgTrackGain == nullptr) rgTrackGain = getR128AsReplayGain(env, props, "R128_TRACK_GAIN");
+    if (rgAlbumGain == nullptr) rgAlbumGain = getR128AsReplayGain(env, props, "R128_ALBUM_GAIN");
+
     // AudioProperties gives us the technical stuff — duration in milliseconds,
     // bitrate in kbps, sample rate in Hz, and bit depth.
     jlong duration = ap ? static_cast<jlong>(ap->lengthInMilliseconds()) : 0L;
@@ -363,7 +388,7 @@ Java_app_simple_felicity_repository_metadata_TagLibBridge_nativeLoadFromFd(
  * Returns JNI_TRUE on success, JNI_FALSE if anything went sideways.
  */
 JNIEXPORT jboolean JNICALL
-Java_app_simple_felicity_repository_metadata_TagLibBridge_nativeSaveToFd(
+Java_com_madmax_player_repository_metadata_TagLibBridge_nativeSaveToFd(
         JNIEnv *env, jobject thiz, jint fd,
         jstring title, jstring artist, jstring album, jstring albumArtist,
         jstring year, jstring trackNumber, jstring numTracks, jstring discNumber,
@@ -459,7 +484,7 @@ Java_app_simple_felicity_repository_metadata_TagLibBridge_nativeSaveToFd(
  * @return JNI_TRUE if the artwork was saved, JNI_FALSE if anything failed.
  */
 JNIEXPORT jboolean JNICALL
-Java_app_simple_felicity_repository_metadata_TagLibBridge_nativeSaveArtworkToFd(
+Java_com_madmax_player_repository_metadata_TagLibBridge_nativeSaveArtworkToFd(
         JNIEnv *env, jobject thiz, jint fd,
         jbyteArray artworkData, jstring mimeType) {
 
@@ -527,7 +552,7 @@ Java_app_simple_felicity_repository_metadata_TagLibBridge_nativeSaveArtworkToFd(
  * @return The embedded lyrics string, or null if none were found.
  */
 JNIEXPORT jstring JNICALL
-Java_app_simple_felicity_repository_metadata_TagLibBridge_nativeExtractLyricsFromFd(
+Java_com_madmax_player_repository_metadata_TagLibBridge_nativeExtractLyricsFromFd(
         JNIEnv *env, jobject thiz, jint fd) {
 
     int dupFd = dup(static_cast<int>(fd));
@@ -571,7 +596,7 @@ Java_app_simple_felicity_repository_metadata_TagLibBridge_nativeExtractLyricsFro
  * @return A jbyteArray containing the raw image bytes, or null if no cover was found.
  */
 JNIEXPORT jbyteArray JNICALL
-Java_app_simple_felicity_repository_metadata_TagLibBridge_nativeExtractArtworkFromFd(
+Java_com_madmax_player_repository_metadata_TagLibBridge_nativeExtractArtworkFromFd(
         JNIEnv *env, jobject thiz, jint fd) {
 
     int dupFd = dup(static_cast<int>(fd));

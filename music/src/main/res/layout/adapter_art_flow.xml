@@ -5,17 +5,17 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <app.simple.felicity.decorations.views.SquareImageView
+    <com.madmax.player.decorations.views.SquareImageView
         android:id="@+id/art"
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />
 
-    <app.simple.felicity.decorations.views.SquareView
+    <com.madmax.player.decorations.views.SquareView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@drawable/fg_art_tint" />
 
-    <app.simple.felicity.decorations.typeface.TypeFaceTextView
+    <com.madmax.player.decorations.typeface.TypeFaceTextView
         android:id="@+id/title"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -30,7 +30,7 @@
         app:appFontStyle="bold"
         app:textColorStyle="white" />
 
-    <app.simple.felicity.decorations.typeface.TypeFaceTextView
+    <com.madmax.player.decorations.typeface.TypeFaceTextView
         android:id="@+id/artist"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"

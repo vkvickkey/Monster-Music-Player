@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * theme.js — Felicity Web Player
+ * theme.js — MadMax Web Player
  *
  * Two jobs:
  *   1. Fetch the current accent color and dark/light preference from the Android
@@ -12,7 +12,7 @@
  *      between dark and light without touching the phone.
  */
 
-const THEME_KEY = "felicity_theme";
+const THEME_KEY = "madmax_theme";
 
 /**
  * Applies a theme string to the document root and persists it in localStorage.

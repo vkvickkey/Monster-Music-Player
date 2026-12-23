@@ -1,0 +1,65 @@
+name: FFmpeg for Android (MadMax demuxer)
+description: >
+    Restores the static FFmpeg used by engine/src/main/jni/ffmpeg_demux from the cache, or
+    builds it with scripts/build-ffmpeg-android.sh. The cache key includes the ABIs, the NDK
+    version from gradle/libs.versions.toml and a hash of the build script, so editing the
+    script or bumping the NDK rebuilds it.
+
+inputs:
+    abis:
+        description: Space-separated Android ABIs, e.g. "arm64-v8a" or "arm64-v8a x86_64".
+        required: true
+
+runs:
+    using: composite
+    steps:
+        -   name: Read NDK version and cache key
+            id: info
+            shell: bash
+            run: |
+                NDK_VERSION=$(grep -oP "^ndk\s*=\s*'\K[^']+" gradle/libs.versions.toml || true)
+                if [ -z "$NDK_VERSION" ]; then
+                    echo "::error::Could not read the NDK version from gradle/libs.versions.toml"
+                    exit 1
+                fi
+                ABIS_KEY=$(echo "${{ inputs.abis }}" | tr ' ' '\n' | sed '/^$/d' | sort | paste -sd- -)
+                echo "ndk_version=$NDK_VERSION" >> "$GITHUB_OUTPUT"
+                echo "abis_key=$ABIS_KEY" >> "$GITHUB_OUTPUT"
+
+        -   name: Restore FFmpeg from cache
+            id: cache
+            uses: actions/cache@v4
+            with:
+                path: engine/src/main/jni/ffmpeg_demux/prebuilt
+                key: ffmpeg-android-${{ steps.info.outputs.abis_key }}-ndk${{ steps.info.outputs.ndk_version }}-${{ hashFiles('scripts/build-ffmpeg-android.sh') }}
+
+        -   name: Install the NDK
+            if: steps.cache.outputs.cache-hit != 'true'
+            shell: bash
+            run: |
+                SDKMANAGER="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+                yes | "$SDKMANAGER" --licenses > /dev/null || true
+                "$SDKMANAGER" --install "ndk;${{ steps.info.outputs.ndk_version }}" > /dev/null
+
+        -   name: Build FFmpeg (${{ inputs.abis }})
+            if: steps.cache.outputs.cache-hit != 'true'
+            shell: bash
+            run: |
+                export ANDROID_NDK_HOME="$ANDROID_SDK_ROOT/ndk/${{ steps.info.outputs.ndk_version }}"
+                export ABIS="${{ inputs.abis }}"
+                chmod +x scripts/build-ffmpeg-android.sh
+                ./scripts/build-ffmpeg-android.sh
+
+        -   name: Check FFmpeg libraries
+            shell: bash
+            run: |
+                for abi in ${{ inputs.abis }}; do
+                    for lib in avformat avcodec avutil; do
+                        f="engine/src/main/jni/ffmpeg_demux/prebuilt/$abi/lib/lib$lib.a"
+                        if [ ! -f "$f" ]; then
+                            echo "::error::Missing $f"
+                            exit 1
+                        fi
+                    done
+                    echo "FFmpeg ready for $abi"
+                done

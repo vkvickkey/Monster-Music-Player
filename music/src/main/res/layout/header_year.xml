@@ -14,7 +14,7 @@
         android:paddingHorizontal="@dimen/padding_15"
         android:orientation="horizontal">
 
-        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+        <com.madmax.player.decorations.typeface.TypeFaceTextView
             android:layout_width="0dp"
             android:layout_weight="1"
             android:layout_gravity="center_vertical"
@@ -24,21 +24,21 @@
             app:appFontStyle="black"
             app:textColorStyle="primary" />
 
-        <app.simple.felicity.decorations.ripple.DynamicRippleImageButton
+        <com.madmax.player.decorations.ripple.DynamicRippleImageButton
             android:id="@+id/scroll"
             android:layout_gravity="center_vertical"
             android:layout_width="@dimen/button_size"
             android:src="@drawable/ic_double_arrow_right"
             android:layout_height="@dimen/button_size" />
 
-        <app.simple.felicity.decorations.ripple.DynamicRippleImageButton
+        <com.madmax.player.decorations.ripple.DynamicRippleImageButton
             android:id="@+id/search"
             android:layout_gravity="center_vertical"
             android:layout_width="@dimen/button_size"
             android:src="@drawable/ic_search"
             android:layout_height="@dimen/button_size" />
 
-        <app.simple.felicity.decorations.ripple.DynamicRippleImageButton
+        <com.madmax.player.decorations.ripple.DynamicRippleImageButton
             android:id="@+id/menu"
             android:layout_gravity="center_vertical"
             android:layout_width="@dimen/button_size"
@@ -64,7 +64,7 @@
             android:animateLayoutChanges="true"
             android:orientation="horizontal">
 
-            <app.simple.felicity.decorations.highlight.HighlightTextView
+            <com.madmax.player.decorations.highlight.HighlightTextView
                 android:id="@+id/count"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -78,7 +78,7 @@
                 app:drawableTintStyle="accent"
                 app:textColorStyle="tertiary" />
 
-            <app.simple.felicity.decorations.highlight.HighlightTextView
+            <com.madmax.player.decorations.highlight.HighlightTextView
                 android:id="@+id/sort_style"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -93,7 +93,7 @@
                 app:drawableTintStyle="accent"
                 app:textColorStyle="tertiary" />
 
-            <app.simple.felicity.decorations.highlight.HighlightTextView
+            <com.madmax.player.decorations.highlight.HighlightTextView
                 android:id="@+id/list_style"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -113,7 +113,7 @@
 
     </HorizontalScrollView>
 
-    <app.simple.felicity.decorations.theme.ThemeDivider
+    <com.madmax.player.decorations.theme.ThemeDivider
         android:layout_width="match_parent"
         android:layout_marginTop="@dimen/padding_10"
         android:layout_height="1px" />

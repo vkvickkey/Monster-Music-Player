@@ -3,7 +3,7 @@
 
 extern "C"
 JNIEXPORT jlong JNICALL
-Java_app_simple_felicity_engine_audio_NativeResampler_nativeCreate(
+Java_com_madmax_player_engine_audio_NativeResampler_nativeCreate(
         JNIEnv *env, jobject thiz,
         jint srcRate, jint dstRate,
         jint channels, jint quality, jfloat cutoff) {
@@ -13,7 +13,7 @@ Java_app_simple_felicity_engine_audio_NativeResampler_nativeCreate(
 
 extern "C"
 JNIEXPORT jint JNICALL
-Java_app_simple_felicity_engine_audio_NativeResampler_nativeProcess(
+Java_com_madmax_player_engine_audio_NativeResampler_nativeProcess(
         JNIEnv *env, jobject thiz,
         jlong handle,
         jfloatArray input,
@@ -50,7 +50,7 @@ Java_app_simple_felicity_engine_audio_NativeResampler_nativeProcess(
 
 extern "C"
 JNIEXPORT jint JNICALL
-Java_app_simple_felicity_engine_audio_NativeResampler_nativeMaxOutputFrames(
+Java_com_madmax_player_engine_audio_NativeResampler_nativeMaxOutputFrames(
         JNIEnv *env, jobject thiz,
         jlong handle,
         jint inFrames) {
@@ -60,7 +60,7 @@ Java_app_simple_felicity_engine_audio_NativeResampler_nativeMaxOutputFrames(
 
 extern "C"
 JNIEXPORT void JNICALL
-Java_app_simple_felicity_engine_audio_NativeResampler_nativeReset(
+Java_com_madmax_player_engine_audio_NativeResampler_nativeReset(
         JNIEnv *env, jobject thiz,
         jlong handle) {
     if (handle != 0) {
@@ -70,7 +70,7 @@ Java_app_simple_felicity_engine_audio_NativeResampler_nativeReset(
 
 extern "C"
 JNIEXPORT void JNICALL
-Java_app_simple_felicity_engine_audio_NativeResampler_nativeDestroy(
+Java_com_madmax_player_engine_audio_NativeResampler_nativeDestroy(
         JNIEnv *env, jobject thiz,
         jlong handle) {
     if (handle != 0) {

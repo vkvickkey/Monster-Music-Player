@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<app.simple.felicity.decorations.corners.DynamicCornerLinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<com.madmax.player.decorations.corners.DynamicCornerLinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical">
 
     <!-- Header showing the timestamp this menu was opened at -->
-    <app.simple.felicity.decorations.typeface.TypeFaceTextView
+    <com.madmax.player.decorations.typeface.TypeFaceTextView
         android:id="@+id/timestamp_label"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -15,7 +15,7 @@
         app:appFontStyle="bold"
         app:textColorStyle="primary" />
 
-    <app.simple.felicity.decorations.theme.ThemeDivider
+    <com.madmax.player.decorations.theme.ThemeDivider
         android:layout_width="match_parent"
         android:layout_height="1px" />
 
@@ -33,7 +33,7 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-            <app.simple.felicity.decorations.ripple.DynamicRippleTextView
+            <com.madmax.player.decorations.ripple.DynamicRippleTextView
                 android:id="@+id/add_bookmark"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -47,7 +47,7 @@
                 app:drawableTintStyle="regular"
                 app:textColorStyle="primary" />
 
-            <app.simple.felicity.decorations.ripple.DynamicRippleTextView
+            <com.madmax.player.decorations.ripple.DynamicRippleTextView
                 android:id="@+id/remove_bookmark"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -61,12 +61,12 @@
                 app:drawableTintStyle="regular"
                 app:textColorStyle="primary" />
 
-            <app.simple.felicity.decorations.theme.ThemeDivider
+            <com.madmax.player.decorations.theme.ThemeDivider
                 android:layout_width="match_parent"
                 android:layout_height="1px"
                 android:layout_marginVertical="@dimen/padding_5" />
 
-            <app.simple.felicity.decorations.ripple.DynamicRippleTextView
+            <com.madmax.player.decorations.ripple.DynamicRippleTextView
                 android:id="@+id/view_bookmarks"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -80,12 +80,12 @@
                 app:drawableTintStyle="regular"
                 app:textColorStyle="primary" />
 
-            <app.simple.felicity.decorations.theme.ThemeDivider
+            <com.madmax.player.decorations.theme.ThemeDivider
                 android:layout_width="match_parent"
                 android:layout_height="1px"
                 android:layout_marginVertical="@dimen/padding_5" />
 
-            <app.simple.felicity.decorations.ripple.DynamicRippleTextView
+            <com.madmax.player.decorations.ripple.DynamicRippleTextView
                 android:id="@+id/waveform_menu"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -103,5 +103,5 @@
 
     </androidx.core.widget.NestedScrollView>
 
-</app.simple.felicity.decorations.corners.DynamicCornerLinearLayout>
+</com.madmax.player.decorations.corners.DynamicCornerLinearLayout>
 

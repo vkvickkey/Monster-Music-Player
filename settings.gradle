@@ -16,7 +16,7 @@ dependencyResolutionManagement {
         maven { url "https://jitpack.io" }
     }
 }
-rootProject.name = "Felicity"
+rootProject.name = "MadMax"
 include ':music'
 include ':theme'
 include ':decorations'

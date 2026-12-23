@@ -1,0 +1,983 @@
+package com.madmax.player.extensions.fragments
+
+import android.util.Log
+import android.widget.TextView
+import com.madmax.player.R
+import com.madmax.player.core.dsp.Dither
+import com.madmax.player.core.playback.HeadsetButtonPolicy
+import com.madmax.player.core.playback.TrackResumePolicy
+import com.madmax.player.decorations.popups.PopupMenuItem
+import com.madmax.player.decorations.popups.SharedScrollViewPopup
+import com.madmax.player.decorations.seekbars.MadMaxSeekbar
+import com.madmax.player.decorations.toggles.MadMaxSwitch
+import com.madmax.player.enums.PreferenceType
+import com.madmax.player.models.Preference
+import com.madmax.player.models.SeekbarState
+import com.madmax.player.manager.TrackPositionStore
+import com.madmax.player.engine.output.AudioAutoConfigurator
+import com.madmax.player.engine.output.AudioCapabilityProbe
+import com.madmax.player.engine.output.SampleRatePolicy
+import com.madmax.player.preferences.AudioPreferences
+import com.madmax.player.preferences.EqualizerPreferences
+import com.madmax.player.preferences.OutputProfilePreferences
+import com.madmax.player.preferences.PlaybackPreferences
+import java.util.Locale
+import kotlin.math.roundToInt
+import java.util.function.Supplier
+
+/**
+ * Rows of the Audio engine settings screen, shown by [BasePreferenceFragment.createEnginePanel].
+ * Kept in its own file to keep BasePreferenceFragment small; as an extension it reaches the
+ * fragment's protected helpers through the `panel…` bridges declared there.
+ */
+internal fun BasePreferenceFragment.buildEnginePanel(): List<Preference> {
+    val preferences = mutableListOf<Preference>()
+
+    val decoderHeader = Preference(type = PreferenceType.SUB_HEADER, title = R.string.decoder)
+
+    val currentDecoder = Preference(
+            title = R.string.decoder,
+            summary = R.string.audio_pipeline_summary,
+            icon = R.drawable.ic_memory,
+            type = PreferenceType.POPUP,
+            valueProvider = {
+                when (AudioPreferences.getAudioDecoder()) {
+                    AudioPreferences.LOCAL_DECODER -> getString(R.string.system_hardware)
+                    AudioPreferences.FFMPEG -> getString(R.string.ffmpeg)
+                    else -> getString(R.string.system_hardware)
+                }
+            },
+            onPreferenceAction = { view, callback ->
+                SharedScrollViewPopup(
+                        container = panelContainerView(),
+                        anchorView = view,
+                        menuItems = listOf(
+                                PopupMenuItem(title = R.string.system_hardware),
+                                PopupMenuItem(title = R.string.ffmpeg)
+                        ),
+                        onMenuItemClick = {
+                            when (it) {
+                                R.string.system_hardware -> {
+                                    AudioPreferences.setAudioDecoder(AudioPreferences.LOCAL_DECODER)
+                                    (view as TextView).text = getString(R.string.system_hardware)
+                                }
+                                R.string.ffmpeg -> {
+                                    AudioPreferences.setAudioDecoder(AudioPreferences.FFMPEG)
+                                    (view as TextView).text = getString(R.string.ffmpeg)
+                                }
+                            }
+                        },
+                        onDismiss = {
+
+                        }
+                ).show()
+            }
+    )
+
+    val fallbackToSWToggle = Preference(
+            title = R.string.fallback_to_software_decoder,
+            summary = R.string.fallback_to_software_decoder_summary,
+            icon = R.drawable.ic_warning_12dp,
+            type = PreferenceType.SWITCH,
+            onPreferenceAction = { view, callback ->
+                AudioPreferences.setFallbackToSoftwareDecoder((view as MadMaxSwitch).isChecked)
+            },
+            valueProvider = Supplier {
+                AudioPreferences.isFallbackToSoftwareDecoderEnabled()
+            }
+    )
+
+    val outputHeader = Preference(type = PreferenceType.SUB_HEADER, title = R.string.output)
+
+    /**
+     * Popup that lets the user choose which low-level audio API writes the final PCM
+     * to the hardware. AudioTrack is the safe default; AAudio bypasses the mixer for
+     * lower latency; Oboe picks the best available API automatically at runtime.
+     */
+    val sinkPopup = Preference(
+            title = R.string.output_sink,
+            summary = R.string.output_sink_summary,
+            icon = R.drawable.ic_speaker,
+            type = PreferenceType.POPUP,
+            valueProvider = {
+                when (AudioPreferences.getOutputSink()) {
+                    AudioPreferences.SINK_AAUDIO -> getString(R.string.aaudio_enabled)
+                    AudioPreferences.SINK_OBOE -> getString(R.string.oboe)
+                    else -> getString(R.string.audiotrack)
+                }
+            },
+            onPreferenceAction = { view, _ ->
+                SharedScrollViewPopup(
+                        container = panelContainerView(),
+                        anchorView = view,
+                        menuItems = listOf(
+                                PopupMenuItem(title = R.string.audiotrack, summary = getString(R.string.audiotrack_desc)),
+                                PopupMenuItem(title = R.string.aaudio_enabled, summary = getString(R.string.aaudio_desc)),
+                                PopupMenuItem(title = R.string.oboe, summary = getString(R.string.oboe_desc))
+                        ),
+                        onMenuItemClick = {
+                            when (it) {
+                                R.string.aaudio_enabled -> {
+                                    AudioPreferences.setOutputSink(AudioPreferences.SINK_AAUDIO)
+                                    (view as TextView).text = getString(R.string.aaudio_enabled)
+                                }
+                                R.string.oboe -> {
+                                    AudioPreferences.setOutputSink(AudioPreferences.SINK_OBOE)
+                                    (view as TextView).text = getString(R.string.oboe)
+                                }
+                                else -> {
+                                    AudioPreferences.setOutputSink(AudioPreferences.SINK_AUDIO_TRACK)
+                                    (view as TextView).text = getString(R.string.audiotrack)
+                                }
+                            }
+                        },
+                        onDismiss = {}
+                ).show()
+            }
+    )
+
+    val usbDacControl = Preference(
+            title = R.string.usb_dac,
+            summary = R.string.usb_dac_experimental_summary,
+            icon = R.drawable.ic_usb,
+            type = PreferenceType.SWITCH,
+            onPreferenceAction = { view, callback ->
+                AudioPreferences.setUsbDac((view as MadMaxSwitch).isChecked)
+            },
+            valueProvider = Supplier {
+                AudioPreferences.isUsbDacEnabled()
+            }
+    )
+
+    val hiresToggle = Preference(
+            title = R.string.high_resolution_output,
+            summary = R.string.high_resolution_output_summary,
+            icon = R.drawable.ic_hires_12dp,
+            type = PreferenceType.SWITCH,
+            onPreferenceAction = { view, callback ->
+                AudioPreferences.setHiresOutput((view as MadMaxSwitch).isChecked)
+            },
+            valueProvider = Supplier {
+                AudioPreferences.isHiresOutputEnabled()
+            }
+    )
+
+    /**
+     * Output sample rate: Follow Track (default) or one fixed rate. The engine's
+     * SampleRatePolicy still checks the rate against what the device reports.
+     */
+    val sampleRateChoices = intArrayOf(
+            AudioPreferences.OUTPUT_SAMPLE_RATE_FOLLOW_TRACK,
+            44_100, 48_000, 88_200, 96_000, 176_400, 192_000, 352_800, 384_000)
+
+    fun sampleRateLabel(rate: Int): String =
+        if (rate == AudioPreferences.OUTPUT_SAMPLE_RATE_FOLLOW_TRACK) getString(R.string.follow_track)
+        else AudioCapabilityProbe.formatRate(rate)
+
+    val outputSampleRatePopup = Preference(
+            title = R.string.output_sample_rate,
+            summary = R.string.output_sample_rate_summary,
+            icon = R.drawable.ic_hires_12dp,
+            type = PreferenceType.POPUP,
+            valueProvider = { sampleRateLabel(AudioPreferences.getOutputSampleRate()) },
+            onPreferenceAction = { view, _ ->
+                SharedScrollViewPopup(
+                        container = panelContainerView(),
+                        anchorView = view,
+                        menuItems = sampleRateChoices.map { PopupMenuItem(title = sampleRateLabel(it)) },
+                        onMenuItemClick = { index ->
+                            sampleRateChoices.getOrNull(index)?.let { rate ->
+                                AudioPreferences.setOutputSampleRate(rate)
+                                (view as TextView).text = sampleRateLabel(rate)
+                            }
+                        },
+                        onDismiss = {}
+                ).show()
+            }
+    )
+
+    val baseRateToggle = Preference(
+            title = R.string.base_rate_scaling,
+            summary = R.string.base_rate_scaling_summary,
+            icon = -1,
+            type = PreferenceType.SWITCH,
+            onPreferenceAction = { view, _ ->
+                AudioPreferences.setPreferBaseRate((view as MadMaxSwitch).isChecked)
+            },
+            valueProvider = Supplier {
+                AudioPreferences.isPreferBaseRateEnabled()
+            }
+    )
+
+    val sampleRateHeader = Preference(type = PreferenceType.SUB_HEADER, title = R.string.sample_rate_and_bit_perfect)
+
+    val autoConfigureAction = Preference(
+            title = R.string.auto_configure_audio,
+            summary = R.string.auto_configure_audio_summary,
+            icon = R.drawable.ic_hires_12dp,
+            type = PreferenceType.NORMAL,
+            onPreferenceAction = { _, _ ->
+                val result = AudioAutoConfigurator.applyForCurrentOutput(requireContext())
+                if (result == null) {
+                    showWarning(R.string.auto_configure_failed)
+                } else {
+                    panelRefreshPreferences()
+                    showWarning(result.reasons.joinToString("\n"))
+                }
+            }
+    )
+
+    val autoConfigureNewOutputsToggle = Preference(
+            title = R.string.auto_configure_new_outputs,
+            summary = R.string.auto_configure_new_outputs_summary,
+            icon = -1,
+            type = PreferenceType.SWITCH,
+            onPreferenceAction = { view, _ ->
+                AudioPreferences.setAutoConfigureOutputs((view as MadMaxSwitch).isChecked)
+            },
+            valueProvider = Supplier {
+                AudioPreferences.isAutoConfigureOutputsEnabled()
+            }
+    )
+
+    val allowedRatePresets = listOf(
+            R.string.allowed_rates_all to SampleRatePolicy.ALL_RATES_MASK,
+            R.string.allowed_rates_up_to_384 to SampleRatePolicy.maskOf(
+                    44_100, 48_000, 88_200, 96_000, 176_400, 192_000, 352_800, 384_000),
+            R.string.allowed_rates_up_to_192 to SampleRatePolicy.maskOf(
+                    44_100, 48_000, 88_200, 96_000, 176_400, 192_000),
+            R.string.allowed_rates_up_to_96 to SampleRatePolicy.maskOf(44_100, 48_000, 88_200, 96_000),
+            R.string.allowed_rates_base_only to SampleRatePolicy.maskOf(44_100, 48_000)
+    )
+
+    fun allowedRatesLabel(mask: Int): String =
+        getString(allowedRatePresets.firstOrNull { it.second == mask }?.first ?: R.string.allowed_rates_custom)
+
+    val allowedRatesPopup = Preference(
+            title = R.string.allowed_sample_rates,
+            summary = R.string.allowed_sample_rates_summary,
+            icon = -1,
+            type = PreferenceType.POPUP,
+            valueProvider = { allowedRatesLabel(AudioPreferences.getAllowedSampleRates()) },
+            onPreferenceAction = { view, _ ->
+                SharedScrollViewPopup(
+                        container = panelContainerView(),
+                        anchorView = view,
+                        menuItems = allowedRatePresets.map { PopupMenuItem(title = getString(it.first)) },
+                        onMenuItemClick = { index ->
+                            allowedRatePresets.getOrNull(index)?.let { (_, mask) ->
+                                AudioPreferences.setAllowedSampleRates(mask)
+                                (view as TextView).text = allowedRatesLabel(mask)
+                            }
+                        },
+                        onDismiss = {}
+                ).show()
+            }
+    )
+
+    val gaplessRateSwitchToggle = Preference(
+            title = R.string.gapless_rate_switch,
+            summary = R.string.gapless_rate_switch_summary,
+            icon = -1,
+            type = PreferenceType.SWITCH,
+            onPreferenceAction = { view, _ ->
+                AudioPreferences.setGaplessRateSwitch((view as MadMaxSwitch).isChecked)
+            },
+            valueProvider = Supplier {
+                AudioPreferences.isGaplessRateSwitchEnabled()
+            }
+    )
+
+    val usbBitDepthChoices = intArrayOf(AudioPreferences.USB_BIT_DEPTH_AUTO, 16, 24, 32)
+
+    fun usbBitDepthLabel(bits: Int): String =
+        if (bits == AudioPreferences.USB_BIT_DEPTH_AUTO) getString(R.string.usb_bit_depth_auto)
+        else getString(R.string.bit_depth_value, bits)
+
+    val usbBitDepthPopup = Preference(
+            title = R.string.usb_bit_depth,
+            summary = R.string.usb_bit_depth_summary,
+            icon = -1,
+            type = PreferenceType.POPUP,
+            valueProvider = { usbBitDepthLabel(AudioPreferences.getUsbBitDepth()) },
+            onPreferenceAction = { view, _ ->
+                SharedScrollViewPopup(
+                        container = panelContainerView(),
+                        anchorView = view,
+                        menuItems = usbBitDepthChoices.map { PopupMenuItem(title = usbBitDepthLabel(it)) },
+                        onMenuItemClick = { index ->
+                            usbBitDepthChoices.getOrNull(index)?.let { bits ->
+                                AudioPreferences.setUsbBitDepth(bits)
+                                (view as TextView).text = usbBitDepthLabel(bits)
+                            }
+                        },
+                        onDismiss = {}
+                ).show()
+            }
+    )
+
+    val bitPerfectToggle = Preference(
+            title = R.string.bit_perfect,
+            summary = R.string.bit_perfect_summary,
+            icon = R.drawable.ic_usb,
+            type = PreferenceType.SWITCH,
+            onPreferenceAction = { view, _ ->
+                AudioPreferences.setBitPerfect((view as MadMaxSwitch).isChecked)
+            },
+            valueProvider = Supplier {
+                AudioPreferences.isBitPerfectEnabled()
+            }
+    )
+
+    val crossfadeHeader = Preference(type = PreferenceType.SUB_HEADER, title = R.string.crossfade)
+
+    val crossfadeToggle = Preference(
+            title = R.string.crossfade,
+            summary = R.string.crossfade_summary,
+            icon = R.drawable.ic_join_right,
+            type = PreferenceType.SWITCH,
+            onPreferenceAction = { view, callback ->
+                AudioPreferences.setCrossfadeEnabled((view as MadMaxSwitch).isChecked)
+            },
+            valueProvider = Supplier {
+                AudioPreferences.isCrossfadeEnabled()
+            }
+    )
+
+    val crossfadeManualSkipToggle = Preference(
+            title = R.string.crossfade_manual_skips,
+            summary = R.string.crossfade_manual_skips_summary,
+            icon = -1,
+            type = PreferenceType.SWITCH,
+            onPreferenceAction = { view, callback ->
+                AudioPreferences.setCrossfadeManualSkip((view as MadMaxSwitch).isChecked)
+            },
+            valueProvider = Supplier {
+                AudioPreferences.isCrossfadeManualSkipEnabled()
+            }
+    )
+
+    val crossfadeDurationSlider = Preference(
+            title = R.string.crossfade_duration,
+            summary = R.string.crossfade_duration_summary,
+            icon = R.drawable.ic_timelapse,
+            type = PreferenceType.SLIDER,
+            valueProvider = {
+                Log.d(TAG, AudioPreferences.getCrossfadeDuration().toString())
+                SeekbarState(
+                        position = AudioPreferences.getCrossfadeDuration().toFloat(),
+                        max = 10000F,
+                        min = 1000F,
+                        stepSize = 500F,
+                        default = AudioPreferences.DEFAULT_CROSSFADE_DURATION.toFloat(),
+                        leftLabel = false,
+                        rightLabel = true,
+                        rightLabelProvider = { progress, _, _ ->
+                            String.format(Locale.getDefault(), "%.1f s", progress / 1000f)
+                        },
+                )
+            },
+            onPreferenceAction = { view, _ ->
+                AudioPreferences.setCrossfadeDuration((view as MadMaxSeekbar).getProgress().toLong())
+            }
+    )
+
+    val visualizerHeader = Preference(type = PreferenceType.SUB_HEADER, title = R.string.visualizer)
+
+    val fftResolutionPopup = Preference(
+            title = R.string.fft_resolution,
+            summary = R.string.fft_resolution_summary,
+            icon = R.drawable.ic_graphic_eq,
+            type = PreferenceType.POPUP,
+            valueProvider = {
+                when (AudioPreferences.getFftResolution()) {
+                    AudioPreferences.FFT_RESOLUTION_VERY_LOW -> getString(R.string.fft_resolution_very_low)
+                    AudioPreferences.FFT_RESOLUTION_LOW -> getString(R.string.fft_resolution_low)
+                    AudioPreferences.FFT_RESOLUTION_HIGH -> getString(R.string.fft_resolution_high)
+                    AudioPreferences.FFT_RESOLUTION_ULTRA -> getString(R.string.fft_resolution_ultra)
+                    else -> getString(R.string.fft_resolution_normal)
+                }
+            },
+            onPreferenceAction = { view, _ ->
+                SharedScrollViewPopup(
+                        container = panelContainerView(),
+                        anchorView = view,
+                        menuItems = listOf(
+                                PopupMenuItem(title = R.string.fft_resolution_very_low),
+                                PopupMenuItem(title = R.string.fft_resolution_low),
+                                PopupMenuItem(title = R.string.fft_resolution_normal),
+                                PopupMenuItem(title = R.string.fft_resolution_high),
+                                PopupMenuItem(title = R.string.fft_resolution_ultra)
+                        ),
+                        onMenuItemClick = {
+                            when (it) {
+                                R.string.fft_resolution_very_low -> {
+                                    AudioPreferences.setFftResolution(AudioPreferences.FFT_RESOLUTION_VERY_LOW)
+                                    (view as TextView).text = getString(R.string.fft_resolution_very_low)
+                                }
+                                R.string.fft_resolution_low -> {
+                                    AudioPreferences.setFftResolution(AudioPreferences.FFT_RESOLUTION_LOW)
+                                    (view as TextView).text = getString(R.string.fft_resolution_low)
+                                }
+                                R.string.fft_resolution_high -> {
+                                    AudioPreferences.setFftResolution(AudioPreferences.FFT_RESOLUTION_HIGH)
+                                    (view as TextView).text = getString(R.string.fft_resolution_high)
+                                }
+                                R.string.fft_resolution_ultra -> {
+                                    AudioPreferences.setFftResolution(AudioPreferences.FFT_RESOLUTION_ULTRA)
+                                    (view as TextView).text = getString(R.string.fft_resolution_ultra)
+                                }
+                                else -> {
+                                    AudioPreferences.setFftResolution(AudioPreferences.FFT_RESOLUTION_NORMAL)
+                                    (view as TextView).text = getString(R.string.fft_resolution_normal)
+                                }
+                            }
+                        },
+                        onDismiss = {}
+                ).show()
+            }
+    )
+
+    val audioQualityHeader = Preference(type = PreferenceType.SUB_HEADER, title = R.string.audio_quality)
+
+    val resamplerQualityPopup = Preference(
+            title = R.string.resampler_quality,
+            summary = R.string.resampler_quality_summary,
+            icon = R.drawable.ic_memory,
+            type = PreferenceType.POPUP,
+            valueProvider = {
+                when (AudioPreferences.getResamplerQuality()) {
+                    AudioPreferences.RESAMPLER_QUALITY_FAST -> getString(R.string.resampler_quality_fast)
+                    AudioPreferences.RESAMPLER_QUALITY_HIGH -> getString(R.string.resampler_quality_high)
+                    AudioPreferences.RESAMPLER_QUALITY_ULTRA -> getString(R.string.resampler_quality_ultra)
+                    else -> getString(R.string.resampler_quality_standard)
+                }
+            },
+            onPreferenceAction = { view, _ ->
+                SharedScrollViewPopup(
+                        container = panelContainerView(),
+                        anchorView = view,
+                        menuItems = listOf(
+                                PopupMenuItem(title = R.string.resampler_quality_fast),
+                                PopupMenuItem(title = R.string.resampler_quality_standard),
+                                PopupMenuItem(title = R.string.resampler_quality_high),
+                                PopupMenuItem(title = R.string.resampler_quality_ultra)
+                        ),
+                        onMenuItemClick = {
+                            val quality = when (it) {
+                                R.string.resampler_quality_fast -> AudioPreferences.RESAMPLER_QUALITY_FAST
+                                R.string.resampler_quality_high -> AudioPreferences.RESAMPLER_QUALITY_HIGH
+                                R.string.resampler_quality_ultra -> AudioPreferences.RESAMPLER_QUALITY_ULTRA
+                                else -> AudioPreferences.RESAMPLER_QUALITY_STANDARD
+                            }
+                            AudioPreferences.setResamplerQuality(quality)
+                            (view as TextView).text = getString(it)
+                        },
+                        onDismiss = {}
+                ).show()
+            }
+    )
+
+    val cutoffChoices = listOf(0.90f, 0.93f, 0.95f, 0.97f, 0.99f)
+    fun cutoffLabel(value: Float): String = String.format(Locale.US, "%d%%", (value * 100f).roundToInt())
+
+    val resamplerCutoffPopup = Preference(
+            title = R.string.resampler_cutoff,
+            summary = R.string.resampler_cutoff_summary,
+            icon = R.drawable.ic_graphic_eq,
+            type = PreferenceType.POPUP,
+            valueProvider = {
+                cutoffLabel(AudioPreferences.getResamplerCutoff())
+            },
+            onPreferenceAction = { view, _ ->
+                SharedScrollViewPopup(
+                        container = panelContainerView(),
+                        anchorView = view,
+                        menuItems = cutoffChoices.map { PopupMenuItem(title = cutoffLabel(it)) },
+                        onMenuItemClick = { index ->
+                            // Items are labels, so the callback receives the item's position.
+                            val value = cutoffChoices.getOrNull(index) ?: AudioPreferences.DEFAULT_RESAMPLER_CUTOFF
+                            AudioPreferences.setResamplerCutoff(value)
+                            (view as TextView).text = cutoffLabel(value)
+                        },
+                        onDismiss = {}
+                ).show()
+            }
+    )
+
+    val ditherToggle = Preference(
+            title = R.string.dither,
+            summary = R.string.dither_summary,
+            icon = R.drawable.ic_tonality,
+            type = PreferenceType.SWITCH,
+            onPreferenceAction = { view, _ ->
+                AudioPreferences.setDither((view as MadMaxSwitch).isChecked)
+            },
+            valueProvider = Supplier {
+                AudioPreferences.isDitherEnabled()
+            }
+    )
+
+    val dsdOutputPopup = choicePopup(
+            R.string.dsd_output, R.string.dsd_output_summary,
+            intArrayOf(AudioPreferences.DSD_OUTPUT_PCM, AudioPreferences.DSD_OUTPUT_DOP),
+            {
+                getString(if (it == AudioPreferences.DSD_OUTPUT_DOP) R.string.dsd_output_dop else R.string.dsd_output_pcm)
+            },
+            AudioPreferences::getDsdOutputMode, AudioPreferences::setDsdOutputMode)
+
+    val dsdPcmRatePopup = choicePopup(
+            R.string.dsd_pcm_rate, R.string.dsd_pcm_rate_summary, AudioPreferences.DSD_PCM_RATES,
+            { getString(R.string.dsd_pcm_rate_value, it / 1000f) },
+            AudioPreferences::getDsdPcmRate, AudioPreferences::setDsdPcmRate)
+
+    val dsdRemasterPopup = choicePopup(
+            R.string.dsd_remastering, R.string.dsd_remastering_summary, AudioPreferences.DSD_REMASTER_CHOICES,
+            {
+                getString(when (it) {
+                    176_400 -> R.string.dsd_remastering_dsd64
+                    352_800 -> R.string.dsd_remastering_dsd128
+                    else -> R.string.off
+                })
+            },
+            AudioPreferences::getDsdRemasterRate, AudioPreferences::setDsdRemasterRate)
+
+    val ditherTypePopup = choicePopup(
+            R.string.dither_type, R.string.dither_type_summary, Dither.TYPES,
+            {
+                getString(when (it) {
+                    Dither.TYPE_RECTANGULAR -> R.string.dither_rectangular
+                    Dither.TYPE_TRIANGULAR_HIGH_PASS -> R.string.dither_triangular_high_pass
+                    Dither.TYPE_SHAPED_LIPSHITZ -> R.string.dither_shaped_lipshitz
+                    Dither.TYPE_SHAPED_F_WEIGHTED -> R.string.dither_shaped_f_weighted
+                    else -> R.string.dither_triangular
+                })
+            },
+            AudioPreferences::getDitherType, AudioPreferences::setDitherType)
+
+    val limiterToggle = Preference(
+            title = R.string.output_limiter,
+            summary = R.string.output_limiter_summary,
+            icon = R.drawable.ic_volume_up,
+            type = PreferenceType.SWITCH,
+            onPreferenceAction = { view, _ ->
+                AudioPreferences.setOutputLimiter((view as MadMaxSwitch).isChecked)
+            },
+            valueProvider = Supplier {
+                AudioPreferences.isOutputLimiterEnabled()
+            }
+    )
+
+    val crossfeedToggle = Preference(
+            title = R.string.crossfeed,
+            summary = R.string.crossfeed_summary,
+            icon = R.drawable.ic_headset,
+            type = PreferenceType.SWITCH,
+            onPreferenceAction = { view, _ ->
+                AudioPreferences.setCrossfeed((view as MadMaxSwitch).isChecked)
+            },
+            valueProvider = Supplier {
+                AudioPreferences.isCrossfeedEnabled()
+            }
+    )
+
+    val monoToggle = Preference(
+            title = R.string.mono_output,
+            summary = R.string.mono_output_summary,
+            icon = R.drawable.ic_headset,
+            type = PreferenceType.SWITCH,
+            onPreferenceAction = { view, _ ->
+                AudioPreferences.setMonoOutput((view as MadMaxSwitch).isChecked)
+            },
+            valueProvider = Supplier {
+                AudioPreferences.isMonoOutputEnabled()
+            }
+    )
+
+    val perOutputProfilesToggle = Preference(
+            title = R.string.per_output_profiles,
+            summary = R.string.per_output_profiles_summary,
+            icon = R.drawable.ic_speaker,
+            type = PreferenceType.SWITCH,
+            onPreferenceAction = { view, _ ->
+                OutputProfilePreferences.setPerOutputProfilesEnabled((view as MadMaxSwitch).isChecked)
+            },
+            valueProvider = Supplier {
+                OutputProfilePreferences.isPerOutputProfilesEnabled()
+            }
+    )
+
+    val playbackHeader = Preference(type = PreferenceType.SUB_HEADER, title = R.string.playback)
+
+    val resumeOnHeadsetToggle = Preference(
+            title = R.string.resume_on_headset,
+            summary = R.string.resume_on_headset_summary,
+            icon = -1,
+            type = PreferenceType.SWITCH,
+            onPreferenceAction = { view, _ ->
+                PlaybackPreferences.setResumeOnHeadset((view as MadMaxSwitch).isChecked)
+            },
+            valueProvider = Supplier { PlaybackPreferences.isResumeOnHeadsetEnabled() }
+    )
+
+    val resumeOnBluetoothToggle = Preference(
+            title = R.string.resume_on_bluetooth,
+            summary = R.string.resume_on_bluetooth_summary,
+            icon = -1,
+            type = PreferenceType.SWITCH,
+            onPreferenceAction = { view, _ ->
+                PlaybackPreferences.setResumeOnBluetooth((view as MadMaxSwitch).isChecked)
+            },
+            valueProvider = Supplier { PlaybackPreferences.isResumeOnBluetoothEnabled() }
+    )
+
+    val pauseOnUsbConnectionToggle = Preference(
+            title = R.string.pause_on_usb_connection,
+            summary = R.string.pause_on_usb_connection_summary,
+            icon = -1,
+            type = PreferenceType.SWITCH,
+            onPreferenceAction = { view, _ ->
+                PlaybackPreferences.setPauseOnUsbConnection((view as MadMaxSwitch).isChecked)
+            },
+            valueProvider = Supplier { PlaybackPreferences.isPauseOnUsbConnectionEnabled() }
+    )
+
+    val stereoDownmixing = Preference(
+            title = R.string.force_stereo_downmixing,
+            summary = R.string.force_stereo_downmixing_summary,
+            icon = R.drawable.ic_headset,
+            type = PreferenceType.SWITCH,
+            onPreferenceAction = { view, callback ->
+                AudioPreferences.setIsStereoDownmixForced((view as MadMaxSwitch).isChecked)
+            },
+            valueProvider = Supplier {
+                AudioPreferences.isStereoDownmixForced()
+            }
+    )
+
+    val gaplessToggle = Preference(
+            title = R.string.gapless_playback,
+            summary = R.string.gapless_playback_summary,
+            icon = R.drawable.ic_join,
+            type = PreferenceType.SWITCH,
+            onPreferenceAction = { view, callback ->
+                AudioPreferences.setGaplessPlayback((view as MadMaxSwitch).isChecked)
+            },
+            valueProvider = Supplier {
+                AudioPreferences.isGaplessPlaybackEnabled()
+            }
+    )
+
+    val skipSilenceToggle = Preference(
+            title = R.string.skip_silence,
+            summary = R.string.skip_silence_summary,
+            icon = R.drawable.ic_skip,
+            type = PreferenceType.SWITCH,
+            onPreferenceAction = { view, callback ->
+                AudioPreferences.setSkipSilence((view as MadMaxSwitch).isChecked)
+            },
+            valueProvider = Supplier {
+                AudioPreferences.isSkipSilenceEnabled()
+            }
+    )
+
+    val replayGainHeader = Preference(type = PreferenceType.SUB_HEADER, title = R.string.replay_gain)
+
+    /**
+     * Master switch for tag-based ReplayGain. When turned on, the player reads the
+     * REPLAYGAIN_TRACK_GAIN or REPLAYGAIN_ALBUM_GAIN tag from each file and applies
+     * the encoded gain automatically every time a new track starts. The manual preamp
+     * knob on the equalizer screen still works on top of this.
+     */
+    val autoReplayGainToggle = Preference(
+            title = R.string.auto_replay_gain,
+            summary = R.string.auto_replay_gain_summary,
+            icon = R.drawable.ic_volume_up,
+            type = PreferenceType.SWITCH,
+            onPreferenceAction = { view, _ ->
+                EqualizerPreferences.setAutoReplayGainEnabled((view as MadMaxSwitch).isChecked)
+            },
+            valueProvider = Supplier {
+                EqualizerPreferences.isAutoReplayGainEnabled()
+            }
+    )
+
+    /**
+     * Selects which embedded tag to read when auto ReplayGain is active.
+     * Track mode is the safer default for shuffle playlists because each
+     * song was analyzed independently. Album mode keeps the loudness relationship
+     * between tracks intact when you listen to a full album in order.
+     */
+    val replayGainMode = Preference(
+            title = R.string.replay_gain_mode,
+            summary = R.string.replay_gain_mode_summary,
+            icon = -1,
+            type = PreferenceType.POPUP,
+            valueProvider = {
+                when (EqualizerPreferences.getReplayGainMode()) {
+                    EqualizerPreferences.REPLAY_GAIN_MODE_ALBUM -> getString(R.string.replay_gain_album)
+                    else -> getString(R.string.replay_gain_track)
+                }
+            },
+            onPreferenceAction = { view, _ ->
+                SharedScrollViewPopup(
+                        container = panelContainerView(),
+                        anchorView = view,
+                        menuItems = listOf(
+                                PopupMenuItem(title = R.string.replay_gain_track, summary = getString(R.string.replay_gain_track_summary)),
+                                PopupMenuItem(title = R.string.replay_gain_album, summary = getString(R.string.replay_gain_album_summary))
+                        ),
+                        onMenuItemClick = {
+                            when (it) {
+                                R.string.replay_gain_track -> {
+                                    EqualizerPreferences.setReplayGainMode(EqualizerPreferences.REPLAY_GAIN_MODE_TRACK)
+                                    (view as TextView).text = getString(R.string.replay_gain_track)
+                                }
+                                R.string.replay_gain_album -> {
+                                    EqualizerPreferences.setReplayGainMode(EqualizerPreferences.REPLAY_GAIN_MODE_ALBUM)
+                                    (view as TextView).text = getString(R.string.replay_gain_album)
+                                }
+                            }
+                        },
+                        onDismiss = {}
+                ).show()
+            }
+    )
+
+    /** dB value label shared by the ReplayGain sliders. */
+    val dbLabel: (Float, Float, Float) -> String = { progress, _, _ ->
+        String.format(Locale.getDefault(), "%+.1f dB", progress)
+    }
+
+    val replayGainPreamp = Preference(
+            title = R.string.replay_gain_preamp,
+            summary = R.string.replay_gain_preamp_summary,
+            icon = R.drawable.ic_graphic_eq,
+            type = PreferenceType.SLIDER,
+            valueProvider = {
+                SeekbarState(
+                        position = EqualizerPreferences.getReplayGainPreamp(),
+                        max = 15F,
+                        min = -15F,
+                        stepSize = 0.5F,
+                        default = 0F,
+                        rightLabel = true,
+                        rightLabelProvider = dbLabel)
+            },
+            onPreferenceAction = { view, _ ->
+                EqualizerPreferences.setReplayGainPreamp((view as MadMaxSeekbar).getProgress())
+            }
+    )
+
+    val replayGainUntagged = Preference(
+            title = R.string.replay_gain_untagged,
+            summary = R.string.replay_gain_untagged_summary,
+            icon = -1,
+            type = PreferenceType.SLIDER,
+            valueProvider = {
+                SeekbarState(
+                        position = EqualizerPreferences.getReplayGainUntagged(),
+                        max = 15F,
+                        min = -15F,
+                        stepSize = 0.5F,
+                        default = 0F,
+                        rightLabel = true,
+                        rightLabelProvider = dbLabel)
+            },
+            onPreferenceAction = { view, _ ->
+                EqualizerPreferences.setReplayGainUntagged((view as MadMaxSeekbar).getProgress())
+            }
+    )
+
+    val replayGainPeakProtection = Preference(
+            title = R.string.replay_gain_peak_protection,
+            summary = R.string.replay_gain_peak_protection_summary,
+            icon = -1,
+            type = PreferenceType.SWITCH,
+            onPreferenceAction = { view, _ ->
+                EqualizerPreferences.setReplayGainPeakProtection((view as MadMaxSwitch).isChecked)
+            },
+            valueProvider = Supplier {
+                EqualizerPreferences.isReplayGainPeakProtectionEnabled()
+            }
+    )
+
+    // Tone: where the bass and treble controls act (Poweramp: Tone frequency settings).
+    val toneHeader = Preference(type = PreferenceType.SUB_HEADER, title = R.string.tone)
+
+    fun toneFrequencyLabel(hz: Int): String =
+        if (hz < 1000) getString(R.string.tone_frequency_hz, hz)
+        else getString(R.string.tone_frequency_khz, String.format(Locale.getDefault(), "%.0f", hz / 1000f))
+
+    fun tonePopup(title: Int, summary: Int, choices: IntArray, current: () -> Int, save: (Int) -> Unit) = Preference(
+            title = title,
+            summary = summary,
+            icon = -1,
+            type = PreferenceType.POPUP,
+            valueProvider = { toneFrequencyLabel(current()) },
+            onPreferenceAction = { view, _ ->
+                SharedScrollViewPopup(
+                        container = panelContainerView(),
+                        anchorView = view,
+                        menuItems = choices.map { PopupMenuItem(title = toneFrequencyLabel(it)) },
+                        onMenuItemClick = { index ->
+                            choices.getOrNull(index)?.let { hz ->
+                                save(hz)
+                                (view as TextView).text = toneFrequencyLabel(hz)
+                            }
+                        },
+                        onDismiss = {}
+                ).show()
+            }
+    )
+
+    val bassFrequencyPopup = tonePopup(R.string.bass_frequency, R.string.bass_frequency_summary,
+            EqualizerPreferences.BASS_FREQ_CHOICES, EqualizerPreferences::getBassFreqHz, EqualizerPreferences::setBassFreqHz)
+    val trebleFrequencyPopup = tonePopup(R.string.treble_frequency, R.string.treble_frequency_summary,
+            EqualizerPreferences.TREBLE_FREQ_CHOICES, EqualizerPreferences::getTrebleFreqHz, EqualizerPreferences::setTrebleFreqHz)
+
+    // Headset button actions (Poweramp: Headset buttons).
+    fun headsetActionLabel(action: Int): String = getString(when (action) {
+        HeadsetButtonPolicy.ACTION_PLAY_PAUSE -> R.string.headset_action_play_pause
+        HeadsetButtonPolicy.ACTION_NEXT -> R.string.headset_action_next
+        HeadsetButtonPolicy.ACTION_PREVIOUS -> R.string.headset_action_previous
+        HeadsetButtonPolicy.ACTION_SEEK_FORWARD -> R.string.headset_action_seek_forward
+        HeadsetButtonPolicy.ACTION_SEEK_BACK -> R.string.headset_action_seek_back
+        else -> R.string.headset_action_nothing
+    })
+
+    val headsetButtonsHeader = Preference(type = PreferenceType.SUB_HEADER, title = R.string.headset_buttons)
+
+    val headsetButtonActionsToggle = Preference(
+            title = R.string.headset_button_actions,
+            summary = R.string.headset_button_actions_summary,
+            icon = -1,
+            type = PreferenceType.SWITCH,
+            onPreferenceAction = { view, _ ->
+                PlaybackPreferences.setHeadsetButtonActionsEnabled((view as MadMaxSwitch).isChecked)
+            },
+            valueProvider = Supplier { PlaybackPreferences.isHeadsetButtonActionsEnabled() }
+    )
+
+    val headsetDoublePressPopup = choicePopup(
+            R.string.headset_double_press, R.string.headset_double_press_summary, HeadsetButtonPolicy.ACTIONS, ::headsetActionLabel,
+            PlaybackPreferences::getHeadsetDoublePressAction, PlaybackPreferences::setHeadsetDoublePressAction)
+
+    val headsetTriplePressPopup = choicePopup(
+            R.string.headset_triple_press, R.string.headset_triple_press_summary, HeadsetButtonPolicy.ACTIONS, ::headsetActionLabel,
+            PlaybackPreferences::getHeadsetTriplePressAction, PlaybackPreferences::setHeadsetTriplePressAction)
+
+    val headsetLongPressPopup = choicePopup(
+            R.string.headset_long_press, R.string.headset_long_press_summary, HeadsetButtonPolicy.ACTIONS, ::headsetActionLabel,
+            PlaybackPreferences::getHeadsetLongPressAction, PlaybackPreferences::setHeadsetLongPressAction)
+
+    val headsetPressWindowPopup = choicePopup(
+            R.string.headset_press_window, R.string.headset_press_window_summary, HeadsetButtonPolicy.PRESS_WINDOW_CHOICES,
+            { getString(R.string.headset_press_window_ms, it) },
+            PlaybackPreferences::getHeadsetPressWindowMs, PlaybackPreferences::setHeadsetPressWindowMs)
+
+    // Per-track resume (Poweramp: Restore track position).
+    val rememberTrackPositionPopup = choicePopup(
+            R.string.remember_track_position, R.string.remember_track_position_summary,
+            TrackResumePolicy.MIN_MINUTES_CHOICES,
+            { if (it <= 0) getString(R.string.remember_track_position_off) else getString(R.string.remember_track_position_minutes, it) },
+            PlaybackPreferences::getTrackResumeMinMinutes, PlaybackPreferences::setTrackResumeMinMinutes)
+
+    val resumeRewindPopup = choicePopup(
+            R.string.resume_rewind, R.string.resume_rewind_summary,
+            TrackResumePolicy.REWIND_SECONDS_CHOICES,
+            { if (it <= 0) getString(R.string.resume_rewind_none) else getString(R.string.resume_rewind_seconds, it) },
+            PlaybackPreferences::getTrackResumeRewindSeconds, PlaybackPreferences::setTrackResumeRewindSeconds)
+
+    val clearTrackPositions = Preference(
+            title = R.string.clear_track_positions,
+            summary = R.string.clear_track_positions_summary,
+            icon = -1,
+            type = PreferenceType.NORMAL,
+            onPreferenceAction = { _, _ ->
+                panelSureDialog {
+                    if (it) {
+                        TrackPositionStore(requireContext()).clearAll()
+                        showWarning(R.string.done)
+                    }
+                }
+            }
+    )
+
+    preferences.add(decoderHeader)
+    preferences.add(currentDecoder)
+    preferences.add(fallbackToSWToggle)
+    preferences.add(outputHeader)
+    preferences.add(sinkPopup)
+    // MadMax's own USB DAC driver: shown in every build (was debug-only), labelled experimental.
+    preferences.add(usbDacControl)
+    preferences.add(usbBitDepthPopup)
+    preferences.add(dsdOutputPopup)
+    preferences.add(dsdPcmRatePopup)
+    preferences.add(dsdRemasterPopup)
+    preferences.add(hiresToggle)
+    preferences.add(sampleRateHeader)
+    preferences.add(autoConfigureAction)
+    preferences.add(autoConfigureNewOutputsToggle)
+    preferences.add(outputSampleRatePopup)
+    preferences.add(allowedRatesPopup)
+    preferences.add(baseRateToggle)
+    preferences.add(gaplessRateSwitchToggle)
+    // Shown on every version: the platform bit-perfect mixer needs Android 14+, but MadMax's
+    // USB driver (and DoP over it) is bit-perfect on any version.
+    preferences.add(bitPerfectToggle)
+    preferences.add(audioQualityHeader)
+    preferences.add(resamplerQualityPopup)
+    preferences.add(resamplerCutoffPopup)
+    preferences.add(ditherToggle)
+    preferences.add(ditherTypePopup)
+    preferences.add(limiterToggle)
+    preferences.add(crossfeedToggle)
+    preferences.add(monoToggle)
+    preferences.add(perOutputProfilesToggle)
+    preferences.add(toneHeader)
+    preferences.add(bassFrequencyPopup)
+    preferences.add(trebleFrequencyPopup)
+    preferences.addAll(toneQRows())
+    preferences.addAll(equalizerExtraRows())
+    preferences.add(crossfadeHeader)
+    preferences.add(crossfadeToggle)
+    preferences.add(crossfadeDurationSlider)
+    preferences.add(crossfadeManualSkipToggle)
+    preferences.add(manualCrossfadeRow())
+    preferences.addAll(fadeRows())
+    preferences.add(visualizerHeader)
+    preferences.add(fftResolutionPopup)
+    preferences.add(playbackHeader)
+    preferences.add(stereoDownmixing)
+    preferences.add(gaplessToggle)
+    preferences.add(skipSilenceToggle)
+    preferences.addAll(playbackTimingRows())
+    preferences.add(rememberTrackPositionPopup)
+    preferences.add(resumeRewindPopup)
+    preferences.add(clearTrackPositions)
+    preferences.add(resumeOnHeadsetToggle)
+    preferences.add(resumeOnBluetoothToggle)
+    preferences.add(pauseOnUsbConnectionToggle)
+    preferences.addAll(resumeRows())
+    preferences.addAll(scrobbleRows())
+    preferences.addAll(audioFocusRows())
+    preferences.addAll(dvcRows())
+    preferences.add(headsetButtonsHeader)
+    preferences.add(headsetButtonActionsToggle)
+    preferences.add(headsetDoublePressPopup)
+    preferences.add(headsetTriplePressPopup)
+    preferences.add(headsetLongPressPopup)
+    preferences.add(headsetPressWindowPopup)
+    preferences.addAll(headsetExtraRows())
+    preferences.add(replayGainHeader)
+    preferences.add(autoReplayGainToggle)
+    preferences.add(replayGainMode)
+    preferences.add(replayGainPreamp)
+    preferences.add(replayGainUntagged)
+    preferences.add(replayGainPeakProtection)
+
+    return preferences
+}
+
+private const val TAG = "BasePreferenceFragment"

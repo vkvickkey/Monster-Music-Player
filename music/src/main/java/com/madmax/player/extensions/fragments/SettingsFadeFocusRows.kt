@@ -1,0 +1,220 @@
+package com.madmax.player.extensions.fragments
+
+import android.widget.Toast
+import androidx.lifecycle.lifecycleScope
+import com.madmax.player.R
+import com.madmax.player.decorations.toggles.MadMaxSwitch
+import com.madmax.player.enums.PreferenceType
+import com.madmax.player.models.Preference
+import com.madmax.player.core.playback.BufferPolicy
+import com.madmax.player.core.playback.MediaButtonLog
+import java.text.DateFormat
+import java.util.Date
+import com.madmax.player.preferences.AudioPreferences
+import com.madmax.player.preferences.EqualizerPreferences
+import com.madmax.player.preferences.PlaybackPreferences
+import com.madmax.player.preferences.ScrobblePreferences
+import com.madmax.player.repository.database.instances.EqualizerDatabase
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.function.Supplier
+
+/*
+ * Settings rows for fades, audio focus and device volume control (DVC). The engine already
+ * honoured all of these keys, but no screen could change them; only a settings import could.
+ */
+
+private fun switchRow(title: Int, summary: Int, get: () -> Boolean, set: (Boolean) -> Unit) = Preference(
+        title = title,
+        summary = summary,
+        icon = -1,
+        type = PreferenceType.SWITCH,
+        onPreferenceAction = { view, _ -> set((view as MadMaxSwitch).isChecked) },
+        valueProvider = Supplier { get() }
+)
+
+private val FADE_CHOICES = intArrayOf(0, 100, 250, 500, 750, 1000, 1500, 2000)
+
+private fun BasePreferenceFragment.msLabel(ms: Int): String =
+    if (ms == 0) getString(R.string.off) else getString(R.string.fade_ms_value, ms)
+
+private fun BasePreferenceFragment.curveLabel(curve: Int): String = getString(when (curve) {
+    PlaybackPreferences.CURVE_LINEAR -> R.string.fade_curve_linear
+    PlaybackPreferences.CURVE_S_CURVE -> R.string.fade_curve_s
+    else -> R.string.fade_curve_equal_power
+})
+
+private val CURVES = intArrayOf(PlaybackPreferences.CURVE_LINEAR, PlaybackPreferences.CURVE_EQUAL_POWER, PlaybackPreferences.CURVE_S_CURVE)
+
+/** Fade in/out/seek lengths and the fade and crossfade curves. */
+internal fun BasePreferenceFragment.fadeRows(): List<Preference> = listOf(
+        Preference(type = PreferenceType.SUB_HEADER, title = R.string.fades),
+        choicePopup(R.string.fade_in, R.string.fade_in_summary, FADE_CHOICES, { msLabel(it) },
+                PlaybackPreferences::getFadeInDuration, PlaybackPreferences::setFadeInDuration),
+        choicePopup(R.string.fade_out, R.string.fade_out_summary, FADE_CHOICES, { msLabel(it) },
+                PlaybackPreferences::getFadeOutDuration, PlaybackPreferences::setFadeOutDuration),
+        choicePopup(R.string.seek_fade, R.string.seek_fade_summary, FADE_CHOICES, { msLabel(it) },
+                PlaybackPreferences::getSeekFadeDuration, PlaybackPreferences::setSeekFadeDuration),
+        choicePopup(R.string.fade_curve, R.string.fade_curve_summary, CURVES, { curveLabel(it) },
+                PlaybackPreferences::getFadeCurve, PlaybackPreferences::setFadeCurve),
+        choicePopup(R.string.crossfade_curve, R.string.crossfade_curve_summary, CURVES, { curveLabel(it) },
+                PlaybackPreferences::getCrossfadeCurve, PlaybackPreferences::setCrossfadeCurve)
+)
+
+/** How MadMax reacts when other apps take audio focus. */
+internal fun BasePreferenceFragment.audioFocusRows(): List<Preference> = listOf(
+        Preference(type = PreferenceType.SUB_HEADER, title = R.string.audio_focus),
+        switchRow(R.string.ignore_audio_focus, R.string.ignore_audio_focus_summary,
+                PlaybackPreferences::isIgnoreAudioFocusEnabled, PlaybackPreferences::setIgnoreAudioFocus),
+        switchRow(R.string.pause_on_duck, R.string.pause_on_duck_summary,
+                PlaybackPreferences::isPauseOnDuckEnabled, PlaybackPreferences::setPauseOnDuck),
+        choicePopup(R.string.duck_level, R.string.duck_level_summary,
+                (PlaybackPreferences.MIN_DUCK_LEVEL..PlaybackPreferences.MAX_DUCK_LEVEL step 10).toList().toIntArray(),
+                { getString(R.string.percent_value, it) },
+                PlaybackPreferences::getDuckLevel, PlaybackPreferences::setDuckLevel),
+        switchRow(R.string.resume_after_call, R.string.resume_after_call_summary,
+                PlaybackPreferences::isResumeAfterCallEnabled, PlaybackPreferences::setResumeAfterCall),
+        switchRow(R.string.resume_after_transient_loss, R.string.resume_after_transient_loss_summary,
+                PlaybackPreferences::isResumeAfterTransientLossEnabled, PlaybackPreferences::setResumeAfterTransientLoss)
+)
+
+/** Device volume control: MadMax's own volume steps instead of the system volume. */
+internal fun BasePreferenceFragment.dvcRows(): List<Preference> = listOf(
+        Preference(type = PreferenceType.SUB_HEADER, title = R.string.dvc),
+        switchRow(R.string.dvc_enabled, R.string.dvc_enabled_summary,
+                PlaybackPreferences::isDvcEnabled, PlaybackPreferences::setDvcEnabled),
+        switchRow(R.string.dvc_bluetooth, R.string.dvc_bluetooth_summary,
+                PlaybackPreferences::isDvcBluetoothEnabled, PlaybackPreferences::setDvcBluetooth),
+        choicePopup(R.string.dvc_max_boost, R.string.dvc_max_boost_summary,
+                IntArray(PlaybackPreferences.MAX_DVC_BOOST_DB.toInt() + 1) { it },
+                { if (it == 0) getString(R.string.off) else getString(R.string.db_plus_value, it) },
+                { PlaybackPreferences.getDvcMaxBoostDb().toInt() },
+                { PlaybackPreferences.setDvcMaxBoostDb(it.toFloat()) }),
+        choicePopup(R.string.dvc_key_step, R.string.dvc_key_step_summary, PlaybackPreferences.DVC_KEY_STEP_CHOICES,
+                { getString(R.string.dvc_key_step_value, it) },
+                PlaybackPreferences::getDvcKeyStep, PlaybackPreferences::setDvcKeyStep)
+)
+
+/** Length of crossfades on manual skips, shown under the crossfade switches. */
+internal fun BasePreferenceFragment.manualCrossfadeRow(): Preference = choicePopup(
+        R.string.crossfade_manual_length, R.string.crossfade_manual_length_summary,
+        AudioPreferences.MANUAL_CROSSFADE_CHOICES.map { it.toInt() }.toIntArray(),
+        { if (it == 0) getString(R.string.crossfade_same_as_auto) else getString(R.string.fade_ms_value, it) },
+        { AudioPreferences.getManualCrossfadeDuration().toInt() },
+        { AudioPreferences.setManualCrossfadeDuration(it.toLong()) })
+
+/** Silence between tracks and the decode-ahead buffer. */
+internal fun BasePreferenceFragment.playbackTimingRows(): List<Preference> = listOf(
+        choicePopup(R.string.track_gap, R.string.track_gap_summary, AudioPreferences.TRACK_GAP_CHOICES,
+                { if (it == 0) getString(R.string.track_gap_none) else getString(R.string.fade_ms_value, it) },
+                AudioPreferences::getTrackGapMs, AudioPreferences::setTrackGapMs),
+        choicePopup(R.string.decode_buffer, R.string.decode_buffer_summary, BufferPolicy.CHOICES,
+                { if (it == 0) getString(R.string.automatic) else getString(R.string.seconds_value, it) },
+                AudioPreferences::getDecodeBufferSeconds, AudioPreferences::setDecodeBufferSeconds)
+)
+
+/** Q of the bass and treble shelves, shown under their frequency settings. */
+internal fun BasePreferenceFragment.toneQRows(): List<Preference> {
+    val label: (Int) -> String = {
+        if (it == EqualizerPreferences.DEFAULT_SHELF_Q_X100) getString(R.string.shelf_q_default)
+        else getString(R.string.shelf_q_value, it / 100f)
+    }
+    return listOf(
+            choicePopup(R.string.bass_q, R.string.shelf_q_summary, EqualizerPreferences.SHELF_Q_CHOICES, label,
+                    EqualizerPreferences::getBassQX100, EqualizerPreferences::setBassQX100),
+            choicePopup(R.string.treble_q, R.string.shelf_q_summary, EqualizerPreferences.SHELF_Q_CHOICES, label,
+                    EqualizerPreferences::getTrebleQX100, EqualizerPreferences::setTrebleQX100)
+    )
+}
+
+/** Resume On App Start, Pause On Screen Off and Wait For Storage. */
+internal fun BasePreferenceFragment.resumeRows(): List<Preference> = listOf(
+        switchRow(R.string.resume_on_start, R.string.resume_on_start_summary,
+                PlaybackPreferences::isResumeOnStartEnabled, PlaybackPreferences::setResumeOnStart),
+        switchRow(R.string.pause_on_screen_off, R.string.pause_on_screen_off_summary,
+                PlaybackPreferences::isPauseOnScreenOffEnabled, PlaybackPreferences::setPauseOnScreenOff),
+        switchRow(R.string.resume_on_mount, R.string.resume_on_mount_summary,
+                PlaybackPreferences::isResumeOnMountEnabled, PlaybackPreferences::setResumeOnMount),
+        switchRow(R.string.pause_at_zero_volume, R.string.pause_at_zero_volume_summary,
+                PlaybackPreferences::isPauseAtZeroVolumeEnabled, PlaybackPreferences::setPauseAtZeroVolume),
+        Preference(
+                title = R.string.system_equalizer,
+                summary = R.string.system_equalizer_summary,
+                icon = -1,
+                type = PreferenceType.NORMAL,
+                onPreferenceAction = { _, _ ->
+                    // Opens the device's own effects panel (MusicFX or the maker's equivalent).
+                    val intent = android.content.Intent(android.media.audiofx.AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL)
+                        .putExtra(android.media.audiofx.AudioEffect.EXTRA_PACKAGE_NAME, requireContext().packageName)
+                        .putExtra(android.media.audiofx.AudioEffect.EXTRA_AUDIO_SESSION, 0)
+                        .putExtra(android.media.audiofx.AudioEffect.EXTRA_CONTENT_TYPE,
+                                android.media.audiofx.AudioEffect.CONTENT_TYPE_MUSIC)
+                    try {
+                        startActivity(intent)
+                    } catch (e: android.content.ActivityNotFoundException) {
+                        Toast.makeText(requireContext(), R.string.system_equalizer_missing, Toast.LENGTH_SHORT).show()
+                    }
+                }
+        )
+)
+
+/** EQ labels, auto-save preset and resetting the factory presets. */
+internal fun BasePreferenceFragment.equalizerExtraRows(): List<Preference> = listOf(
+        switchRow(R.string.eq_show_labels, R.string.eq_show_labels_summary,
+                EqualizerPreferences::isEqLabelsShown, EqualizerPreferences::setEqLabelsShown),
+        switchRow(R.string.eq_auto_save_preset, R.string.eq_auto_save_preset_summary,
+                EqualizerPreferences::isAutoSavePresetEnabled, EqualizerPreferences::setAutoSavePreset),
+        Preference(
+                title = R.string.eq_reset_built_in_presets,
+                summary = R.string.eq_reset_built_in_presets_summary,
+                icon = -1,
+                type = PreferenceType.NORMAL,
+                onPreferenceAction = { _, _ ->
+                    val appContext = requireContext().applicationContext
+                    viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                        val dao = EqualizerDatabase.getInstance(appContext).equalizerPresetDao()
+                        dao.deleteBuiltInPresets()
+                        dao.insertPresets(EqualizerDatabase.builtInPresets())
+                        withContext(Dispatchers.Main) {
+                            Toast.makeText(appContext, R.string.eq_reset_built_in_presets_done, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+        )
+)
+
+/** Extra headset button options and the recent-press log. */
+internal fun BasePreferenceFragment.headsetExtraRows(): List<Preference> = listOf(
+        choicePopup(R.string.headset_bt_grace, R.string.headset_bt_grace_summary, PlaybackPreferences.HEADSET_BT_GRACE_CHOICES,
+                { if (it == 0) getString(R.string.off) else getString(R.string.fade_ms_value, it) },
+                PlaybackPreferences::getHeadsetBtGraceMs, PlaybackPreferences::setHeadsetBtGraceMs),
+        switchRow(R.string.headset_ignore_repeats, R.string.headset_ignore_repeats_summary,
+                PlaybackPreferences::isHeadsetIgnoreRepeats, PlaybackPreferences::setHeadsetIgnoreRepeats),
+        switchRow(R.string.headset_vibrate, R.string.headset_vibrate_summary,
+                PlaybackPreferences::isHeadsetVibrate, PlaybackPreferences::setHeadsetVibrate),
+        Preference(
+                title = R.string.headset_recent_presses,
+                summary = R.string.headset_recent_presses_summary,
+                icon = -1,
+                type = PreferenceType.NORMAL,
+                onPreferenceAction = { _, _ ->
+                    val format = DateFormat.getTimeInstance(DateFormat.MEDIUM)
+                    val text = MediaButtonLog.recent().joinToString("\n") {
+                        "${format.format(Date(it.timeMs))}  ${it.key}  ${it.result}"
+                    }.ifEmpty { getString(R.string.headset_recent_presses_empty) }
+                    android.app.AlertDialog.Builder(requireContext())
+                        .setTitle(R.string.headset_recent_presses)
+                        .setMessage(text)
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show()
+                }
+        )
+)
+
+/** Scrobbling broadcasts for apps such as Simple Last.fm Scrobbler or Pano Scrobbler. */
+internal fun BasePreferenceFragment.scrobbleRows(): List<Preference> = listOf(
+        Preference(type = PreferenceType.SUB_HEADER, title = R.string.scrobbling),
+        switchRow(R.string.scrobble_broadcast, R.string.scrobble_broadcast_summary,
+                ScrobblePreferences::isScrobbleBroadcastEnabled, ScrobblePreferences::setScrobbleBroadcast)
+)

@@ -1,7 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="per_output_profiles">Separate settings per output</string>
-    <string name="per_output_profiles_summary">Keep separate equalizer settings for the speaker, wired headphones, Bluetooth and USB DAC, and switch automatically when the output changes.</string>
+    <string name="per_output_profiles_summary">Keep separate equalizer and output settings (sample rate, bit-perfect, USB bit depth) for the speaker, wired headphones, Bluetooth and USB DAC, and switch automatically when the output changes.</string>
     <string name="output_connection">Connection</string>
     <string name="bluetooth_codec_permission_hint">tap to allow Bluetooth access and show the codec</string>
+
+    <!-- Output policy: sample rate, base-rate scaling, bit-perfect, detection log -->
+    <string name="output_sample_rate">Output Sample Rate</string>
+    <string name="output_sample_rate_summary">Follow Track opens the output at each track\'s own rate when the device supports it, otherwise at the closest higher rate. A fixed rate resamples everything to that rate. Applies from the next track.</string>
+    <string name="follow_track">Follow Track</string>
+    <string name="base_rate_scaling">Base-Rate Scaling</string>
+    <string name="base_rate_scaling_summary">When the track rate isn\'t supported, prefer an exact multiple of it (44.1 kHz → 88.2 kHz, 48 kHz → 96 kHz) over the next higher rate.</string>
+    <string name="bit_perfect">Bit-Perfect (USB)</string>
+    <string name="bit_perfect_summary">On Android 14 and newer, asks Android to send audio to a USB DAC without mixing, resampling or volume changes. With MadMax\'s USB driver it works on any Android version, and DSD as DoP needs it. Equalizer, effects, ReplayGain and software volume are bypassed while it is active. Use the DAC\'s own volume. Applies from the next track or seek.</string>
+    <string name="output_detection_log">Output Detection Log</string>
+    <string name="output_detection_log_summary">What each connected output reports: sample rates, formats, direct and bit-perfect support.</string>
+    <string name="output_rate_decision">Rate decision</string>
+    <string name="tap_to_view">tap to view</string>
 </resources>

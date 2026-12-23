@@ -1,6 +1,6 @@
-# Contributing to Felicity
+# Contributing to MadMax
 
-Thanks for taking the time to contribute to Felicity. This project has a deliberate architecture, custom UI design, and a focus on keeping things simple, fast, and maintainable. Please read through these guidelines before opening a pull request.
+Thanks for taking the time to contribute to MadMax. This project has a deliberate architecture, custom UI design, and a focus on keeping things simple, fast, and maintainable. Please read through these guidelines before opening a pull request.
 
 ### What's Welcome
 
@@ -11,7 +11,7 @@ Thanks for taking the time to contribute to Felicity. This project has a deliber
 
 ### Feature PRs
 
-Felicity's UI, architecture, and feature design are intentionally opinionated. Large feature PRs, even well-written ones, introduce new abstractions, state transitions, and long-term maintenance overhead that may not fit the direction of the app.
+MadMax's UI, architecture, and feature design are intentionally opinionated. Large feature PRs, even well-written ones, introduce new abstractions, state transitions, and long-term maintenance overhead that may not fit the direction of the app.
 
 - If you have a feature idea, **open an issue first** to discuss it.
 - Please wait for feedback in the issue before investing time in writing code for a new feature or UI change.

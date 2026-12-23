@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * render.js — Felicity Web Player
+ * render.js — MadMax Web Player
  *
  * All functions responsible for building and injecting DOM content:
  * the dashboard home screen (stats, browse panels, album and song carousels),

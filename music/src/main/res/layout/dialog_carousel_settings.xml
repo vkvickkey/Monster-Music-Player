@@ -5,7 +5,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content">
 
-    <app.simple.felicity.decorations.corners.DynamicCornerLinearLayout
+    <com.madmax.player.decorations.corners.DynamicCornerLinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:padding="@dimen/padding_15"
@@ -13,7 +13,7 @@
         android:clipToPadding="false"
         android:orientation="vertical">
 
-        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+        <com.madmax.player.decorations.typeface.TypeFaceTextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:textSize="@dimen/text_size_14"
@@ -21,15 +21,15 @@
             app:appFontStyle="bold"
             app:textColorStyle="primary" />
 
-        <app.simple.felicity.decorations.seekbars.FelicitySeekbar
+        <com.madmax.player.decorations.seekbars.MadMaxSeekbar
             android:id="@+id/camera_y_seekbar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            app:felicityAnimateInitial="false"
-            app:felicityMax="2"
-            app:felicityMin="0" />
+            app:madmaxAnimateInitial="false"
+            app:madmaxMax="2"
+            app:madmaxMin="0" />
 
-        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+        <com.madmax.player.decorations.typeface.TypeFaceTextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:textSize="@dimen/text_size_14"
@@ -37,16 +37,16 @@
             app:appFontStyle="bold"
             app:textColorStyle="primary" />
 
-        <app.simple.felicity.decorations.seekbars.FelicitySeekbar
+        <com.madmax.player.decorations.seekbars.MadMaxSeekbar
             android:id="@+id/z_spread_seekbar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            app:felicityAnimateInitial="false"
-            app:felicityMax="0.85"
-            app:felicityMin="0.35"
-            app:felicityProgress="0.35" />
+            app:madmaxAnimateInitial="false"
+            app:madmaxMax="0.85"
+            app:madmaxMin="0.35"
+            app:madmaxProgress="0.35" />
 
-        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+        <com.madmax.player.decorations.typeface.TypeFaceTextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:textSize="@dimen/text_size_14"
@@ -54,16 +54,16 @@
             app:appFontStyle="bold"
             app:textColorStyle="primary" />
 
-        <app.simple.felicity.decorations.seekbars.FelicitySeekbar
+        <com.madmax.player.decorations.seekbars.MadMaxSeekbar
             android:id="@+id/reflection_gap_seekbar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            app:felicityAnimateInitial="false"
-            app:felicityMax="0.60"
-            app:felicityMin="0"
-            app:felicityProgress="0" />
+            app:madmaxAnimateInitial="false"
+            app:madmaxMax="0.60"
+            app:madmaxMin="0"
+            app:madmaxProgress="0" />
 
-        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+        <com.madmax.player.decorations.typeface.TypeFaceTextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:textSize="@dimen/text_size_14"
@@ -71,15 +71,15 @@
             app:appFontStyle="bold"
             app:textColorStyle="primary" />
 
-        <app.simple.felicity.decorations.seekbars.FelicitySeekbar
+        <com.madmax.player.decorations.seekbars.MadMaxSeekbar
             android:id="@+id/scale_seekbar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            app:felicityAnimateInitial="false"
-            app:felicityMax="1"
-            app:felicityMin="0.1"
-            app:felicityProgress="0" />
+            app:madmaxAnimateInitial="false"
+            app:madmaxMax="1"
+            app:madmaxMin="0.1"
+            app:madmaxProgress="0" />
 
-    </app.simple.felicity.decorations.corners.DynamicCornerLinearLayout>
+    </com.madmax.player.decorations.corners.DynamicCornerLinearLayout>
 
 </FrameLayout>

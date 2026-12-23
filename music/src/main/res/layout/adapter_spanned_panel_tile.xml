@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<app.simple.felicity.decorations.square.AccentBackgroundSquareLinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<com.madmax.player.decorations.square.AccentBackgroundSquareLinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/container"
     android:layout_width="match_parent"
@@ -15,7 +15,7 @@
         android:importantForAccessibility="no"
         app:tint="@color/white" />
 
-    <app.simple.felicity.decorations.typeface.TypeFaceTextView
+    <com.madmax.player.decorations.typeface.TypeFaceTextView
         android:id="@+id/title"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -27,5 +27,5 @@
         app:textColorStyle="white" />
 
 
-</app.simple.felicity.decorations.square.AccentBackgroundSquareLinearLayout>
+</com.madmax.player.decorations.square.AccentBackgroundSquareLinearLayout>
 

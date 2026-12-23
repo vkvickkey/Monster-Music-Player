@@ -11,7 +11,7 @@
         android:layout_height="wrap_content"
         android:orientation="horizontal">
 
-        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+        <com.madmax.player.decorations.typeface.TypeFaceTextView
             android:id="@+id/title"
             android:layout_width="0dp"
             android:layout_weight="1"
@@ -21,7 +21,7 @@
             app:appFontStyle="black"
             app:textColorStyle="primary" />
 
-        <app.simple.felicity.decorations.ripple.DynamicRippleImageButton
+        <com.madmax.player.decorations.ripple.DynamicRippleImageButton
             android:id="@+id/add"
             android:layout_width="@dimen/button_size"
             android:layout_height="@dimen/button_size"
@@ -31,7 +31,7 @@
 
     </LinearLayout>
 
-    <app.simple.felicity.decorations.typeface.TypeFaceTextView
+    <com.madmax.player.decorations.typeface.TypeFaceTextView
         android:id="@+id/summary"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

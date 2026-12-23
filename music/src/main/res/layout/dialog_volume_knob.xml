@@ -5,19 +5,19 @@
     android:layout_gravity="bottom"
     android:padding="@dimen/padding_15">
 
-    <app.simple.felicity.decorations.corners.DynamicCornerLinearLayout
+    <com.madmax.player.decorations.corners.DynamicCornerLinearLayout
         android:id="@+id/volume_knob_container"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:padding="@dimen/padding_15">
 
-        <app.simple.felicity.decorations.pager.DotsIndicatorView
+        <com.madmax.player.decorations.pager.DotsIndicatorView
             android:id="@+id/dots_indicator"
             android:layout_width="match_parent"
             android:layout_height="wrap_content" />
 
-        <app.simple.felicity.decorations.views.FelicityViewFlipper
+        <com.madmax.player.decorations.views.MadMaxViewFlipper
             android:id="@+id/view_flipper"
             android:layout_width="match_parent"
             android:layout_marginTop="@dimen/padding_10"
@@ -36,8 +36,8 @@
                 android:id="@+id/speed_knob_layout"
                 layout="@layout/sub_layout_speed_knob" />
 
-        </app.simple.felicity.decorations.views.FelicityViewFlipper>
+        </com.madmax.player.decorations.views.MadMaxViewFlipper>
 
-    </app.simple.felicity.decorations.corners.DynamicCornerLinearLayout>
+    </com.madmax.player.decorations.corners.DynamicCornerLinearLayout>
 
 </FrameLayout>

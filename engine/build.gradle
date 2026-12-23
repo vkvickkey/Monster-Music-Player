@@ -7,7 +7,7 @@ plugins {
 apply from: rootProject.file('common.gradle')
 
 android {
-    namespace 'app.simple.felicity.engine'
+    namespace 'com.madmax.player.engine'
 
     buildFeatures {
         buildConfig true

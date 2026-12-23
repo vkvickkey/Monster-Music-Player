@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<app.simple.felicity.decorations.theme.ThemeFrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<com.madmax.player.decorations.theme.ThemeFrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -28,7 +28,7 @@
         android:layout_height="match_parent"
         android:importantForAccessibility="no" />
 
-    <app.simple.felicity.decorations.views.FelicityVisualizer
+    <com.madmax.player.decorations.views.MadMaxVisualizer
         android:id="@+id/visualizer"
         android:layout_width="match_parent"
         android:layout_height="250dp"
@@ -36,7 +36,7 @@
         android:alpha="0.28"
         app:vizMaxRenderHeight="0.45" />
 
-    <app.simple.felicity.decorations.padding.NonThemePaddingAwareLinearLayout
+    <com.madmax.player.decorations.padding.NonThemePaddingAwareLinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:clipChildren="false"
@@ -51,7 +51,7 @@
             android:layout_marginHorizontal="@dimen/padding_12"
             android:layout_marginTop="@dimen/padding_5">
 
-            <app.simple.felicity.decorations.ripple.DynamicRippleImageButton
+            <com.madmax.player.decorations.ripple.DynamicRippleImageButton
                 android:id="@+id/back_button"
                 android:layout_width="@dimen/min_touch_target_size"
                 android:layout_height="@dimen/min_touch_target_size"
@@ -63,7 +63,7 @@
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toTopOf="parent" />
 
-            <app.simple.felicity.decorations.highlight.HighlightTextView
+            <com.madmax.player.decorations.highlight.HighlightTextView
                 android:id="@+id/artwork_mode_badge"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -80,7 +80,7 @@
                 app:layout_constraintTop_toTopOf="parent"
                 app:textColorStyle="secondary" />
 
-            <app.simple.felicity.decorations.highlight.HighlightTextView
+            <com.madmax.player.decorations.highlight.HighlightTextView
                 android:id="@+id/pcm_info"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -113,7 +113,7 @@
             android:layout_weight="1"
             android:clipChildren="false">
 
-            <app.simple.felicity.decorations.pager.FelicityPager
+            <com.madmax.player.decorations.pager.MadMaxPager
                 android:id="@+id/pager"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
@@ -129,7 +129,7 @@
                 android:gravity="bottom"
                 android:orientation="vertical">
 
-                <app.simple.felicity.decorations.lrc.view.LrcLineView
+                <com.madmax.player.decorations.lrc.view.LrcLineView
                     android:id="@+id/lrc"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -144,7 +144,7 @@
                     android:gravity="center"
                     android:orientation="horizontal">
 
-                    <app.simple.felicity.decorations.highlight.HighlightTextView
+                    <com.madmax.player.decorations.highlight.HighlightTextView
                         android:id="@+id/count"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -158,7 +158,7 @@
                         app:highlightMode="auto"
                         app:textColorStyle="primary" />
 
-                    <app.simple.felicity.decorations.highlight.HighlightTextView
+                    <com.madmax.player.decorations.highlight.HighlightTextView
                         android:id="@+id/shuffle"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -176,7 +176,7 @@
 
                 </LinearLayout>
 
-                <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                <com.madmax.player.decorations.typeface.TypeFaceTextView
                     android:id="@+id/title"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -194,7 +194,7 @@
                     app:appFontStyle="black"
                     app:textColorStyle="primary" />
 
-                <app.simple.felicity.decorations.ripple.DynamicRippleTextView
+                <com.madmax.player.decorations.ripple.DynamicRippleTextView
                     android:id="@+id/artist"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -210,7 +210,7 @@
                     app:appFontStyle="bold"
                     app:textColorStyle="accent" />
 
-                <app.simple.felicity.decorations.ripple.DynamicRippleTextView
+                <com.madmax.player.decorations.ripple.DynamicRippleTextView
                     android:id="@+id/album"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -226,12 +226,12 @@
                     app:appFontStyle="regular"
                     app:textColorStyle="secondary" />
 
-                <app.simple.felicity.decorations.views.FlexStackLayout
+                <com.madmax.player.decorations.views.FlexStackLayout
                     android:id="@+id/seekbar_container"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content">
 
-                    <app.simple.felicity.decorations.seekbars.WaveformSeekbar
+                    <com.madmax.player.decorations.seekbars.WaveformSeekbar
                         android:id="@+id/seekbar"
                         android:layout_width="match_parent"
                         android:layout_height="180dp"
@@ -252,7 +252,7 @@
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
 
-                        <app.simple.felicity.decorations.ripple.DynamicRippleImageButton
+                        <com.madmax.player.decorations.ripple.DynamicRippleImageButton
                             android:id="@+id/repeat"
                             android:layout_width="@dimen/button_size"
                             android:layout_height="@dimen/button_size"
@@ -261,7 +261,7 @@
                             android:src="@drawable/ic_repeat"
                             app:buttonTintType="regular" />
 
-                        <app.simple.felicity.decorations.views.FelicityMediaControls
+                        <com.madmax.player.decorations.views.MadMaxMediaControls
                             android:id="@+id/mediaControls"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
@@ -269,7 +269,7 @@
                             android:clipChildren="false"
                             android:clipToPadding="false" />
 
-                        <app.simple.felicity.decorations.ripple.DynamicRippleImageButton
+                        <com.madmax.player.decorations.ripple.DynamicRippleImageButton
                             android:id="@+id/lyrics"
                             android:layout_width="@dimen/button_size"
                             android:layout_height="@dimen/button_size"
@@ -280,7 +280,7 @@
 
                     </LinearLayout>
 
-                </app.simple.felicity.decorations.views.FlexStackLayout>
+                </com.madmax.player.decorations.views.FlexStackLayout>
 
             </LinearLayout>
 
@@ -294,7 +294,7 @@
             android:layout_marginBottom="@dimen/padding_12"
             android:orientation="horizontal">
 
-            <app.simple.felicity.decorations.views.FavoriteButton
+            <com.madmax.player.decorations.views.FavoriteButton
                 android:id="@+id/favorite"
                 android:layout_width="0dp"
                 android:layout_height="@dimen/min_touch_target_size"
@@ -303,7 +303,7 @@
                 android:src="@drawable/ic_favorite_border"
                 app:buttonTintType="regular" />
 
-            <app.simple.felicity.decorations.ripple.DynamicRippleImageButton
+            <com.madmax.player.decorations.ripple.DynamicRippleImageButton
                 android:id="@+id/visualizer_button"
                 android:layout_width="0dp"
                 android:layout_height="@dimen/min_touch_target_size"
@@ -313,7 +313,7 @@
                 android:src="@drawable/ic_graphic_eq"
                 app:buttonTintType="regular" />
 
-            <app.simple.felicity.decorations.ripple.DynamicRippleImageButton
+            <com.madmax.player.decorations.ripple.DynamicRippleImageButton
                 android:id="@+id/equalizer"
                 android:layout_width="0dp"
                 android:layout_height="@dimen/min_touch_target_size"
@@ -322,7 +322,7 @@
                 android:src="@drawable/ic_tune"
                 app:buttonTintType="regular" />
 
-            <app.simple.felicity.decorations.ripple.DynamicRippleImageButton
+            <com.madmax.player.decorations.ripple.DynamicRippleImageButton
                 android:id="@+id/search"
                 android:layout_width="0dp"
                 android:layout_height="@dimen/min_touch_target_size"
@@ -331,7 +331,7 @@
                 android:src="@drawable/ic_search"
                 app:buttonTintType="regular" />
 
-            <app.simple.felicity.decorations.ripple.DynamicRippleImageButton
+            <com.madmax.player.decorations.ripple.DynamicRippleImageButton
                 android:id="@+id/sleepTimer"
                 android:layout_width="0dp"
                 android:layout_height="@dimen/min_touch_target_size"
@@ -340,7 +340,7 @@
                 android:src="@drawable/ic_timer"
                 app:buttonTintType="regular" />
 
-            <app.simple.felicity.decorations.ripple.DynamicRippleImageButton
+            <com.madmax.player.decorations.ripple.DynamicRippleImageButton
                 android:id="@+id/menu"
                 android:layout_width="0dp"
                 android:layout_height="@dimen/min_touch_target_size"
@@ -350,6 +350,6 @@
 
         </LinearLayout>
 
-    </app.simple.felicity.decorations.padding.NonThemePaddingAwareLinearLayout>
+    </com.madmax.player.decorations.padding.NonThemePaddingAwareLinearLayout>
 
-</app.simple.felicity.decorations.theme.ThemeFrameLayout>
+</com.madmax.player.decorations.theme.ThemeFrameLayout>

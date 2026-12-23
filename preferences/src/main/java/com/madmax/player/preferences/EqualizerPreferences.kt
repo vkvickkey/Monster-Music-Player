@@ -1,0 +1,699 @@
+﻿package com.madmax.player.preferences
+
+import androidx.core.content.edit
+import com.madmax.player.core.playback.SpeedScale
+import com.madmax.player.manager.SharedPreferences
+import com.madmax.player.shared.models.GraphicEqLayout
+import java.util.Locale
+
+/**
+ * Manages all equalizer-related audio processing preferences for the MadMax playback engine.
+ *
+ * Covers stereo balance, stereo widening, tape saturation drive, karaoke mode, night mode,
+ * and the 10-band graphic equalizer band gains. Every value is persisted here and observed
+ * by the player service to immediately update the live audio processor chain.
+ *
+ * @author Hamza417
+ */
+object EqualizerPreferences {
+    /**
+     * Stereo pan/balance stored as a float in [-1 .. 1].
+     * -1 = full left, 0 = center (default), +1 = full right.
+     * Applied via constant-power panning in the audio engine.
+     */
+    const val BALANCE = "player_balance"
+
+    /**
+     * Stereo widening width stored as a float in [0 .. 2].
+     * 0.0 = full mono, 1.0 = natural stereo (default), 2.0 = maximum widening.
+     * Applied via mid/side matrix in the audio engine.
+     */
+    const val STEREO_WIDTH = "player_stereo_width"
+
+    /**
+     * Tape saturation drive stored as a float in [0 .. 4].
+     * 0.0 = clean bypass (default), 4.0 = maximum drive.
+     * Applied via algebraic soft-clip transfer function in the audio engine.
+     */
+    const val TAPE_SATURATION_DRIVE = "player_tape_saturation_drive"
+
+    /** Boolean flag for the karaoke (center-channel removal) processor. */
+    const val KARAOKE_MODE_ENABLED = "equalizer_karaoke_mode_enabled"
+
+    /** Boolean flag for the night mode dynamic compressor/limiter processor. */
+    const val NIGHT_MODE_ENABLED = "equalizer_night_mode_enabled"
+
+    /**
+     * Boolean flag controlling whether the 10-band graphic equalizer is active.
+     * Defaults to true so that saved band adjustments are always applied on startup.
+     */
+    const val EQ_ENABLED = "eq_enabled"
+
+    /**
+     * Shared prefix for all per-band gain keys. The full key for band N is
+     * [EQ_BAND_KEY_PREFIX] + N (e.g., "eq_band_3").
+     * Gains are stored as floats in dB in the range [-15 .. +15].
+     */
+    const val EQ_BAND_KEY_PREFIX = "eq_band_"
+
+    /**
+     * Global pre-amplifier gain applied to the signal before the 10-band EQ.
+     * Stored as a float in dB in the range [-15 .. +15]. Default is 0.0 (unity gain).
+     * Use this to compensate for overall loudness without affecting the EQ curve shape.
+     */
+    const val PREAMP_DB = "eq_preamp_db"
+
+    /**
+     * Bass low-shelf gain stored as a float in [-12 .. +12] dB.
+     * Applied via a second-order RBJ low-shelf biquad at [BASS_FREQ_HZ] (250 Hz default, S = 1).
+     * 0.0 dB = flat bypass (default).
+     */
+    const val BASS_DB = "eq_bass_db"
+
+    /**
+     * Treble high-shelf gain stored as a float in [-12 .. +12] dB.
+     * Applied via a second-order RBJ high-shelf biquad at [TREBLE_FREQ_HZ] (4000 Hz default, S = 1).
+     * 0.0 dB = flat bypass (default).
+     */
+    const val TREBLE_DB = "eq_treble_db"
+
+    /** Corner frequency of the bass shelf in Hz (Poweramp: Tone > Bass frequency). */
+    const val BASS_FREQ_HZ = "eq_bass_freq_hz"
+
+    /** Corner frequency of the treble shelf in Hz (Poweramp: Tone > Treble frequency). */
+    const val TREBLE_FREQ_HZ = "eq_treble_freq_hz"
+
+    /** Boolean, default true. Draw frequency and gain labels under the EQ sliders. */
+    const val EQ_SHOW_LABELS = "eq_show_labels"
+
+    /** Boolean, default false. Edits on the EQ screen are written back into the last applied user preset. */
+    const val EQ_AUTO_SAVE_PRESET = "eq_auto_save_preset"
+
+    /** Long, id of the last applied user preset; -1 when none (or a built-in one). */
+    const val EQ_LAST_PRESET_ID = "eq_last_preset_id"
+
+    /** Shelf Q × 100 (71 = 0.707, the classic shelf). */
+    const val BASS_Q_X100 = "eq_bass_q_x100"
+    const val TREBLE_Q_X100 = "eq_treble_q_x100"
+    const val DEFAULT_SHELF_Q_X100 = 71
+    val SHELF_Q_CHOICES = intArrayOf(50, 71, 100, 141, 200)
+
+    const val DEFAULT_BASS_FREQ_HZ = 250
+    const val DEFAULT_TREBLE_FREQ_HZ = 4000
+
+    /** Bass shelf frequencies offered in Settings. */
+    val BASS_FREQ_CHOICES = intArrayOf(60, 80, 100, 125, 150, 200, 250, 300, 400, 500)
+
+    /** Treble shelf frequencies offered in Settings. */
+    val TREBLE_FREQ_CHOICES = intArrayOf(2000, 3000, 4000, 5000, 6000, 8000, 10000, 12000)
+
+    /**
+     * Reverb wet/dry mix stored as a float in [0 .. 1].
+     * 0.0 = fully dry (reverb bypassed, default), 1.0 = fully wet (only reverb output).
+     * Applied by the native DSP engine after all equalization and saturation stages.
+     */
+    const val REVERB_MIX = "eq_reverb_mix"
+
+    /**
+     * Reverb decay time stored as a float in [0 .. 1].
+     * 0.0 = very short tail, 1.0 = long hall reverb.
+     * Internally maps to comb-filter feedback [0.40 .. 0.95] and damping coefficients.
+     * Default is 0.5 (medium decay).
+     */
+    const val REVERB_DECAY = "eq_reverb_decay"
+
+    /**
+     * Reverb high-frequency damping stored as a float in [0 .. 1].
+     * 0.0 = brightest tail (minimal high-freq absorption), 1.0 = darkest tail (heavy damping).
+     * Independent of [REVERB_DECAY] so the user can set a long but dark room or a short but
+     * bright one. Default is 0.3 (moderately bright, natural-sounding tail).
+     */
+    const val REVERB_DAMP = "eq_reverb_damp"
+
+    /**
+     * Reverb room size stored as a float in [0 .. 1].
+     * 0.0 = small room (short delay lines), 1.0 = large hall (long delay lines).
+     * Default is 0.5 (medium room).
+     */
+    const val REVERB_SIZE = "eq_reverb_size"
+
+    /**
+     * Playback pitch stored as a semitone offset in [-12 .. +12].
+     * 0 = no shift (default, concert pitch), -12 = one full octave down, +12 = one full
+     * octave up. Converted to an ExoPlayer raw multiplier via the formula 2^(n/12) before
+     * being passed to PlaybackParameters, which keeps the values human-readable in storage.
+     */
+    const val PITCH = "eq_pitch"
+
+    /**
+     * Playback speed stored as a raw float multiplier in [0.5 .. 2.0].
+     * 1.0 = normal speed (default), 0.5 = half speed, 2.0 = double speed.
+     * Passed directly to ExoPlayer's PlaybackParameters.
+     */
+    const val PLAYBACK_SPEED = "eq_playback_speed"
+
+    /**
+     * Boolean flag that keeps pitch and speed knobs moving together.
+     * When true, changing either the pitch or speed will automatically adjust the other
+     * to match, simulating the natural "tape speed" relationship where faster playback
+     * also raises the pitch (formula: speed = 2^(semitones/12)).
+     * Default is false — both knobs are independent.
+     */
+    const val PITCH_SPEED_LOCKED = "eq_pitch_speed_locked"
+
+    /**
+     * Boolean flag that enables automatic ReplayGain from file tags.
+     * When true, the gain embedded in REPLAYGAIN_TRACK_GAIN or REPLAYGAIN_ALBUM_GAIN
+     * (depending on [REPLAY_GAIN_MODE]) is applied automatically on each track change.
+     * Default false — the manual knob alone is used when this is off.
+     */
+    const val AUTO_REPLAY_GAIN_ENABLED = "eq_auto_replay_gain_enabled"
+
+    /**
+     * Which embedded tag to use for automatic ReplayGain.
+     * [REPLAY_GAIN_MODE_TRACK] uses REPLAYGAIN_TRACK_GAIN (default, safest choice).
+     * [REPLAY_GAIN_MODE_ALBUM] uses REPLAYGAIN_ALBUM_GAIN for album-consistent playback.
+     */
+    const val REPLAY_GAIN_MODE = "eq_replay_gain_mode"
+    const val REPLAY_GAIN_MODE_TRACK = "track"
+    const val REPLAY_GAIN_MODE_ALBUM = "album"
+
+    /** Extra gain in dB added to every tagged ReplayGain value (−15..+15). */
+    const val REPLAY_GAIN_PREAMP = "eq_replay_gain_preamp"
+
+    /** Gain in dB for files without ReplayGain tags (−15..+15). */
+    const val REPLAY_GAIN_UNTAGGED = "eq_replay_gain_untagged"
+
+    /** Lower the ReplayGain so the tagged peak never goes over full scale. */
+    const val REPLAY_GAIN_PEAK_PROTECTION = "eq_replay_gain_peak_protection"
+
+    /**
+     * Which equalizer UI mode is currently active: the classic 10-band graphic EQ or
+     * the fully parametric EQ where the user controls each filter's frequency and Q.
+     * Stored as a string — use [EQ_MODE_GRAPHIC] or [EQ_MODE_PARAMETRIC] as values.
+     */
+    const val EQ_MODE = "eq_mode"
+    const val EQ_MODE_GRAPHIC = "graphic"
+    const val EQ_MODE_PARAMETRIC = "parametric"
+
+    /**
+     * The current parametric EQ band configuration serialized as a pipe-separated string.
+     * Format matches [EqualizerPreset.peqBandsRaw]: "gain:q:freq|gain:q:freq|..."
+     * Stored here so the PEQ state survives app restarts just like the graphic EQ gains do.
+     */
+    const val PEQ_BANDS_RAW = "eq_peq_bands_raw"
+
+    /**
+     * Number of bands in the graphic equalizer: one of [GraphicEqLayout.SUPPORTED_BAND_COUNTS]
+     * (5, 10, 15 or 31). Defaults to 10, which runs on the native ISO octave EQ.
+     */
+    const val GRAPHIC_BAND_COUNT = "eq_graphic_band_count"
+
+    /**
+     * Prefix for the saved gains of each graphic layout other than 10 bands. The full key
+     * is this prefix plus the band count (e.g. "eq_graphic_gains_31") and holds the gains
+     * as comma-separated floats. The 10-band layout keeps using [EQ_BAND_KEY_PREFIX].
+     */
+    const val GRAPHIC_GAINS_KEY_PREFIX = "eq_graphic_gains_"
+
+    /**
+     * Stores the last selected tab in the Presets screen.
+     * Either "SAVED_PRESETS" or "HEADPHONE_PROFILES".
+     */
+    const val PRESETS_LIST_TYPE = "presets_list_type"
+
+    fun setBalance(pan: Float) {
+        SharedPreferences.getSharedPreferences().edit { putFloat(BALANCE, pan.coerceIn(-1f, 1f)) }
+    }
+
+    fun getBalance(): Float {
+        return SharedPreferences.getSharedPreferences().getFloat(BALANCE, 0f)
+    }
+
+    fun setStereoWidth(width: Float) {
+        SharedPreferences.getSharedPreferences().edit { putFloat(STEREO_WIDTH, width.coerceIn(0f, 2f)) }
+    }
+
+    fun getStereoWidth(): Float {
+        return SharedPreferences.getSharedPreferences().getFloat(STEREO_WIDTH, 1f)
+    }
+
+    fun setTapeSaturationDrive(drive: Float) {
+        SharedPreferences.getSharedPreferences().edit {
+            putFloat(TAPE_SATURATION_DRIVE, drive.coerceIn(0f, 4f))
+        }
+    }
+
+    fun getTapeSaturationDrive(): Float {
+        return SharedPreferences.getSharedPreferences().getFloat(TAPE_SATURATION_DRIVE, 0f)
+    }
+
+    fun setKaraokeModeEnabled(enabled: Boolean) {
+        SharedPreferences.getSharedPreferences().edit {
+            putBoolean(KARAOKE_MODE_ENABLED, enabled)
+        }
+    }
+
+    fun isKaraokeModeEnabled(): Boolean {
+        return SharedPreferences.getSharedPreferences().getBoolean(KARAOKE_MODE_ENABLED, false)
+    }
+
+    fun setNightModeEnabled(enabled: Boolean) {
+        SharedPreferences.getSharedPreferences().edit {
+            putBoolean(NIGHT_MODE_ENABLED, enabled)
+        }
+    }
+
+    fun isNightModeEnabled(): Boolean {
+        return SharedPreferences.getSharedPreferences().getBoolean(NIGHT_MODE_ENABLED, false)
+    }
+
+    // -------------------------------------------------------------------------
+    // 10-Band EQ
+    // -------------------------------------------------------------------------
+    /**
+     * Persists whether the 10-band graphic equalizer is enabled.
+     *
+     * @param enabled True to pass audio through the EQ bands, false to bypass.
+     */
+    fun setEqEnabled(enabled: Boolean) {
+        SharedPreferences.getSharedPreferences().edit { putBoolean(EQ_ENABLED, enabled) }
+    }
+
+    /**
+     * Returns whether the 10-band graphic equalizer is currently enabled.
+     * Defaults to true so saved band adjustments are always audible on startup.
+     */
+    fun isEqEnabled(): Boolean {
+        return SharedPreferences.getSharedPreferences().getBoolean(EQ_ENABLED, true)
+    }
+
+    /**
+     * Persists the gain for a single EQ band.
+     *
+     * @param band   Zero-based band index in [0 .. 9].
+     * @param gainDb Gain in dB, clamped to [-15 .. +15].
+     */
+    fun setBandGain(band: Int, gainDb: Float) {
+        if (band !in 0..9) return
+        SharedPreferences.getSharedPreferences().edit {
+            putFloat(EQ_BAND_KEY_PREFIX + band, gainDb.coerceIn(-15f, 15f))
+        }
+    }
+
+    /**
+     * Returns the persisted gain for [band] in dB.
+     * Defaults to 0.0 (flat) when no value has been saved yet.
+     *
+     * @param band Zero-based band index in [0 .. 9].
+     */
+    fun getBandGain(band: Int): Float {
+        if (band !in 0..9) return 0f
+        return SharedPreferences.getSharedPreferences().getFloat(EQ_BAND_KEY_PREFIX + band, 0f)
+    }
+
+    /**
+     * Returns all 10 band gains as a [FloatArray] ordered from 31 Hz (index 0) to 16 kHz (index 9).
+     * Any band that has not been explicitly set defaults to 0.0 dB (flat).
+     */
+    fun getAllBandGains(): FloatArray {
+        return FloatArray(10) { i -> getBandGain(i) }
+    }
+
+    /**
+     * Persists the pre-amplifier gain in dB, clamped to [-15 .. +15].
+     * Applied to the signal before all EQ band filters.
+     *
+     * @param db Gain in dB, clamped to [-15 .. +15]. 0 dB = unity (no change).
+     */
+    fun setPreampDb(db: Float) {
+        SharedPreferences.getSharedPreferences().edit { putFloat(PREAMP_DB, db.coerceIn(-15f, 15f)) }
+    }
+
+    /**
+     * Returns the persisted pre-amplifier gain in dB.
+     * Defaults to 0.0 dB (unity gain) when no value has been saved yet.
+     */
+    fun getPreampDb(): Float {
+        return SharedPreferences.getSharedPreferences().getFloat(PREAMP_DB, 0f)
+    }
+
+    /**
+     * Persists all 10 band gains in a single batch edit for efficiency.
+     *
+     * @param gains Array of 10 gain values in dB. Values beyond index 9 are ignored;
+     *              missing entries default to 0.0 dB.
+     */
+    fun setAllBandGains(gains: FloatArray) {
+        SharedPreferences.getSharedPreferences().edit {
+            for (i in 0..9) {
+                putFloat(EQ_BAND_KEY_PREFIX + i, if (i < gains.size) gains[i].coerceIn(-15f, 15f) else 0f)
+            }
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Graphic EQ band layouts (5, 10, 15 or 31 bands)
+    // -------------------------------------------------------------------------
+
+    /** Persists the graphic EQ band count; unsupported values fall back to 10. */
+    fun setGraphicBandCount(count: Int) {
+        SharedPreferences.getSharedPreferences().edit {
+            putInt(GRAPHIC_BAND_COUNT, GraphicEqLayout.sanitize(count))
+        }
+    }
+
+    /** Returns the graphic EQ band count. Defaults to 10. */
+    fun getGraphicBandCount(): Int {
+        return GraphicEqLayout.sanitize(
+                SharedPreferences.getSharedPreferences()
+                    .getInt(GRAPHIC_BAND_COUNT, GraphicEqLayout.DEFAULT_BAND_COUNT))
+    }
+
+    /** Returns true when gains for the [count]-band layout have been saved before. */
+    fun hasGraphicBandGains(count: Int): Boolean {
+        val prefs = SharedPreferences.getSharedPreferences()
+        return if (GraphicEqLayout.sanitize(count) == GraphicEqLayout.BANDS_10) {
+            prefs.contains(EQ_BAND_KEY_PREFIX + 0)
+        } else {
+            prefs.contains(GRAPHIC_GAINS_KEY_PREFIX + count)
+        }
+    }
+
+    /**
+     * Returns the saved gains of the [count]-band layout, [count] values long. Bands that were
+     * never saved are 0 dB. The 10-band layout reads the [EQ_BAND_KEY_PREFIX] keys.
+     */
+    fun getGraphicBandGains(count: Int): FloatArray {
+        val layout = GraphicEqLayout.sanitize(count)
+        if (layout == GraphicEqLayout.BANDS_10) return getAllBandGains()
+        val raw = SharedPreferences.getSharedPreferences()
+            .getString(GRAPHIC_GAINS_KEY_PREFIX + layout, null)
+            ?: return FloatArray(layout)
+        val parts = raw.split(",")
+        return FloatArray(layout) { i ->
+            (parts.getOrNull(i)?.trim()?.toFloatOrNull() ?: 0f).coerceIn(-15f, 15f)
+        }
+    }
+
+    /** Saves all gains of the [count]-band layout in one write. */
+    fun setGraphicBandGains(count: Int, gains: FloatArray) {
+        val layout = GraphicEqLayout.sanitize(count)
+        if (layout == GraphicEqLayout.BANDS_10) {
+            setAllBandGains(gains)
+            return
+        }
+        val raw = (0 until layout).joinToString(",") { i ->
+            String.format(Locale.US, "%.2f", gains.getOrElse(i) { 0f }.coerceIn(-15f, 15f))
+        }
+        SharedPreferences.getSharedPreferences().edit { putString(GRAPHIC_GAINS_KEY_PREFIX + layout, raw) }
+    }
+
+    /** Returns the gains of the active graphic layout ([getGraphicBandCount] values). */
+    fun getActiveGraphicBandGains(): FloatArray = getGraphicBandGains(getGraphicBandCount())
+
+    // -------------------------------------------------------------------------
+    // Bass and treble tone controls
+    // -------------------------------------------------------------------------
+
+    /**
+     * Persists the bass low-shelf gain in dB, clamped to [-12 .. +12].
+     * Applied by the BassAudioProcessor as a second-order low-shelf biquad at 250 Hz.
+     *
+     * @param db Gain in dB. 0.0 = flat bypass (default).
+     */
+    fun setBassDb(db: Float) {
+        SharedPreferences.getSharedPreferences().edit { putFloat(BASS_DB, db.coerceIn(-12f, 12f)) }
+    }
+
+    /**
+     * Returns the persisted bass low-shelf gain in dB.
+     * Defaults to 0.0 dB (flat bypass) when no value has been saved yet.
+     */
+    fun getBassDb(): Float {
+        return SharedPreferences.getSharedPreferences().getFloat(BASS_DB, 0f)
+    }
+
+    /**
+     * Persists the treble high-shelf gain in dB, clamped to [-12 .. +12].
+     * Applied by the TrebleAudioProcessor as a second-order high-shelf biquad at 4000 Hz.
+     *
+     * @param db Gain in dB. 0.0 = flat bypass (default).
+     */
+    fun setTrebleDb(db: Float) {
+        SharedPreferences.getSharedPreferences().edit { putFloat(TREBLE_DB, db.coerceIn(-12f, 12f)) }
+    }
+
+    /**
+     * Returns the persisted treble high-shelf gain in dB.
+     * Defaults to 0.0 dB (flat bypass) when no value has been saved yet.
+     */
+    fun getTrebleDb(): Float {
+        return SharedPreferences.getSharedPreferences().getFloat(TREBLE_DB, 0f)
+    }
+
+    fun getBassFreqHz(): Int {
+        return SharedPreferences.getSharedPreferences().getInt(BASS_FREQ_HZ, DEFAULT_BASS_FREQ_HZ).coerceIn(20, 1000)
+    }
+
+    fun setBassFreqHz(hz: Int) {
+        SharedPreferences.getSharedPreferences().edit { putInt(BASS_FREQ_HZ, hz.coerceIn(20, 1000)) }
+    }
+
+    fun getTrebleFreqHz(): Int {
+        return SharedPreferences.getSharedPreferences().getInt(TREBLE_FREQ_HZ, DEFAULT_TREBLE_FREQ_HZ).coerceIn(1000, 16000)
+    }
+
+    fun setTrebleFreqHz(hz: Int) {
+        SharedPreferences.getSharedPreferences().edit { putInt(TREBLE_FREQ_HZ, hz.coerceIn(1000, 16000)) }
+    }
+
+    // -------------------------------------------------------------------------
+    // Reverb
+    // -------------------------------------------------------------------------
+
+    /**
+     * Persists the reverb wet/dry mix, clamped to [0 .. 1].
+     *
+     * @param mix Mix value. 0.0 = dry only (bypass); 1.0 = fully wet.
+     */
+    fun setReverbMix(mix: Float) {
+        SharedPreferences.getSharedPreferences().edit { putFloat(REVERB_MIX, mix.coerceIn(0f, 1f)) }
+    }
+
+    /**
+     * Returns the persisted reverb wet/dry mix.
+     * Defaults to 0.0 (bypassed) when no value has been saved yet.
+     */
+    fun getReverbMix(): Float {
+        return SharedPreferences.getSharedPreferences().getFloat(REVERB_MIX, 0f)
+    }
+
+    /**
+     * Persists the reverb decay time parameter, clamped to [0 .. 1].
+     *
+     * @param decay Decay value. 0.0 = very short; 1.0 = very long hall.
+     */
+    fun setReverbDecay(decay: Float) {
+        SharedPreferences.getSharedPreferences().edit { putFloat(REVERB_DECAY, decay.coerceIn(0f, 1f)) }
+    }
+
+    /**
+     * Returns the persisted reverb decay time parameter.
+     * Defaults to 0.5 (medium decay) when no value has been saved yet.
+     */
+    fun getReverbDecay(): Float {
+        return SharedPreferences.getSharedPreferences().getFloat(REVERB_DECAY, 0.5f)
+    }
+
+    /**
+     * Persists the reverb high-frequency damping parameter, clamped to [0 .. 1].
+     *
+     * @param damp Damping value. 0.0 = brightest tail; 1.0 = darkest tail.
+     */
+    fun setReverbDamp(damp: Float) {
+        SharedPreferences.getSharedPreferences().edit { putFloat(REVERB_DAMP, damp.coerceIn(0f, 1f)) }
+    }
+
+    /**
+     * Returns the persisted reverb high-frequency damping parameter.
+     * Defaults to 0.3 (moderately bright) when no value has been saved yet.
+     */
+    fun getReverbDamp(): Float {
+        return SharedPreferences.getSharedPreferences().getFloat(REVERB_DAMP, 0.3f)
+    }
+
+    /**
+     * Persists the reverb room-size parameter, clamped to [0 .. 1].
+     *
+     * @param size Room size. 0.0 = small room; 1.0 = large hall.
+     */
+    fun setReverbSize(size: Float) {
+        SharedPreferences.getSharedPreferences().edit { putFloat(REVERB_SIZE, size.coerceIn(0f, 1f)) }
+    }
+
+    /**
+     * Returns the persisted reverb room-size parameter.
+     * Defaults to 0.5 (medium room) when no value has been saved yet.
+     */
+    fun getReverbSize(): Float {
+        return SharedPreferences.getSharedPreferences().getFloat(REVERB_SIZE, 0.5f)
+    }
+
+    /**
+     * Persists the playback pitch as a semitone offset, clamped to [-12 .. +12].
+     *
+     * Storing semitones (rather than a raw multiplier) keeps the value human-readable
+     * and maps directly to what the pitch knob displays on screen.
+     *
+     * @param semitones Offset in semitones. 0 = no shift (concert pitch).
+     */
+    fun setPitch(semitones: Float) {
+        SharedPreferences.getSharedPreferences().edit { putFloat(PITCH, semitones.coerceIn(-12f, 12f)) }
+    }
+
+    /**
+     * Returns the persisted pitch offset in semitones.
+     * Defaults to 0.0 (no shift) when no value has been saved yet.
+     */
+    fun getPitch(): Float {
+        return SharedPreferences.getSharedPreferences().getFloat(PITCH, 0f)
+    }
+
+    /**
+     * Persists the playback speed multiplier, clamped to [0.5 .. 3.0] ([SpeedScale]).
+     *
+     * @param speed Speed multiplier. 1.0 = normal speed.
+     */
+    fun setPlaybackSpeed(speed: Float) {
+        SharedPreferences.getSharedPreferences().edit { putFloat(PLAYBACK_SPEED, SpeedScale.clamp(speed)) }
+    }
+
+    /**
+     * Returns the persisted playback speed multiplier.
+     * Defaults to 1.0 (normal speed) when no value has been saved yet.
+     */
+    fun getPlaybackSpeed(): Float {
+        return SharedPreferences.getSharedPreferences().getFloat(PLAYBACK_SPEED, 1.0f)
+    }
+
+
+    fun setAutoReplayGainEnabled(enabled: Boolean) {
+        SharedPreferences.getSharedPreferences().edit { putBoolean(AUTO_REPLAY_GAIN_ENABLED, enabled) }
+    }
+
+    fun isAutoReplayGainEnabled(): Boolean {
+        return SharedPreferences.getSharedPreferences().getBoolean(AUTO_REPLAY_GAIN_ENABLED, true)
+    }
+
+    fun setPitchSpeedLocked(locked: Boolean) {
+        SharedPreferences.getSharedPreferences().edit { putBoolean(PITCH_SPEED_LOCKED, locked) }
+    }
+
+    fun isPitchSpeedLocked(): Boolean {
+        return SharedPreferences.getSharedPreferences().getBoolean(PITCH_SPEED_LOCKED, false)
+    }
+
+    fun setReplayGainMode(mode: String) {
+        SharedPreferences.getSharedPreferences().edit { putString(REPLAY_GAIN_MODE, mode) }
+    }
+
+    fun getReplayGainMode(): String {
+        return SharedPreferences.getSharedPreferences().getString(REPLAY_GAIN_MODE, REPLAY_GAIN_MODE_TRACK)
+            ?: REPLAY_GAIN_MODE_TRACK
+    }
+
+    fun setReplayGainPreamp(db: Float) {
+        SharedPreferences.getSharedPreferences().edit { putFloat(REPLAY_GAIN_PREAMP, db.coerceIn(-15f, 15f)) }
+    }
+
+    fun getReplayGainPreamp(): Float {
+        return SharedPreferences.getSharedPreferences().getFloat(REPLAY_GAIN_PREAMP, 0f)
+    }
+
+    fun setReplayGainUntagged(db: Float) {
+        SharedPreferences.getSharedPreferences().edit { putFloat(REPLAY_GAIN_UNTAGGED, db.coerceIn(-15f, 15f)) }
+    }
+
+    fun getReplayGainUntagged(): Float {
+        return SharedPreferences.getSharedPreferences().getFloat(REPLAY_GAIN_UNTAGGED, 0f)
+    }
+
+    fun setReplayGainPeakProtection(enabled: Boolean) {
+        SharedPreferences.getSharedPreferences().edit { putBoolean(REPLAY_GAIN_PEAK_PROTECTION, enabled) }
+    }
+
+    fun isReplayGainPeakProtectionEnabled(): Boolean {
+        return SharedPreferences.getSharedPreferences().getBoolean(REPLAY_GAIN_PEAK_PROTECTION, true)
+    }
+
+    /**
+     * Persists the current equalizer mode — graphic (10-band) or parametric.
+     *
+     * @param mode Either [EQ_MODE_GRAPHIC] or [EQ_MODE_PARAMETRIC].
+     */
+    fun setEqMode(mode: String) {
+        SharedPreferences.getSharedPreferences().edit { putString(EQ_MODE, mode) }
+    }
+
+    /**
+     * Returns the current equalizer mode.
+     * Defaults to [EQ_MODE_GRAPHIC] so new installs start on the classic 10-band view.
+     */
+    fun getEqMode(): String {
+        return SharedPreferences.getSharedPreferences().getString(EQ_MODE, EQ_MODE_GRAPHIC)
+            ?: EQ_MODE_GRAPHIC
+    }
+
+    /** Returns true when the app is currently in parametric EQ mode. */
+    fun isParametricEqMode(): Boolean = getEqMode() == EQ_MODE_PARAMETRIC
+
+    /**
+     * Persists the current PEQ band configuration so the user's knob positions survive
+     * app restarts. Stores the same "gain:q:freq|..." format used in [EqualizerPreset].
+     *
+     * @param raw Serialized PEQ bands string, or null to clear.
+     */
+    fun setPeqBandsRaw(raw: String?) {
+        SharedPreferences.getSharedPreferences().edit { putString(PEQ_BANDS_RAW, raw) }
+    }
+
+    /**
+     * Returns the previously saved PEQ band configuration, or null if the user has
+     * never used parametric mode (in which case the view's defaults kick in).
+     */
+    fun getPeqBandsRaw(): String? {
+        return SharedPreferences.getSharedPreferences().getString(PEQ_BANDS_RAW, null)
+    }
+
+    /**
+     * Persists the last selected tab in the Equalizer Presets screen.
+     */
+    fun setPresetsListType(type: String) {
+        SharedPreferences.getSharedPreferences().edit { putString(PRESETS_LIST_TYPE, type) }
+    }
+
+    /**
+     * Retrieves the last selected tab in the Equalizer Presets screen.
+     * Defaults to "SAVED_PRESETS".
+     */
+    fun getPresetsListType(): String {
+        return SharedPreferences.getSharedPreferences().getString(PRESETS_LIST_TYPE, "SAVED_PRESETS") ?: "SAVED_PRESETS"
+    }
+
+    fun getBassQX100(): Int = SharedPreferences.getSharedPreferences().getInt(BASS_Q_X100, DEFAULT_SHELF_Q_X100).coerceIn(30, 400)
+    fun setBassQX100(q: Int) = SharedPreferences.getSharedPreferences().edit { putInt(BASS_Q_X100, q.coerceIn(30, 400)) }
+    fun getTrebleQX100(): Int = SharedPreferences.getSharedPreferences().getInt(TREBLE_Q_X100, DEFAULT_SHELF_Q_X100).coerceIn(30, 400)
+    fun setTrebleQX100(q: Int) = SharedPreferences.getSharedPreferences().edit { putInt(TREBLE_Q_X100, q.coerceIn(30, 400)) }
+    /** Bass shelf Q; 71 hundredths maps to exactly 1/sqrt(2). */
+    fun getBassQ(): Float = qOf(getBassQX100())
+    fun getTrebleQ(): Float = qOf(getTrebleQX100())
+    private fun qOf(x100: Int): Float = if (x100 == DEFAULT_SHELF_Q_X100) 0.70710678f else x100 / 100f
+
+    fun isEqLabelsShown(): Boolean = SharedPreferences.getSharedPreferences().getBoolean(EQ_SHOW_LABELS, true)
+    fun setEqLabelsShown(shown: Boolean) = SharedPreferences.getSharedPreferences().edit { putBoolean(EQ_SHOW_LABELS, shown) }
+    fun isAutoSavePresetEnabled(): Boolean = SharedPreferences.getSharedPreferences().getBoolean(EQ_AUTO_SAVE_PRESET, false)
+    fun setAutoSavePreset(enabled: Boolean) = SharedPreferences.getSharedPreferences().edit { putBoolean(EQ_AUTO_SAVE_PRESET, enabled) }
+    fun getLastPresetId(): Long = SharedPreferences.getSharedPreferences().getLong(EQ_LAST_PRESET_ID, -1L)
+    fun setLastPresetId(id: Long) = SharedPreferences.getSharedPreferences().edit { putLong(EQ_LAST_PRESET_ID, id) }
+}

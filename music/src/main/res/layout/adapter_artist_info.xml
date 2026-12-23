@@ -9,7 +9,7 @@
     android:layout_height="wrap_content">
 
     <!-- Section title -->
-    <app.simple.felicity.decorations.typeface.TypeFaceTextView
+    <com.madmax.player.decorations.typeface.TypeFaceTextView
         android:id="@+id/title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -36,7 +36,7 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal">
 
-            <app.simple.felicity.decorations.highlight.HighlightTextView
+            <com.madmax.player.decorations.highlight.HighlightTextView
                 android:id="@+id/type_badge"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -55,7 +55,7 @@
                 tools:text="Group"
                 tools:visibility="visible" />
 
-            <app.simple.felicity.decorations.highlight.HighlightTextView
+            <com.madmax.player.decorations.highlight.HighlightTextView
                 android:id="@+id/country_badge"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -74,7 +74,7 @@
                 tools:text="NO"
                 tools:visibility="visible" />
 
-            <app.simple.felicity.decorations.highlight.HighlightTextView
+            <com.madmax.player.decorations.highlight.HighlightTextView
                 android:id="@+id/years_badge"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -119,7 +119,7 @@
     </HorizontalScrollView>
 
     <!-- Bio text — collapsible after 4 lines -->
-    <app.simple.felicity.decorations.views.FadedLinearLayout
+    <com.madmax.player.decorations.views.FadedLinearLayout
         android:id="@+id/bio_container"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -127,7 +127,7 @@
         android:visibility="gone"
         tools:visibility="visible">
 
-        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+        <com.madmax.player.decorations.typeface.TypeFaceTextView
             android:id="@+id/bio"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -141,9 +141,9 @@
             app:textColorStyle="secondary"
             tools:text="Linkin Park is a band." />
 
-    </app.simple.felicity.decorations.views.FadedLinearLayout>
+    </com.madmax.player.decorations.views.FadedLinearLayout>
 
-    <app.simple.felicity.decorations.theme.ThemeDivider
+    <com.madmax.player.decorations.theme.ThemeDivider
         android:layout_width="match_parent"
         android:layout_height="1px"
         android:layout_marginTop="@dimen/padding_5" />

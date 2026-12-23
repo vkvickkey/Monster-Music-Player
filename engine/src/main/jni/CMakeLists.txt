@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22.1)
-project("felicity_audio_engine")
+project("madmax_audio_engine")
 
 # ---------------------------------------------------------------------------
 # REPRODUCIBILITY BLOCK
@@ -14,7 +14,7 @@ set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -ffile-prefix-map=${ANDROID_NDK}=./ndk")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -ffile-prefix-map=${ANDROID_NDK}=./ndk")
 
 # Block timestamps — applied only to our own sources, not to FetchContent dependencies.
-# We use target_compile_options on felicity_audio_engine below instead of a global flag
+# We use target_compile_options on madmax_audio_engine below instead of a global flag
 # so that Oboe's own sources (which we don't own) are not affected.
 # set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Werror=date-time")
 # set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Werror=date-time")
@@ -65,24 +65,24 @@ FetchContent_MakeAvailable(oboe)
 
 # The USB DAC driver is a separate shared library so it can be loaded
 # independently of the main audio engine. The Kotlin side loads it via
-# System.loadLibrary("felicity_usb_dac") inside UsbDacDriver.
-add_library(felicity_usb_dac SHARED
-        usb_driver/felicity_usb_dac.cpp
+# System.loadLibrary("madmax_usb_dac") inside UsbDacDriver.
+add_library(madmax_usb_dac SHARED
+        usb_driver/madmax_usb_dac.cpp
         usb_driver/uac_parser.cpp
         usb_driver/uac_negotiator.cpp
         usb_driver/usb_iso_stream.cpp)
 
 find_library(log-lib-usb log)
 
-target_include_directories(felicity_usb_dac PRIVATE
+target_include_directories(madmax_usb_dac PRIVATE
         ${libusb_SOURCE_DIR}/libusb)
 
-target_link_libraries(felicity_usb_dac
+target_link_libraries(madmax_usb_dac
         usb-1.0          # target name exposed by libusb's own CMakeLists.txt
         ${log-lib-usb})
 
 # JNI bridge code
-add_library(felicity_audio_engine SHARED
+add_library(madmax_audio_engine SHARED
         dsp/visualizer-fft.cpp
         dsp/dsp-engine.cpp
         resampler/native_resampler.cpp
@@ -92,11 +92,11 @@ add_library(felicity_audio_engine SHARED
 
 # Explicitly add pffft's source root so that #include "pffft.h" resolves
 # correctly regardless of how the PFFFT::PFFFT target exposes its headers.
-target_include_directories(felicity_audio_engine PRIVATE ${pffft_SOURCE_DIR})
+target_include_directories(madmax_audio_engine PRIVATE ${pffft_SOURCE_DIR})
 
 # Enforce no __DATE__ / __TIME__ macros in our own source only.
 # Applying this globally would break Oboe's internal files that we don't control.
-target_compile_options(felicity_audio_engine PRIVATE -Werror=date-time)
+target_compile_options(madmax_audio_engine PRIVATE -Werror=date-time)
 
 # Link it all together
 find_library(log-lib log)
@@ -104,7 +104,7 @@ find_library(aaudio-lib aaudio)
 find_library(opensl-lib OpenSLES)
 
 # we use the namespace PFFFT::PFFFT provided by their CMakeLists
-target_link_libraries(felicity_audio_engine
+target_link_libraries(madmax_audio_engine
                       PFFFT::PFFFT
         oboe
                       ${log-lib}
@@ -112,3 +112,31 @@ target_link_libraries(felicity_audio_engine
         ${opensl-lib}
                       m)
 
+# ---------------------------------------------------------------------------
+# FFmpeg demuxer (optional) — plays Monkey's Audio, WMA, TAK, WavPack, Musepack, TTA,
+# DSF and DSDIFF, which Media3 has no extractor for. It links a small static FFmpeg built
+# by scripts/build-ffmpeg-android.sh into ffmpeg_demux/prebuilt/<ABI>/. Without those
+# files this target is skipped, the app builds as before, and the Kotlin side reports the
+# feature as unavailable (FfmpegSupport.isAvailable == false).
+# ---------------------------------------------------------------------------
+set(MADMAX_FFMPEG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/ffmpeg_demux/prebuilt/${ANDROID_ABI}")
+if (EXISTS "${MADMAX_FFMPEG_DIR}/lib/libavformat.a"
+        AND EXISTS "${MADMAX_FFMPEG_DIR}/lib/libavcodec.a"
+        AND EXISTS "${MADMAX_FFMPEG_DIR}/lib/libavutil.a")
+    message(STATUS "MadMax FFmpeg demuxer: enabled for ${ANDROID_ABI}")
+    add_library(madmax_ffmpeg SHARED ffmpeg_demux/ffmpeg_demux.cpp)
+    target_include_directories(madmax_ffmpeg PRIVATE "${MADMAX_FFMPEG_DIR}/include")
+    target_compile_options(madmax_ffmpeg PRIVATE -Werror=date-time)
+    # Order matters for static archives: users before the libraries they depend on.
+    target_link_libraries(madmax_ffmpeg
+            "${MADMAX_FFMPEG_DIR}/lib/libavformat.a"
+            "${MADMAX_FFMPEG_DIR}/lib/libavcodec.a"
+            "${MADMAX_FFMPEG_DIR}/lib/libavutil.a"
+            ${log-lib}
+            m)
+    # FFmpeg's hand-written assembly is position independent but not marked so for the
+    # linker on every ABI; -Bsymbolic avoids text relocations in the shared library.
+    target_link_options(madmax_ffmpeg PRIVATE "-Wl,-Bsymbolic")
+else ()
+    message(STATUS "MadMax FFmpeg demuxer: not built for ${ANDROID_ABI} (run scripts/build-ffmpeg-android.sh)")
+endif ()

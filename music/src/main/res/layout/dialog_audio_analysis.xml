@@ -6,13 +6,13 @@
     android:padding="@dimen/padding_15"
     android:layout_gravity="bottom">
 
-    <app.simple.felicity.decorations.corners.DynamicCornerLinearLayout
+    <com.madmax.player.decorations.corners.DynamicCornerLinearLayout
         android:layout_width="match_parent"
         android:orientation="vertical"
         android:padding="@dimen/padding_15"
         android:layout_height="560dp">
 
-        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+        <com.madmax.player.decorations.typeface.TypeFaceTextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:textSize="@dimen/text_size_18"
@@ -21,7 +21,7 @@
             app:appFontStyle="bold"
             app:textColorStyle="heading" />
 
-        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+        <com.madmax.player.decorations.typeface.TypeFaceTextView
             android:id="@+id/title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -31,7 +31,7 @@
             app:appFontStyle="medium"
             app:textColorStyle="tertiary" />
 
-        <app.simple.felicity.decorations.theme.ThemeDivider
+        <com.madmax.player.decorations.theme.ThemeDivider
             android:layout_width="match_parent"
             android:layout_marginVertical="@dimen/padding_5"
             android:layout_height="1px" />
@@ -45,12 +45,12 @@
             android:gravity="center"
             android:orientation="vertical">
 
-            <app.simple.felicity.decorations.views.Loader
+            <com.madmax.player.decorations.views.Loader
                 android:id="@+id/loader"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content" />
 
-            <app.simple.felicity.decorations.typeface.TypeFaceTextView
+            <com.madmax.player.decorations.typeface.TypeFaceTextView
                 android:id="@+id/progress_text"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -71,7 +71,7 @@
             android:orientation="vertical"
             android:visibility="gone">
 
-            <app.simple.felicity.decorations.typeface.TypeFaceTextView
+            <com.madmax.player.decorations.typeface.TypeFaceTextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:paddingHorizontal="@dimen/padding_10"
@@ -81,13 +81,21 @@
                 app:appFontStyle="medium"
                 app:textColorStyle="tertiary" />
 
-            <app.simple.felicity.decorations.views.SpectrumGraphView
+            <com.madmax.player.decorations.views.SpectrumGraphView
                 android:id="@+id/spectrum"
                 android:layout_width="match_parent"
                 android:layout_height="140dp"
                 android:padding="@dimen/padding_10" />
 
-            <app.simple.felicity.decorations.overscroll.CustomVerticalRecyclerView
+            <com.madmax.player.decorations.views.SpectrogramView
+                android:id="@+id/spectrogram"
+                android:layout_width="match_parent"
+                android:layout_height="120dp"
+                android:contentDescription="@string/analysis_spectrogram"
+                android:padding="@dimen/padding_10"
+                android:visibility="gone" />
+
+            <com.madmax.player.decorations.overscroll.CustomVerticalRecyclerView
                 android:id="@+id/recycler_view"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -98,6 +106,6 @@
 
         </LinearLayout>
 
-    </app.simple.felicity.decorations.corners.DynamicCornerLinearLayout>
+    </com.madmax.player.decorations.corners.DynamicCornerLinearLayout>
 
 </FrameLayout>

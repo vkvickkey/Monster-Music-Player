@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<app.simple.felicity.decorations.corners.DynamicCornerLinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<com.madmax.player.decorations.corners.DynamicCornerLinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:animateLayoutChanges="true"
     android:orientation="vertical">
 
-    <app.simple.felicity.decorations.typeface.TypeFaceTextView
+    <com.madmax.player.decorations.typeface.TypeFaceTextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:padding="@dimen/padding_15"
@@ -15,13 +15,13 @@
         app:appFontStyle="bold"
         app:textColorStyle="primary" />
 
-    <app.simple.felicity.decorations.theme.ThemeDivider
+    <com.madmax.player.decorations.theme.ThemeDivider
         android:layout_width="match_parent"
         android:layout_height="1px" />
 
     <!-- Capped at a comfortable height so the dialog never overflows the screen.
          The list scrolls naturally when there are many bookmarks. -->
-    <app.simple.felicity.decorations.overscroll.CustomVerticalRecyclerView
+    <com.madmax.player.decorations.overscroll.CustomVerticalRecyclerView
         android:id="@+id/bookmarks_recycler"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -36,7 +36,7 @@
         app:statusPaddingRequired="false" />
 
     <!-- Shown only when there are no bookmarks saved for this song -->
-    <app.simple.felicity.decorations.typeface.TypeFaceTextView
+    <com.madmax.player.decorations.typeface.TypeFaceTextView
         android:id="@+id/bookmarks_empty"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -47,5 +47,5 @@
         app:appFontStyle="bold"
         app:textColorStyle="quaternary" />
 
-</app.simple.felicity.decorations.corners.DynamicCornerLinearLayout>
+</com.madmax.player.decorations.corners.DynamicCornerLinearLayout>
 

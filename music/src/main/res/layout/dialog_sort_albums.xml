@@ -5,14 +5,14 @@
     android:padding="@dimen/padding_15"
     android:layout_height="wrap_content">
 
-    <app.simple.felicity.decorations.corners.DynamicCornerLinearLayout
+    <com.madmax.player.decorations.corners.DynamicCornerLinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:padding="@dimen/padding_15"
         android:orientation="vertical">
 
 
-        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+        <com.madmax.player.decorations.typeface.TypeFaceTextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/sort_by"
@@ -29,31 +29,31 @@
             app:selectionRequired="true"
             app:singleSelection="true">
 
-            <app.simple.felicity.decorations.views.Chip
+            <com.madmax.player.decorations.views.Chip
                 android:id="@+id/title"
                 android:layout_width="wrap_content"
                 android:text="@string/name"
                 android:layout_height="wrap_content" />
 
-            <app.simple.felicity.decorations.views.Chip
+            <com.madmax.player.decorations.views.Chip
                 android:id="@+id/artist"
                 android:layout_width="wrap_content"
                 android:text="@string/artist"
                 android:layout_height="wrap_content" />
 
-            <app.simple.felicity.decorations.views.Chip
+            <com.madmax.player.decorations.views.Chip
                 android:id="@+id/first_year"
                 android:layout_width="wrap_content"
                 android:text="@string/first_year"
                 android:layout_height="wrap_content" />
 
-            <app.simple.felicity.decorations.views.Chip
+            <com.madmax.player.decorations.views.Chip
                 android:id="@+id/last_year"
                 android:layout_width="wrap_content"
                 android:text="@string/last_year"
                 android:layout_height="wrap_content" />
 
-            <app.simple.felicity.decorations.views.Chip
+            <com.madmax.player.decorations.views.Chip
                 android:id="@+id/numberOfSongs"
                 android:layout_width="wrap_content"
                 android:text="@string/number_of_songs"
@@ -61,7 +61,7 @@
 
         </com.google.android.material.chip.ChipGroup>
 
-        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+        <com.madmax.player.decorations.typeface.TypeFaceTextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/sorting_style"
@@ -78,13 +78,13 @@
             app:selectionRequired="true"
             app:singleSelection="true">
 
-            <app.simple.felicity.decorations.views.Chip
+            <com.madmax.player.decorations.views.Chip
                 android:id="@+id/normal"
                 android:layout_width="wrap_content"
                 android:text="@string/normal"
                 android:layout_height="wrap_content" />
 
-            <app.simple.felicity.decorations.views.Chip
+            <com.madmax.player.decorations.views.Chip
                 android:id="@+id/reversed"
                 android:layout_width="wrap_content"
                 android:text="@string/reversed"
@@ -92,6 +92,6 @@
 
         </com.google.android.material.chip.ChipGroup>
 
-    </app.simple.felicity.decorations.corners.DynamicCornerLinearLayout>
+    </com.madmax.player.decorations.corners.DynamicCornerLinearLayout>
 
 </FrameLayout>

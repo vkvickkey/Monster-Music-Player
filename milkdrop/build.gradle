@@ -5,7 +5,7 @@ plugins {
 apply from: rootProject.file('common.gradle')
 
 android {
-    namespace 'app.simple.felicity.milkdrop'
+    namespace 'com.madmax.player.milkdrop'
 
     ndkVersion = libs.versions.ndk.get()
 

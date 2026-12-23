@@ -21,7 +21,7 @@
  * @return        A new Bitmap with blurred pixels, or the original on failure.
  */
 extern "C" JNIEXPORT jobject JNICALL
-Java_app_simple_felicity_blur_GPUBlur_nativeBlur(
+Java_com_madmax_player_blur_GPUBlur_nativeBlur(
         JNIEnv *env,
         jobject  /* thiz */,
         jobject bitmap,

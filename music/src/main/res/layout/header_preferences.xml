@@ -14,7 +14,7 @@
         android:paddingHorizontal="@dimen/padding_20"
         android:orientation="horizontal">
 
-        <app.simple.felicity.decorations.theme.ThemeIcon
+        <com.madmax.player.decorations.theme.ThemeIcon
             android:id="@+id/icon"
             android:src="@drawable/ic_settings"
             android:layout_width="@dimen/icon_size_40"
@@ -23,7 +23,7 @@
             android:layout_marginEnd="@dimen/padding_10"
             app:tintType="accent" />
 
-        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+        <com.madmax.player.decorations.typeface.TypeFaceTextView
             android:layout_width="0dp"
             android:layout_weight="1"
             android:layout_height="wrap_content"
@@ -33,7 +33,7 @@
             app:appFontStyle="black"
             app:textColorStyle="primary" />
 
-        <app.simple.felicity.decorations.ripple.DynamicRippleImageButton
+        <com.madmax.player.decorations.ripple.DynamicRippleImageButton
             android:id="@+id/search"
             android:layout_gravity="center_vertical"
             android:layout_width="@dimen/button_size"
@@ -42,7 +42,7 @@
 
     </LinearLayout>
 
-    <app.simple.felicity.decorations.theme.ThemeDivider
+    <com.madmax.player.decorations.theme.ThemeDivider
         android:layout_width="match_parent"
         android:layout_height="1px" />
 

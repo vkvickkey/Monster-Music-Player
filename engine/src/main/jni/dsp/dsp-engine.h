@@ -1,6 +1,6 @@
 /**
  * @file dsp-engine.h
- * @brief Public interface and aggregate state for the Felicity native DSP processing engine.
+ * @brief Public interface and aggregate state for the MadMax native DSP processing engine.
  *
  * Defines [DspContext], which owns all biquad filter state, effect parameters, and the
  * mono downmix scratch buffer that feeds the visualizer FFT.
@@ -277,6 +277,15 @@ struct DspContext {
     /** True when the treble gain is effectively 0 dB. */
     bool trebleFlat;
 
+    /** Bass shelf corner frequency in Hz; [kDspBassShelfHz] until the user picks another. */
+    float bassShelfHz;
+
+    /** Treble shelf corner frequency in Hz; [kDspTrebleShelfHz] until the user picks another. */
+    float trebleShelfHz;
+    /** Shelf Q values (0.707 = RBJ S = 1). */
+    float bassShelfQ;
+    float trebleShelfQ;
+
     /**
      * Direct gain component of the M/S stereo-widening matrix: 0.5 + 0.5 * width.
      * Range [0.5, 1.5]; default 1.0 (neutral / passthrough).
@@ -436,6 +445,18 @@ struct DspContext {
 
     /** xorshift32 random state for the dither noise generator. Never zero. */
     unsigned int ditherSeed;
+
+    /**
+     * Dither type (same numbers as Kotlin `core.dsp.Dither.TYPE_*`): 0 rectangular,
+     * 1 triangular, 2 high-pass triangular, 3 Lipshitz noise shaping, 4 F-weighted noise shaping.
+     */
+    int ditherType;
+
+    /** Per-channel quantization error history for noise shaping, newest first (in LSBs). */
+    float ditherHist[8][9];
+
+    /** Per-channel previous random value for high-pass triangular dither. */
+    unsigned int ditherLastRandom[8];
 
     /**
      * Signal meters for the Audio Info screen, held as maximums since the last read

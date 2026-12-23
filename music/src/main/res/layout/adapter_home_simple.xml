@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<app.simple.felicity.decorations.ripple.DynamicRippleLinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<com.madmax.player.decorations.ripple.DynamicRippleLinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/container"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="horizontal">
 
-    <app.simple.felicity.decorations.highlight.HighlightIcon
+    <com.madmax.player.decorations.highlight.HighlightIcon
         android:id="@+id/icon"
         android:layout_width="@dimen/icon_size_50"
         android:layout_height="@dimen/icon_size_50"
@@ -17,7 +17,7 @@
         app:tintType="accent"
         app:useAccentColor="false" />
 
-    <app.simple.felicity.decorations.typeface.TypeFaceTextView
+    <com.madmax.player.decorations.typeface.TypeFaceTextView
         android:id="@+id/title"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
@@ -29,4 +29,4 @@
         app:textColorStyle="primary" />
 
 
-</app.simple.felicity.decorations.ripple.DynamicRippleLinearLayout>
+</com.madmax.player.decorations.ripple.DynamicRippleLinearLayout>

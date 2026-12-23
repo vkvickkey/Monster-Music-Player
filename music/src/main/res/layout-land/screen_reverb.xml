@@ -5,7 +5,7 @@
     android:orientation="horizontal"
     android:baselineAligned="false">
 
-    <app.simple.felicity.decorations.equalizer.ReverbWaveView
+    <com.madmax.player.decorations.equalizer.ReverbWaveView
         android:id="@+id/reverb_radar"
         android:layout_weight="1"
         android:layout_width="0dp"
@@ -36,12 +36,12 @@
                 android:orientation="vertical"
                 android:gravity="center">
 
-                <app.simple.felicity.decorations.knobs.FelicityKnobView
+                <com.madmax.player.decorations.knobs.MadMaxKnobView
                     android:id="@+id/reverb_mix_knob"
                     android:layout_width="@dimen/balance_knob_dimension"
                     android:layout_height="@dimen/balance_knob_dimension" />
 
-                <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                <com.madmax.player.decorations.typeface.TypeFaceTextView
                     android:id="@+id/reverb_mix_label"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -65,12 +65,12 @@
                 android:orientation="vertical"
                 android:gravity="center">
 
-                <app.simple.felicity.decorations.knobs.FelicityKnobView
+                <com.madmax.player.decorations.knobs.MadMaxKnobView
                     android:id="@+id/reverb_fade_knob"
                     android:layout_width="@dimen/balance_knob_dimension"
                     android:layout_height="@dimen/balance_knob_dimension" />
 
-                <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                <com.madmax.player.decorations.typeface.TypeFaceTextView
                     android:id="@+id/reverb_fade_label"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -94,12 +94,12 @@
                 android:orientation="vertical"
                 android:gravity="center">
 
-                <app.simple.felicity.decorations.knobs.FelicityKnobView
+                <com.madmax.player.decorations.knobs.MadMaxKnobView
                     android:id="@+id/reverb_size_knob"
                     android:layout_width="@dimen/balance_knob_dimension"
                     android:layout_height="@dimen/balance_knob_dimension" />
 
-                <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                <com.madmax.player.decorations.typeface.TypeFaceTextView
                     android:id="@+id/reverb_size_label"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -123,12 +123,12 @@
                 android:orientation="vertical"
                 android:gravity="center">
 
-                <app.simple.felicity.decorations.knobs.FelicityKnobView
+                <com.madmax.player.decorations.knobs.MadMaxKnobView
                     android:id="@+id/reverb_damp_knob"
                     android:layout_width="@dimen/balance_knob_dimension"
                     android:layout_height="@dimen/balance_knob_dimension" />
 
-                <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                <com.madmax.player.decorations.typeface.TypeFaceTextView
                     android:id="@+id/reverb_damp_label"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"

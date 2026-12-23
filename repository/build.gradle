@@ -8,7 +8,7 @@ plugins {
 apply from: rootProject.file('common.gradle')
 
 android {
-    namespace 'app.simple.felicity.repository'
+    namespace 'com.madmax.player.repository'
 
     ndkVersion = libs.versions.ndk.get()
 

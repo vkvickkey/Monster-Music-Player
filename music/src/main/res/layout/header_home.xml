@@ -14,7 +14,7 @@
         android:paddingHorizontal="@dimen/padding_15"
         android:orientation="horizontal">
 
-        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+        <com.madmax.player.decorations.typeface.TypeFaceTextView
             android:id="@+id/label"
             android:layout_width="0dp"
             android:layout_weight="1"
@@ -29,14 +29,14 @@
             app:appFontStyle="black"
             app:textColorStyle="primary" />
 
-        <app.simple.felicity.decorations.ripple.DynamicRippleImageButton
+        <com.madmax.player.decorations.ripple.DynamicRippleImageButton
             android:id="@+id/search"
             android:layout_gravity="center_vertical"
             android:layout_width="@dimen/min_touch_target_size"
             android:layout_height="@dimen/min_touch_target_size"
             android:src="@drawable/ic_search" />
 
-        <app.simple.felicity.decorations.ripple.DynamicRippleImageButton
+        <com.madmax.player.decorations.ripple.DynamicRippleImageButton
             android:id="@+id/equalizer"
             android:layout_gravity="center_vertical"
             android:layout_width="@dimen/min_touch_target_size"
@@ -44,14 +44,14 @@
             android:contentDescription="@string/equalizer"
             android:src="@drawable/ic_tune" />
 
-        <app.simple.felicity.decorations.ripple.DynamicRippleImageButton
+        <com.madmax.player.decorations.ripple.DynamicRippleImageButton
             android:id="@+id/server_toggle"
             android:layout_gravity="center_vertical"
             android:layout_width="@dimen/min_touch_target_size"
             android:layout_height="@dimen/min_touch_target_size"
             android:src="@drawable/ic_wifi" />
 
-        <app.simple.felicity.decorations.ripple.DynamicRippleImageButton
+        <com.madmax.player.decorations.ripple.DynamicRippleImageButton
             android:id="@+id/menu"
             android:layout_gravity="center_vertical"
             android:layout_width="@dimen/min_touch_target_size"
@@ -82,7 +82,7 @@
             android:gravity="center_vertical">
 
             <!-- Library stats chip: shows total track count and total hours -->
-            <app.simple.felicity.decorations.highlight.HighlightTextView
+            <com.madmax.player.decorations.highlight.HighlightTextView
                 android:id="@+id/library_stats"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -103,7 +103,7 @@
                 app:highlightMode="outline"
                 app:textColorStyle="secondary" />
 
-            <app.simple.felicity.decorations.highlight.HighlightTextView
+            <com.madmax.player.decorations.highlight.HighlightTextView
                 android:id="@+id/active_queue"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -124,7 +124,7 @@
                 app:highlightMode="outline"
                 app:textColorStyle="secondary" />
 
-            <app.simple.felicity.decorations.highlight.HighlightTextView
+            <com.madmax.player.decorations.highlight.HighlightTextView
                 android:id="@+id/sleep_timer"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -142,7 +142,7 @@
                 app:textColorStyle="secondary" />
 
             <!-- Server active chip: only visible while the Wi-Fi server is running -->
-            <app.simple.felicity.decorations.highlight.HighlightTextView
+            <com.madmax.player.decorations.highlight.HighlightTextView
                 android:id="@+id/server_active_chip"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -161,7 +161,7 @@
                 app:highlightMode="outline"
                 app:textColorStyle="secondary" />
 
-            <app.simple.felicity.decorations.highlight.HighlightTextView
+            <com.madmax.player.decorations.highlight.HighlightTextView
                 android:id="@+id/weather"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -179,7 +179,7 @@
                 app:highlightMode="outline"
                 app:textColorStyle="secondary" />
 
-            <app.simple.felicity.decorations.highlight.HighlightTextView
+            <com.madmax.player.decorations.highlight.HighlightTextView
                 android:id="@+id/grid_type"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -199,7 +199,7 @@
 
     </HorizontalScrollView>
 
-    <app.simple.felicity.decorations.theme.ThemeDivider
+    <com.madmax.player.decorations.theme.ThemeDivider
         android:layout_width="match_parent"
         android:layout_marginTop="@dimen/padding_10"
         android:layout_height="1px" />

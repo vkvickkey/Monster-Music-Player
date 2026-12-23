@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * helpers.js — Felicity Web Player
+ * helpers.js — MadMax Web Player
  *
  * Pure utility functions with no side effects and no DOM dependencies:
  * element lookup shorthand, time formatters, HTML escaping, slider fill

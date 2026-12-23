@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<app.simple.felicity.decorations.corners.DynamicCornerLinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<com.madmax.player.decorations.corners.DynamicCornerLinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
@@ -22,7 +22,7 @@
             app:layout_constraintTop_toTopOf="parent"
             tools:ignore="ContentDescription" />
 
-        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+        <com.madmax.player.decorations.typeface.TypeFaceTextView
             android:id="@+id/title"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
@@ -42,7 +42,7 @@
             app:layout_constraintVertical_chainStyle="packed"
             app:textColorStyle="primary" />
 
-        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+        <com.madmax.player.decorations.typeface.TypeFaceTextView
             android:id="@+id/secondary_detail"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
@@ -59,7 +59,7 @@
             app:layout_constraintTop_toBottomOf="@+id/title"
             app:textColorStyle="accent" />
 
-        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+        <com.madmax.player.decorations.typeface.TypeFaceTextView
             android:id="@+id/tertiary_detail"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
@@ -79,7 +79,7 @@
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 
-    <app.simple.felicity.decorations.theme.ThemeDivider
+    <com.madmax.player.decorations.theme.ThemeDivider
         android:layout_width="match_parent"
         android:layout_height="1px" />
 
@@ -95,7 +95,7 @@
             android:padding="@dimen/padding_10"
             android:clipToPadding="false"
             android:layout_height="wrap_content"
-            app:layout_behavior="app.simple.felicity.decorations.behaviors.OverScrollBehavior">
+            app:layout_behavior="com.madmax.player.decorations.behaviors.OverScrollBehavior">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -108,7 +108,7 @@
                     android:layout_height="wrap_content"
                     android:orientation="horizontal">
 
-                    <app.simple.felicity.decorations.ripple.DynamicRippleTextView
+                    <com.madmax.player.decorations.ripple.DynamicRippleTextView
                         android:id="@+id/play"
                         android:layout_width="0dp"
                         android:layout_weight="1"
@@ -124,7 +124,7 @@
                         app:drawableTintStyle="regular"
                         app:textColorStyle="primary" />
 
-                    <app.simple.felicity.decorations.ripple.DynamicRippleTextView
+                    <com.madmax.player.decorations.ripple.DynamicRippleTextView
                         android:id="@+id/add_to_queue"
                         android:layout_width="0dp"
                         android:layout_weight="1"
@@ -147,7 +147,7 @@
                     android:layout_height="wrap_content"
                     android:orientation="horizontal">
 
-                    <app.simple.felicity.decorations.ripple.DynamicRippleTextView
+                    <com.madmax.player.decorations.ripple.DynamicRippleTextView
                         android:id="@+id/play_next"
                         android:layout_width="0dp"
                         android:layout_weight="1"
@@ -163,7 +163,7 @@
                         app:drawableTintStyle="regular"
                         app:textColorStyle="primary" />
 
-                    <app.simple.felicity.decorations.ripple.DynamicRippleTextView
+                    <com.madmax.player.decorations.ripple.DynamicRippleTextView
                         android:id="@+id/add_to_playlist"
                         android:layout_width="0dp"
                         android:layout_weight="1"
@@ -180,7 +180,7 @@
 
                 </LinearLayout>
 
-                <app.simple.felicity.decorations.ripple.DynamicRippleTextView
+                <com.madmax.player.decorations.ripple.DynamicRippleTextView
                     android:id="@+id/insert_and_play"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -194,7 +194,7 @@
                     app:drawableTintStyle="regular"
                     app:textColorStyle="primary" />
 
-                <app.simple.felicity.decorations.theme.ThemeDivider
+                <com.madmax.player.decorations.theme.ThemeDivider
                     android:id="@+id/page_divider"
                     android:layout_width="match_parent"
                     android:layout_height="1px"
@@ -206,7 +206,7 @@
                     android:layout_height="wrap_content"
                     android:orientation="horizontal">
 
-                    <app.simple.felicity.decorations.ripple.DynamicRippleTextView
+                    <com.madmax.player.decorations.ripple.DynamicRippleTextView
                         android:id="@+id/go_to_artist"
                         android:layout_width="0dp"
                         android:layout_weight="1"
@@ -222,7 +222,7 @@
                         app:drawableTintStyle="regular"
                         app:textColorStyle="primary" />
 
-                    <app.simple.felicity.decorations.ripple.DynamicRippleTextView
+                    <com.madmax.player.decorations.ripple.DynamicRippleTextView
                         android:id="@+id/go_to_album"
                         android:layout_width="0dp"
                         android:layout_weight="1"
@@ -239,7 +239,7 @@
 
                 </LinearLayout>
 
-                <app.simple.felicity.decorations.theme.ThemeDivider
+                <com.madmax.player.decorations.theme.ThemeDivider
                     android:layout_width="match_parent"
                     android:layout_height="1px"
                     android:layout_marginVertical="@dimen/padding_5" />
@@ -250,7 +250,7 @@
                     android:layout_height="wrap_content"
                     android:orientation="horizontal">
 
-                    <app.simple.felicity.decorations.ripple.DynamicRippleTextView
+                    <com.madmax.player.decorations.ripple.DynamicRippleTextView
                         android:id="@+id/add_to_favorites"
                         android:layout_width="0dp"
                         android:layout_weight="1"
@@ -266,7 +266,7 @@
                         app:drawableTintStyle="regular"
                         app:textColorStyle="primary" />
 
-                    <app.simple.felicity.decorations.ripple.DynamicRippleTextView
+                    <com.madmax.player.decorations.ripple.DynamicRippleTextView
                         android:id="@+id/always_skip"
                         android:layout_width="0dp"
                         android:layout_weight="1"
@@ -283,7 +283,7 @@
 
                 </LinearLayout>
 
-                <app.simple.felicity.decorations.theme.ThemeDivider
+                <com.madmax.player.decorations.theme.ThemeDivider
                     android:layout_width="match_parent"
                     android:layout_height="1px"
                     android:layout_marginVertical="@dimen/padding_5" />
@@ -294,7 +294,7 @@
                     android:layout_height="wrap_content"
                     android:orientation="horizontal">
 
-                    <app.simple.felicity.decorations.ripple.DynamicRippleTextView
+                    <com.madmax.player.decorations.ripple.DynamicRippleTextView
                         android:id="@+id/share"
                         android:layout_width="0dp"
                         android:layout_weight="1"
@@ -310,7 +310,7 @@
                         app:drawableTintStyle="regular"
                         app:textColorStyle="primary" />
 
-                    <app.simple.felicity.decorations.ripple.DynamicRippleTextView
+                    <com.madmax.player.decorations.ripple.DynamicRippleTextView
                         android:id="@+id/info"
                         android:layout_width="0dp"
                         android:layout_weight="1"
@@ -328,7 +328,7 @@
                 </LinearLayout>
 
                 <!-- Playback stats row — shows play count, skip count and last played time -->
-                <app.simple.felicity.decorations.ripple.DynamicRippleTextView
+                <com.madmax.player.decorations.ripple.DynamicRippleTextView
                     android:id="@+id/playback_info"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -343,7 +343,7 @@
                     app:textColorStyle="primary" />
 
                 <!-- Audio analysis row — decodes the song and measures levels, DR and spectrum -->
-                <app.simple.felicity.decorations.ripple.DynamicRippleTextView
+                <com.madmax.player.decorations.ripple.DynamicRippleTextView
                     android:id="@+id/analyze_audio"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -358,7 +358,7 @@
                     app:textColorStyle="primary" />
 
                 <!-- Lyrics row -->
-                <app.simple.felicity.decorations.ripple.DynamicRippleTextView
+                <com.madmax.player.decorations.ripple.DynamicRippleTextView
                     android:id="@+id/lyrics"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -373,7 +373,7 @@
                     app:textColorStyle="primary" />
 
                 <!-- Edit Metadata row -->
-                <app.simple.felicity.decorations.ripple.DynamicRippleTextView
+                <com.madmax.player.decorations.ripple.DynamicRippleTextView
                     android:id="@+id/edit_metadata"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -387,14 +387,14 @@
                     app:drawableTintStyle="regular"
                     app:textColorStyle="primary" />
 
-                <app.simple.felicity.decorations.theme.ThemeDivider
+                <com.madmax.player.decorations.theme.ThemeDivider
                     android:layout_width="match_parent"
                     android:layout_height="1px"
                     android:layout_marginVertical="@dimen/padding_5" />
 
 
                 <!-- Add to Selection row — triggers the MiniPlayer action buttons -->
-                <app.simple.felicity.decorations.ripple.DynamicRippleTextView
+                <com.madmax.player.decorations.ripple.DynamicRippleTextView
                     android:id="@+id/add_to_selection"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -409,7 +409,7 @@
                     app:textColorStyle="primary" />
 
                 <!-- Bookmarks row — visible only when this is the currently playing song -->
-                <app.simple.felicity.decorations.ripple.DynamicRippleTextView
+                <com.madmax.player.decorations.ripple.DynamicRippleTextView
                     android:id="@+id/bookmarks"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -424,7 +424,7 @@
                     app:textColorStyle="primary" />
 
                 <!-- Delete row -->
-                <app.simple.felicity.decorations.ripple.DynamicRippleTextView
+                <com.madmax.player.decorations.ripple.DynamicRippleTextView
                     android:id="@+id/delete"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -443,5 +443,5 @@
         </androidx.core.widget.NestedScrollView>
     </androidx.coordinatorlayout.widget.CoordinatorLayout>
 
-</app.simple.felicity.decorations.corners.DynamicCornerLinearLayout>
+</com.madmax.player.decorations.corners.DynamicCornerLinearLayout>
 

@@ -1,6 +1,6 @@
 /**
  * @file aaudio-player.cpp
- * @brief AAudio output stream implementation for the Felicity DSP engine.
+ * @brief AAudio output stream implementation for the MadMax DSP engine.
  *
  *
  * JNI surface:
@@ -33,7 +33,7 @@
 #define AAUDIO_NEON_ENABLED 0
 #endif
 
-#define AAUDIO_TAG  "FelicityAaudio"
+#define AAUDIO_TAG  "MadMaxAaudio"
 #define AAUDIO_LOGE(...) __android_log_print(ANDROID_LOG_ERROR, AAUDIO_TAG, __VA_ARGS__)
 #define AAUDIO_LOGI(...) __android_log_print(ANDROID_LOG_INFO,  AAUDIO_TAG, __VA_ARGS__)
 #define AAUDIO_LOGW(...) __android_log_print(ANDROID_LOG_WARN,  AAUDIO_TAG, __VA_ARGS__)
@@ -287,7 +287,7 @@ extern "C" {
  * @return Opaque pointer to [AaudioContext] cast to jlong, or 0 on failure.
  */
 JNIEXPORT jlong JNICALL
-Java_app_simple_felicity_engine_processors_AAudioOutputProcessor_nativeAaudioCreate(
+Java_com_madmax_player_engine_processors_AAudioOutputProcessor_nativeAaudioCreate(
         JNIEnv * /*env*/, jobject /*thiz*/,
         jint sampleRate, jint channelCount, jboolean useSafeBuffers) {
 
@@ -326,7 +326,7 @@ Java_app_simple_felicity_engine_processors_AAudioOutputProcessor_nativeAaudioCre
  * @return [JNI_TRUE] when started successfully; [JNI_FALSE] otherwise.
  */
 JNIEXPORT jboolean JNICALL
-Java_app_simple_felicity_engine_processors_AAudioOutputProcessor_nativeAaudioStart(
+Java_com_madmax_player_engine_processors_AAudioOutputProcessor_nativeAaudioStart(
         JNIEnv * /*env*/, jobject /*thiz*/, jlong handle) {
 
     auto *ctx = reinterpret_cast<AaudioContext *>(handle);
@@ -363,7 +363,7 @@ Java_app_simple_felicity_engine_processors_AAudioOutputProcessor_nativeAaudioSta
  * returns 0 immediately rather than touching the dead/being-replaced handle —
  * ExoPlayer will retry the same buffer on the next cycle, and once recovery
  * finishes [AAudioOutputProcessor.isRunning] reflects the new stream so
- * [FelicityAudioSink] auto-restarts it.
+ * [MadMaxAudioSink] auto-restarts it.
  *
  * @param env       JNI environment pointer.
  * @param thiz      Calling object (unused).
@@ -374,7 +374,7 @@ Java_app_simple_felicity_engine_processors_AAudioOutputProcessor_nativeAaudioSta
  *         the stream is mid-recovery), or -1 if the stream reported an error.
  */
 JNIEXPORT jint JNICALL
-Java_app_simple_felicity_engine_processors_AAudioOutputProcessor_nativeAaudioWrite(
+Java_com_madmax_player_engine_processors_AAudioOutputProcessor_nativeAaudioWrite(
         JNIEnv *env, jobject /*thiz*/,
         jlong handle, jfloatArray pcmBuffer) {
 
@@ -464,7 +464,7 @@ Java_app_simple_felicity_engine_processors_AAudioOutputProcessor_nativeAaudioWri
  * @return The [aaudio_format_t] constant, cast to jint; -1 if the handle is invalid.
  */
 JNIEXPORT jint JNICALL
-Java_app_simple_felicity_engine_processors_AAudioOutputProcessor_nativeAaudioGetActualFormat(
+Java_com_madmax_player_engine_processors_AAudioOutputProcessor_nativeAaudioGetActualFormat(
         JNIEnv * /*env*/, jobject /*thiz*/, jlong handle) {
 
     auto *ctx = reinterpret_cast<AaudioContext *>(handle);
@@ -481,7 +481,7 @@ Java_app_simple_felicity_engine_processors_AAudioOutputProcessor_nativeAaudioGet
  *
  * This is the single source of truth [AAudioOutputProcessor.isRunning] delegates
  * to on the Kotlin side. Tying it to live native state (instead of a Kotlin-side
- * cached boolean) is what lets [FelicityAudioSink]'s existing
+ * cached boolean) is what lets [MadMaxAudioSink]'s existing
  * `if (!isPaused && !stream.isRunning) stream.start()` auto-restart check in
  * `handleBuffer` notice — on its own, with no extra plumbing — that a disconnect
  * happened and automatically resume playback once recovery has reopened the
@@ -492,7 +492,7 @@ Java_app_simple_felicity_engine_processors_AAudioOutputProcessor_nativeAaudioGet
  * @param handle Opaque pointer from [nativeAaudioCreate].
  */
 JNIEXPORT jboolean JNICALL
-Java_app_simple_felicity_engine_processors_AAudioOutputProcessor_nativeAaudioIsRunning(
+Java_com_madmax_player_engine_processors_AAudioOutputProcessor_nativeAaudioIsRunning(
         JNIEnv * /*env*/, jobject /*thiz*/, jlong handle) {
 
     auto *ctx = reinterpret_cast<AaudioContext *>(handle);
@@ -509,7 +509,7 @@ Java_app_simple_felicity_engine_processors_AAudioOutputProcessor_nativeAaudioIsR
  * @return Estimated latency in ms, or -1 if unavailable.
  */
 JNIEXPORT jint JNICALL
-Java_app_simple_felicity_engine_processors_AAudioOutputProcessor_nativeAaudioGetLatencyMs(
+Java_com_madmax_player_engine_processors_AAudioOutputProcessor_nativeAaudioGetLatencyMs(
         JNIEnv * /*env*/, jobject /*thiz*/, jlong handle) {
 
     auto *ctx = reinterpret_cast<AaudioContext *>(handle);
@@ -556,7 +556,7 @@ Java_app_simple_felicity_engine_processors_AAudioOutputProcessor_nativeAaudioGet
  * @return Playback position in microseconds, or -1 if the stream is not ready.
  */
 JNIEXPORT jlong JNICALL
-Java_app_simple_felicity_engine_processors_AAudioOutputProcessor_nativeAaudioGetPlaybackPositionUs(
+Java_com_madmax_player_engine_processors_AAudioOutputProcessor_nativeAaudioGetPlaybackPositionUs(
         JNIEnv * /*env*/, jobject /*thiz*/, jlong handle, jboolean sourceEnded) {
 
     auto *ctx = reinterpret_cast<AaudioContext *>(handle);
@@ -610,7 +610,7 @@ Java_app_simple_felicity_engine_processors_AAudioOutputProcessor_nativeAaudioGet
  * @param handle Opaque pointer from [nativeAaudioCreate].
  */
 JNIEXPORT void JNICALL
-Java_app_simple_felicity_engine_processors_AAudioOutputProcessor_nativeAaudioPause(
+Java_com_madmax_player_engine_processors_AAudioOutputProcessor_nativeAaudioPause(
         JNIEnv * /*env*/, jobject /*thiz*/, jlong handle) {
 
     auto *ctx = reinterpret_cast<AaudioContext *>(handle);
@@ -637,7 +637,7 @@ Java_app_simple_felicity_engine_processors_AAudioOutputProcessor_nativeAaudioPau
  * @param handle Opaque pointer from [nativeAaudioCreate].
  */
 JNIEXPORT void JNICALL
-Java_app_simple_felicity_engine_processors_AAudioOutputProcessor_nativeAaudioStop(
+Java_com_madmax_player_engine_processors_AAudioOutputProcessor_nativeAaudioStop(
         JNIEnv * /*env*/, jobject /*thiz*/, jlong handle) {
 
     auto *ctx = reinterpret_cast<AaudioContext *>(handle);
@@ -668,7 +668,7 @@ Java_app_simple_felicity_engine_processors_AAudioOutputProcessor_nativeAaudioSto
  * @param handle Opaque pointer from [nativeAaudioCreate].
  */
 JNIEXPORT void JNICALL
-Java_app_simple_felicity_engine_processors_AAudioOutputProcessor_nativeAaudioDestroy(
+Java_com_madmax_player_engine_processors_AAudioOutputProcessor_nativeAaudioDestroy(
         JNIEnv * /*env*/, jobject /*thiz*/, jlong handle) {
 
     auto *ctx = reinterpret_cast<AaudioContext *>(handle);

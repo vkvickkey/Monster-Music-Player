@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * state.js — Felicity Web Player
+ * state.js — MadMax Web Player
  *
  * All shared mutable state and cached DOM references used across every other module.
  * Must be loaded immediately after helpers.js.
@@ -93,7 +93,7 @@ let seeking = false;
 const VIEWMODE_DEFAULTS = { songs: "list", albums: "grid", artists: "list", genres: "list" };
 const viewMode = (() => {
     try {
-        const saved = JSON.parse(localStorage.getItem("felicity_viewMode") || "null");
+        const saved = JSON.parse(localStorage.getItem("madmax_viewMode") || "null");
         return (saved && typeof saved === "object")
             ? Object.assign({ ...VIEWMODE_DEFAULTS }, saved)
             : { ...VIEWMODE_DEFAULTS };
@@ -101,7 +101,7 @@ const viewMode = (() => {
 })();
 
 /** View mode for drill-down song lists (e.g. songs inside an album). */
-let drillViewMode = localStorage.getItem("felicity_drillViewMode") || "list";
+let drillViewMode = localStorage.getItem("madmax_drillViewMode") || "list";
 
 /**
  * Saves the scroll position of each section so when you drill into an album

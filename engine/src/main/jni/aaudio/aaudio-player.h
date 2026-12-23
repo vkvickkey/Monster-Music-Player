@@ -1,6 +1,6 @@
 /**
  * @file aaudio-player.h
- * @brief AAudio output stream context for the Felicity DSP engine.
+ * @brief AAudio output stream context for the MadMax DSP engine.
  *
  * Defines [AaudioContext], the aggregate state for one AAudio output stream.
  *

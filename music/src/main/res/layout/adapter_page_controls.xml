@@ -16,7 +16,7 @@
         android:clipChildren="false"
         android:clipToPadding="false">
 
-        <app.simple.felicity.decorations.ripple.DynamicRippleTextView
+        <com.madmax.player.decorations.ripple.DynamicRippleTextView
             android:id="@+id/play"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -29,7 +29,7 @@
             android:gravity="center_vertical"
             app:drawableTintStyle="accent" />
 
-        <app.simple.felicity.decorations.ripple.DynamicRippleTextView
+        <com.madmax.player.decorations.ripple.DynamicRippleTextView
             android:id="@+id/shuffle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -51,7 +51,7 @@
             android:layout_gravity="center_vertical"
             android:layout_weight="1" />
 
-        <app.simple.felicity.decorations.ripple.DynamicRippleImageButton
+        <com.madmax.player.decorations.ripple.DynamicRippleImageButton
             android:id="@+id/menu"
             android:layout_width="@dimen/button_size"
             android:layout_height="@dimen/button_size"
@@ -61,7 +61,7 @@
 
     </LinearLayout>
 
-    <app.simple.felicity.decorations.theme.ThemeDivider
+    <com.madmax.player.decorations.theme.ThemeDivider
         android:layout_width="match_parent"
         android:layout_height="1px" />
 

@@ -5,7 +5,7 @@ plugins {
 apply from: rootProject.file('common.gradle')
 
 android {
-    namespace 'app.simple.felicity.blur'
+    namespace 'com.madmax.player.blur'
 
     ndkVersion = libs.versions.ndk.get()
 

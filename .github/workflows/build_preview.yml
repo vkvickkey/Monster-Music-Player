@@ -48,6 +48,10 @@ jobs:
                     encodedString: ${{ secrets.SIGN_KEY }}
             -   name: Accept Android SDK licenses
                 run: yes | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager --licenses
+            -   name: Build or restore FFmpeg (APE, WMA, WavPack, DSD demuxer)
+                uses: ./.github/actions/ffmpeg-android
+                with:
+                    abis: arm64-v8a
             -   name: Build arm64-v8a release APK
                 run: |
                     chmod +x ./gradlew
@@ -58,16 +62,16 @@ jobs:
                     SIGNING_KEY_ALIAS: ${{ secrets.ALIAS }}
                     SIGNING_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
                     SIGNING_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
-            -   name: Rename APK to felicity-foss-arm64-v8a.apk
+            -   name: Rename APK to madmax-foss-arm64-v8a.apk
                 run: |
                     mkdir -p ${{ runner.temp }}/apks
                     APK=$(find music/ -name "*.apk" | head -n 1)
-                    mv "$APK" "${{ runner.temp }}/apks/felicity-foss-arm64-v8a.apk"
+                    mv "$APK" "${{ runner.temp }}/apks/madmax-foss-arm64-v8a.apk"
             -   name: Upload arm64-v8a APK
                 uses: actions/upload-artifact@v4
                 with:
-                    name: felicity-foss-arm64-v8a-${{ needs.prepare.outputs.version_name }}
-                    path: ${{ runner.temp }}/apks/felicity-foss-arm64-v8a.apk
+                    name: madmax-foss-arm64-v8a-${{ needs.prepare.outputs.version_name }}
+                    path: ${{ runner.temp }}/apks/madmax-foss-arm64-v8a.apk
                     if-no-files-found: error
 
     build-x86_64:
@@ -89,6 +93,10 @@ jobs:
                     encodedString: ${{ secrets.SIGN_KEY }}
             -   name: Accept Android SDK licenses
                 run: yes | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager --licenses
+            -   name: Build or restore FFmpeg (APE, WMA, WavPack, DSD demuxer)
+                uses: ./.github/actions/ffmpeg-android
+                with:
+                    abis: x86_64
             -   name: Build x86_64 release APK
                 run: |
                     chmod +x ./gradlew
@@ -99,16 +107,16 @@ jobs:
                     SIGNING_KEY_ALIAS: ${{ secrets.ALIAS }}
                     SIGNING_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
                     SIGNING_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
-            -   name: Rename APK to felicity-foss-x86_64.apk
+            -   name: Rename APK to madmax-foss-x86_64.apk
                 run: |
                     mkdir -p ${{ runner.temp }}/apks
                     APK=$(find music/ -name "*.apk" | head -n 1)
-                    mv "$APK" "${{ runner.temp }}/apks/felicity-foss-x86_64.apk"
+                    mv "$APK" "${{ runner.temp }}/apks/madmax-foss-x86_64.apk"
             -   name: Upload x86_64 APK
                 uses: actions/upload-artifact@v4
                 with:
-                    name: felicity-foss-x86_64-${{ needs.prepare.outputs.version_name }}
-                    path: ${{ runner.temp }}/apks/felicity-foss-x86_64.apk
+                    name: madmax-foss-x86_64-${{ needs.prepare.outputs.version_name }}
+                    path: ${{ runner.temp }}/apks/madmax-foss-x86_64.apk
                     if-no-files-found: error
 
     build-armeabi-v7a:
@@ -130,6 +138,10 @@ jobs:
                     encodedString: ${{ secrets.SIGN_KEY }}
             -   name: Accept Android SDK licenses
                 run: yes | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager --licenses
+            -   name: Build or restore FFmpeg (APE, WMA, WavPack, DSD demuxer)
+                uses: ./.github/actions/ffmpeg-android
+                with:
+                    abis: armeabi-v7a
             -   name: Build armeabi-v7a release APK
                 run: |
                     chmod +x ./gradlew
@@ -140,16 +152,16 @@ jobs:
                     SIGNING_KEY_ALIAS: ${{ secrets.ALIAS }}
                     SIGNING_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
                     SIGNING_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
-            -   name: Rename APK to felicity-foss-armeabi-v7a.apk
+            -   name: Rename APK to madmax-foss-armeabi-v7a.apk
                 run: |
                     mkdir -p ${{ runner.temp }}/apks
                     APK=$(find music/ -name "*.apk" | head -n 1)
-                    mv "$APK" "${{ runner.temp }}/apks/felicity-foss-armeabi-v7a.apk"
+                    mv "$APK" "${{ runner.temp }}/apks/madmax-foss-armeabi-v7a.apk"
             -   name: Upload armeabi-v7a APK
                 uses: actions/upload-artifact@v4
                 with:
-                    name: felicity-foss-armeabi-v7a-${{ needs.prepare.outputs.version_name }}
-                    path: ${{ runner.temp }}/apks/felicity-foss-armeabi-v7a.apk
+                    name: madmax-foss-armeabi-v7a-${{ needs.prepare.outputs.version_name }}
+                    path: ${{ runner.temp }}/apks/madmax-foss-armeabi-v7a.apk
                     if-no-files-found: error
 
     build-x86:
@@ -171,6 +183,10 @@ jobs:
                     encodedString: ${{ secrets.SIGN_KEY }}
             -   name: Accept Android SDK licenses
                 run: yes | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager --licenses
+            -   name: Build or restore FFmpeg (APE, WMA, WavPack, DSD demuxer)
+                uses: ./.github/actions/ffmpeg-android
+                with:
+                    abis: x86
             -   name: Build x86 release APK
                 run: |
                     chmod +x ./gradlew
@@ -181,16 +197,16 @@ jobs:
                     SIGNING_KEY_ALIAS: ${{ secrets.ALIAS }}
                     SIGNING_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
                     SIGNING_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
-            -   name: Rename APK to felicity-foss-x86.apk
+            -   name: Rename APK to madmax-foss-x86.apk
                 run: |
                     mkdir -p ${{ runner.temp }}/apks
                     APK=$(find music/ -name "*.apk" | head -n 1)
-                    mv "$APK" "${{ runner.temp }}/apks/felicity-foss-x86.apk"
+                    mv "$APK" "${{ runner.temp }}/apks/madmax-foss-x86.apk"
             -   name: Upload x86 APK
                 uses: actions/upload-artifact@v4
                 with:
-                    name: felicity-foss-x86-${{ needs.prepare.outputs.version_name }}
-                    path: ${{ runner.temp }}/apks/felicity-foss-x86.apk
+                    name: madmax-foss-x86-${{ needs.prepare.outputs.version_name }}
+                    path: ${{ runner.temp }}/apks/madmax-foss-x86.apk
                     if-no-files-found: error
 
     # Builds a single APK that contains native libraries for both arm64-v8a and x86_64,
@@ -214,6 +230,10 @@ jobs:
                     encodedString: ${{ secrets.SIGN_KEY }}
             -   name: Accept Android SDK licenses
                 run: yes | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager --licenses
+            -   name: Build or restore FFmpeg (APE, WMA, WavPack, DSD demuxer)
+                uses: ./.github/actions/ffmpeg-android
+                with:
+                    abis: arm64-v8a x86_64
             -   name: Build universal 64-bit release APK
                 run: |
                     chmod +x ./gradlew
@@ -224,15 +244,15 @@ jobs:
                     SIGNING_KEY_ALIAS: ${{ secrets.ALIAS }}
                     SIGNING_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
                     SIGNING_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
-            -   name: Rename APK to felicity-foss-universal.apk
+            -   name: Rename APK to madmax-foss-universal.apk
                 run: |
                     mkdir -p ${{ runner.temp }}/apks
                     APK=$(find music/ -name "*.apk" | head -n 1)
-                    mv "$APK" "${{ runner.temp }}/apks/felicity-foss-universal.apk"
+                    mv "$APK" "${{ runner.temp }}/apks/madmax-foss-universal.apk"
             -   name: Upload universal APK
                 uses: actions/upload-artifact@v4
                 with:
-                    name: felicity-foss-universal-${{ needs.prepare.outputs.version_name }}
-                    path: ${{ runner.temp }}/apks/felicity-foss-universal.apk
+                    name: madmax-foss-universal-${{ needs.prepare.outputs.version_name }}
+                    path: ${{ runner.temp }}/apks/madmax-foss-universal.apk
                     if-no-files-found: error
 

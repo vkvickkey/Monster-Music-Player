@@ -5,7 +5,7 @@
     <string name="billing_connecting">Підключення до Google Play…</string>
     <string name="billing_unavailable">Google Play Білінг недоступний на цьому пристрої.</string>
     <string name="billing_error">Щось пішло не так: %1$s</string>
-    <string name="purchase_complete">Усе готово! Ласкаво просимо до повної версії Felicity.</string>
+    <string name="purchase_complete">Усе готово! Ласкаво просимо до повної версії MadMax.</string>
     <string name="already_purchased">Ви вже придбали це — насолоджуйтесь повною версією!</string>
     <string name="purchase_restored">Вашу покупку відновлено. З поверненням!</string>
     <string name="days_left">Залишилося днів: %1$d</string>
@@ -23,6 +23,6 @@
     <string name="all_features_summary">Отримайте повний застосунок без обмежень.</string>
     <!-- Restore purchase button and result messages -->
     <string name="restore_purchase">Відновити покупку</string>
-    <string name="restore_purchase_failed">На цьому акаунті не знайдено покупок.\n\nЯкщо ви купили Felicity з іншого акаунта Google, будь ласка, перемкніться на нього в Play Store і спробуйте знову. Якщо ви вважаєте, що це помилка, зверніться до служби підтримки.</string>
+    <string name="restore_purchase_failed">На цьому акаунті не знайдено покупок.\n\nЯкщо ви купили MadMax з іншого акаунта Google, будь ласка, перемкніться на нього в Play Store і спробуйте знову. Якщо ви вважаєте, що це помилка, зверніться до служби підтримки.</string>
     <string name="restore_purchase_restoring">Відновлення…</string>
 </resources>

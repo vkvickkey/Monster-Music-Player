@@ -1,0 +1,75 @@
+package com.madmax.player.decorations.padding;
+
+import android.animation.LayoutTransition;
+import android.annotation.SuppressLint;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.content.res.TypedArray;
+import android.util.AttributeSet;
+import android.view.animation.DecelerateInterpolator;
+import android.widget.LinearLayout;
+
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.TestOnly;
+
+import androidx.annotation.Nullable;
+import com.madmax.player.decoration.R;
+
+public class NonThemePaddingAwareLinearLayout extends LinearLayout implements SharedPreferences.OnSharedPreferenceChangeListener {
+    
+    private boolean statusPaddingRequired = true;
+    private boolean navigationPaddingRequired = true;
+    
+    public NonThemePaddingAwareLinearLayout(Context context) {
+        super(context);
+        init(null);
+    }
+    
+    public NonThemePaddingAwareLinearLayout(Context context, @Nullable AttributeSet attrs) {
+        super(context, attrs);
+        init(attrs);
+    }
+    
+    public NonThemePaddingAwareLinearLayout(@NotNull Context context, @Nullable AttributeSet attrs, int defStyleAttr) {
+        super(context, attrs, defStyleAttr);
+        init(attrs);
+    }
+    
+    @SuppressLint ("CustomViewStyleable")
+    private void init(AttributeSet attrs) {
+        try (TypedArray typedArray = getContext().obtainStyledAttributes(attrs, R.styleable.PaddingAwareLinearLayout)) {
+            statusPaddingRequired = typedArray.getBoolean(R.styleable.NonThemePaddingAwareLinearLayout_statusPaddingRequired, true);
+            navigationPaddingRequired = typedArray.getBoolean(R.styleable.NonThemePaddingAwareLinearLayout_navigationPaddingRequired, true);
+            
+            Utils.applySystemBarPadding(this, statusPaddingRequired, navigationPaddingRequired);
+        }
+        
+        if (isInEditMode()) {
+            return;
+        }
+        
+        com.madmax.player.manager.SharedPreferences.INSTANCE.getSharedPreferences().registerOnSharedPreferenceChangeListener(this);
+    }
+    
+    @TestOnly
+    private void setLayoutTransitions() {
+        setLayoutTransition(new LayoutTransition());
+        getLayoutTransition().setDuration(getResources().getInteger(R.integer.animation_duration));
+        getLayoutTransition().setInterpolator(LayoutTransition.CHANGE_APPEARING, new DecelerateInterpolator(1.5F));
+        getLayoutTransition().setInterpolator(LayoutTransition.CHANGE_DISAPPEARING, new DecelerateInterpolator(1.5F));
+        getLayoutTransition().setInterpolator(LayoutTransition.CHANGING, new DecelerateInterpolator(1.5F));
+        getLayoutTransition().setInterpolator(LayoutTransition.APPEARING, new DecelerateInterpolator(1.5F));
+        getLayoutTransition().setInterpolator(LayoutTransition.DISAPPEARING, new DecelerateInterpolator(1.5F));
+    }
+    
+    @Override
+    public void onSharedPreferenceChanged(SharedPreferences sharedPreferences, String key) {
+    
+    }
+    
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        com.madmax.player.manager.SharedPreferences.INSTANCE.getSharedPreferences().unregisterOnSharedPreferenceChangeListener(this);
+    }
+}

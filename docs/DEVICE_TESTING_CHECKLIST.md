@@ -1,0 +1,254 @@
+# MadMax device testing checklist
+
+Everything on branch `feature/phase1-output-engine` marked 🟡 in
+[AUDIO-ENGINE-UPGRADE-PLAN.md](AUDIO-ENGINE-UPGRADE-PLAN.md) and
+[POWERAMP_FEATURE_GAP_ANALYSIS.md](POWERAMP_FEATURE_GAP_ANALYSIS.md) has been built and unit-tested (2026-12-23) but not yet played on a phone.
+Tick a box only after doing the test on a real phone. Note the phone, Android version and DAC next to it.
+
+## 0. Build
+
+```
+cd D:\22\code\zmax\repos\Monster-Music-Player
+.\gradlew :engine:testDebugUnitTest :music:testDebugUnitTest
+.\gradlew :music:assembleDebug
+```
+
+- [x] Unit tests pass under Gradle (159 pass: core 62, engine 68, music 22, repository 7; 2026-12-23)
+- [x] App builds, including the native libraries (`madmax_usb_dac`, `madmax_audio_engine`, `taglib_jni`): foss and play debug APKs, arm64-v8a + x86_64 (2026-12-23)
+- [ ] App starts; existing settings are unchanged after the update (Auto-Configure only records the current output on first run)
+
+Useful while testing: `adb logcat -s SharedAudioMixer OutputPolicy AudioAutoConfigurator MadMaxUsbDac`
+and `adb shell dumpsys media.audio_flinger` (output thread rate, format, bit-perfect flag).
+
+## 1. Sample rate
+
+- [ ] Follow Track, wired headphones: 44.1 kHz track opens at 44.1 kHz (Audio Info → rate decision)
+- [ ] **Gapless 44.1 kHz → 96 kHz album:** log shows "playing out before reopening", then "Hardware configured: 96000Hz"; short gap, no glitch, no lost audio at the end of the first track
+- [ ] Same with "Switch Rate Between Tracks" off: no gap, second track resampled to 44.1 kHz
+- [ ] Rate switch during a crossfade is not attempted (track is resampled)
+- [ ] Seek and skip during the drain wait: playback continues normally
+- [ ] Pause during the drain wait: resumes correctly
+- [ ] Allowed Sample Rates "Up to 96 kHz": a 192 kHz track opens at 96 kHz
+- [ ] Base-Rate Scaling: 44.1 kHz track on a device without 44.1 kHz opens at 88.2 kHz, not 48 kHz
+- [ ] Repeat on AAudio and Oboe output sinks
+
+## 2. USB DAC (debug build, USB DAC switch on)
+
+- [ ] DAC detected; log shows the alt-setting chosen (`uac_negotiator`)
+- [ ] USB DAC Bit Depth Auto on a 24-bit DAC: 24-bit alt-setting chosen even with Hi-Res Output off
+- [ ] 16 / 24 / 32 choices each select the matching alt-setting when the DAC has it
+- [ ] Hardware volume follows the phone's volume keys
+- [ ] Plug in during playback, unplug during playback: no crash, audio continues on the phone
+- [ ] Test at least 3 DACs (e.g. an Apple USB-C dongle, a 24-bit dongle, a desktop DAC) before showing the switch in release builds
+
+## 3. Bit-perfect
+
+- [ ] Android 14+, USB DAC via AudioTrack: Audio Info shows "Active"; `dumpsys media.audio_flinger` shows the bit-perfect output
+- [ ] USB exclusive route with Bit-Perfect on: Audio Info shows "Active — USB exclusive driver"; DSP shows bypassed
+- [ ] **Null test:** record the DAC's digital output (USB loopback or recorder), invert against the source file: silence for 16-bit and 24-bit files
+- [ ] Bit-Perfect off again: EQ and effects come back
+
+## 4. Auto-Configure
+
+- [ ] Auto-Configure Audio on the speaker: rate fixed to the speaker's rate, Hi-Res off, dither on; the message lists the reasons; the list shows the new values
+- [ ] On wired headphones reporting high rates: Follow Track, Hi-Res on, dither off
+- [ ] On a USB DAC with the EQ flat: bit-perfect on; with the EQ active: bit-perfect left off with that reason
+- [ ] On Bluetooth: Hi-Res off, rate switching off
+- [ ] Auto-Configure New Outputs: connecting a never-seen device configures it once; changing a setting and reconnecting keeps the change
+- [ ] Turning Hi-Res on/off through Auto-Configure rebuilds the player without stopping the queue
+
+## 5. Per-output profiles
+
+- [ ] With Separate settings per output on: speaker and headphones keep different sample-rate and bit-perfect settings, swapped on plug/unplug
+- [ ] Profiles saved before this update still restore their EQ and leave output settings alone
+
+## 6. Connection behaviour
+
+- [ ] Resume On Wired Headphones: unplug (pauses), plug back in → resumes; a pause by the user is **not** resumed
+- [ ] Resume On Bluetooth: same with a Bluetooth headset
+- [ ] Pause On USB DAC Connection: playing, connect a DAC → pauses
+
+## 7. ReplayGain and analysis
+
+- [ ] Rescan a library with Opus files tagged with `R128_TRACK_GAIN`: Audio Info shows the converted ReplayGain
+- [ ] Preamp, untagged gain and Prevent Clipping change the level as expected
+- [ ] Track analysis: an EBU test file reads −23.0 LUFS ±0.1
+
+## 8. Regression
+
+- [ ] Gapless album at a single rate: no gaps
+- [ ] Crossfade on auto and manual skip
+- [ ] Play/pause/seek fades
+- [ ] Bluetooth playback, DVC on and off
+- [ ] Lyrics, server mode, tag editor, Milkdrop still work
+
+## Not testable yet
+
+- DoP needs a DSD-capable USB DAC. Test it with the DAC volume low at first: DoP that reaches a DAC
+  which does not recognise it plays as loud noise. The mixer is written to silence DoP in that case,
+  but that is not confirmed on a device yet (section 17).
+
+## 9. Library
+
+- [ ] Ignore "The", "A", "An" When Sorting: artists, album artists, albums and composers re-sort at once when switched; see the test steps in [POWERAMP_LIBRARY_SETTINGS_PLAN.md](POWERAMP_LIBRARY_SETTINGS_PLAN.md)
+- [ ] A `.mka` file (FLAC or Opus inside) is found by a rescan and plays; check whether its tags are read
+
+## 10. FFmpeg demuxer (APE, WMA, TAK, WavPack, Musepack, TTA, DSF, DFF)
+
+Get FFmpeg first. Either run **Actions → Build FFmpeg (demuxer libraries)** on GitHub and unzip the
+`ffmpeg-android-prebuilt` artifact into `engine/src/main/jni/ffmpeg_demux/prebuilt/`, or build it
+locally with the NDK on Linux, macOS, WSL, or Git Bash on Windows (it uses the NDK's own make and clang):
+
+```
+ANDROID_NDK_HOME=/path/to/ndk/28.2.13676358 ./scripts/build-ffmpeg-android.sh
+```
+
+- [ ] The **Build FFmpeg** workflow passes, including its "Compile engine with the demuxer" job (first real compile of the C++ and Kotlin code)
+- [x] The APK contains `lib/arm64-v8a/libmadmax_ffmpeg.so` (and x86_64), and its JNI functions match `FfmpegDemuxer` (2026-12-23, local build on Windows)
+- [ ] Logcat at start: `FfmpegSupport: FFmpeg demuxer available`
+- [ ] Rescan: `.ape`, `.wma`, `.tak`, `.wv`, `.mpc`, `.tta`, `.dsf`, `.dff` files appear with tags (TAK has no tag support in TagLib: shows the file name)
+- [ ] Each plays from start to end; logcat `FfmpegExtractor` line shows the format, codec, rate and bit depth
+- [ ] Audio Info shows the right source format (APE, WMA, WAVPACK, MPC, TTA, TAK, DSD) and bit depth (16 / 24 / 32-bit float)
+- [ ] Seek forward and back in a long APE and a WMA file: lands near the target, no glitch
+- [ ] Gapless between two APE tracks of one album; crossfade into and out of a WavPack track
+- [ ] 24-bit WavPack on the USB DAC with bit-perfect: Audio Info reports bit-perfect
+- [ ] DSD64 `.dsf` plays as 176.4 kHz float (88.2 kHz with DSD to PCM rate = 88.2); DSD256 also plays (13th pass)
+- [ ] Memory: play a 1-hour APE file; memory stays flat (loading pauses when the buffer is full)
+- [ ] A file whose URI has no extension (opened from another app) still plays (detected by its header)
+- [ ] Build **without** the FFmpeg files: app builds and runs, these formats are not scanned, nothing crashes
+
+## 11. Sixth pass: count as played, video files, tempo, tone frequency, settings backup
+
+- [ ] Library > Count As Played = "After 50%": play 40 % of a track and skip — play count unchanged; play past 50 % — count +1 once; Repeat One counts each loop once
+- [ ] Count As Played = "When it starts" (default): behaves as before
+- [ ] Library > Scan .ts And .webm Files off, then Scan: existing `.ts`/`.webm` entries disappear; on again + Scan: they return
+- [ ] Speed knob reaches 3.0x; audio stays clean at 2.5x and 3.0x; with the pitch lock on, speed stops at 2.0x
+- [ ] Audio > Tone > Bass Frequency 60 Hz with bass +10 dB: only deep bass rises; 500 Hz: low mids rise too. Treble 12 kHz vs 2 kHz audibly different. Changes apply without restarting playback, and survive an app restart
+- [ ] About > Export Settings writes `madmax-settings.json`; change some settings; Import restores them; a random JSON file shows "not a MadMax settings backup"
+- [ ] Exported file contains no licence/trial keys and no `saf_granted_tree_uris`
+
+## 12. CUE sheets (7th pass)
+
+- [ ] App update from DB v24: opens without losing the library (migration 24 → 25 adds `cue_start_ms`, `cue_end_ms`)
+- [ ] Folder with `Album.flac` + `Album.cue` (several tracks): after Scan, the album shows its tracks with titles/performers from the sheet; the single whole-album entry is gone
+- [ ] Sheet says `FILE "Album.wav"` but the file is `Album.flac`: still matched
+- [ ] Non-UTF-8 sheet (Windows-1252 accents): titles show correctly
+- [ ] Each track starts and stops at the right place; seeking stays inside the track; Next goes to the next CUE track (note any gap between tracks)
+- [ ] Play counts, favourites and playlists work per CUE track and survive a rescan
+- [ ] Delete a CUE track: the album file is NOT deleted (entry disappears until the next scan)
+- [ ] Tag editor on a CUE track: refuses with the "comes from a CUE sheet" message
+- [ ] Settings > Library > CUE Sheets off, then Scan: CUE tracks disappear, the whole-album file comes back
+- [ ] Delete the `.cue` file, then Scan: same as above
+- [ ] ReplayGain (track mode) on CUE tracks uses the file's gain; Audio Info shows FLAC, not "FLAC#MADMAX…"
+
+## 13. Per-track resume (8th pass)
+
+- [ ] Audio > Playback > Remember Track Position = "Tracks over 20 min" (default). Play a 1-hour file to 25:00, go to another track, come back: it continues at 24:55 (rewind 5 s)
+- [ ] Same after pausing and force-closing the app, then playing that file again
+- [ ] A 4-minute song never jumps: it always starts at 0:00
+- [ ] Play a long track to the end: next time it starts at 0:00
+- [ ] Reopening the app restores the last session's position as before (no double jump)
+- [ ] Seeking within the first second after picking a long track is not overridden
+- [ ] Rewind On Resume = 30 s and "Don't rewind" behave as labelled; Off disables it
+- [ ] Forget Track Positions: long tracks start at 0:00 again
+- [ ] Positions survive a full library rescan (keyed by the track's hash); a CUE track resumes inside its own range
+
+## 14. Queue & playlist options (9th pass)
+
+- [ ] Play Next Keeps Order on (default): send songs A, B, C to Play Next one after another; they play A, B, C right after the current song
+- [ ] Same with the switch off: they play C, B, A (old behaviour)
+- [ ] After A, B, C have played, a new Play Next goes straight after the playing song again
+- [ ] Play Next on a song already in the queue moves it (no duplicate)
+- [ ] When The Queue Ends = first song (default): repeat off, the last song ends, the player pauses on song 1 at 0:00
+- [ ] When The Queue Ends = last song: it pauses on the last song at 0:00; Play plays it again
+- [ ] Add a song that is already in a playlist (single and multi-select dialogs): it keeps its place, no duplicate
+- [ ] Add To Playlists At Start on: new songs appear at the top, in the order picked; the rest keep their order below; manual reorder still works afterwards
+- [ ] Remove Missing Songs: delete a file that is in a playlist, rescan, run it: the count shown matches, and the song leaves the playlist; hidden CUE album files are not removed
+
+## 15. Headset buttons (10th pass)
+
+Test with a wired one-button headset and with Bluetooth earbuds (they send different keys).
+
+- [ ] One press: play / pause (after the press window, 350 ms by default)
+- [ ] Two quick presses: next song; three: previous song (defaults); skip counts in stats as before
+- [ ] Set Press Twice = Forward 10 seconds and Press Three Times = Nothing: two presses jump 10 s and one press responds without waiting for a third
+- [ ] Set both to Nothing: one press plays/pauses immediately
+- [ ] Hold = Next song: holding skips once; releasing does not also play/pause. Note phones where holding opens the voice assistant instead (expected for wired headsets on many phones)
+- [ ] Time Between Presses 250 / 700 ms changes how quick the presses must be
+- [ ] Custom Button Actions off: standard behaviour (one press play/pause, two presses next)
+- [ ] App closed (swiped away): a single press still restarts playback of the last queue
+- [ ] Next / Previous keys on earbuds and the notification buttons are unchanged
+
+## 16. Dither types and USB driver in release (12th pass)
+
+- [ ] Hi-Res off (16-bit output), Dither on: each Dither Type plays without clicks or level change; switching type mid-song is seamless
+- [ ] Quiet fade-out of a 16-bit track: Noise shaped types sound quieter (hiss moves higher) than Triangular; at 96 kHz output they sound like Triangular (expected fallback)
+- [ ] Bit-transparency: with every effect off and dither off, a 16-bit test file (e.g. a bit-perfect test signal) through the DSP comes out unchanged (needs a capture via USB DAC or loopback)
+- [ ] Release build: Settings > Audio shows USB DAC with the experimental summary; turning it on with a USB DAC plays; off returns to the normal output
+
+## 17. DSD: PCM and DoP (13th pass)
+
+PCM (any output; needs the FFmpeg decoder):
+- [ ] DSD64, DSD128, DSD256 `.dsf` and `.dff` play; Audio Info shows 176.4 kHz (88.2 kHz after changing DSD to PCM Rate, from the next file)
+- [ ] Seeking in a DSD file is quick and clean; CPU use for DSD256 is acceptable (note the phone)
+- [ ] No hiss or whistle that was not there before at 88.2 kHz (filter works)
+
+DoP (DSD DAC on MadMax's USB driver; start with the DAC volume low):
+- [ ] DSD Output = DoP, USB DAC on, Bit-Perfect on, USB bit depth Auto/24/32: a DSD64 file plays and the DAC shows DSD (LED/display), not PCM 176.4 kHz
+- [ ] Same for DSD128 (352.8 kHz DoP) and DSD256 (705.6 kHz DoP) where the DAC supports them
+- [ ] Without FFmpeg in the build, DoP still plays DSF/DFF
+- [ ] Audio Info's Bit-perfect row says "DSD64 → DoP 176400 Hz over USB"; with Bit-Perfect off it says "→ PCM (DoP needs Bit-Perfect on)" and the file plays as PCM
+- [ ] While a DoP track plays, turn on Night Mode (or change speed): sound goes silent, never noise; turn it off: the next DoP track plays (logcat `DoP block silenced`)
+- [ ] Unplug the DAC during DoP: no noise from the phone speaker
+- [ ] PCM track → DoP track → PCM track in a row: each switches cleanly (the output reopens at the DoP rate even with Gapless Rate Switch off)
+- [ ] Seek inside a DoP track: no noise burst
+
+## 18. DSD remastering (14th pass)
+
+DSD DAC on MadMax's USB driver, USB bit depth Auto/24/32; start with the DAC volume low.
+- [ ] DSD Remastering = DSD64: a 44.1 kHz FLAC plays and the DAC shows DSD64; Audio Info shows "DSD remastering: 44100 Hz → DSD64 (DoP 176400 Hz)"
+- [ ] Same with DSD128 (DAC shows DSD128); a 96 kHz track also becomes DSD64/128
+- [ ] EQ and effects still change the sound while remastering
+- [ ] Level is about 6 dB lower than plain PCM (expected); no distortion on loud masters
+- [ ] A DSD file sent as DoP (DSD Output = DoP) still plays as its own DSD, not remastered
+- [ ] USB bit depth = 16: remastering stays off and Audio Info says why
+- [ ] Seek, pause, next track: note any click from the DAC switching modes
+- [ ] CPU / battery: note the phone and its use for DSD64 and DSD128 over 10 minutes
+- [ ] DAC without DSD support: noise is expected (DoP not recognised). Do not leave this setting on for such DACs
+
+## 19. Matrix recheck (15th pass)
+
+Settings > Audio unless noted.
+- [ ] Fade in / fade out / seek fade: each length is audible; Off gives an instant start/stop
+- [ ] Fade curve and crossfade curve: Linear, Equal power and S-curve sound different on a long crossfade
+- [ ] Manual skip crossfade length: with crossfade on, a skip uses the shorter length; "Same as automatic" uses the normal one
+- [ ] Silence between tracks = 2 s with crossfade off: a 2 s gap between tracks; the time bar of the next track starts at 0:00
+- [ ] Decode buffer = 60 s: playback from a slow SD card survives a short stall; Auto behaves as before
+- [ ] Ignore audio focus, pause on duck, duck level, resume after call, resume after short interruption: test each with a call and a navigation prompt
+- [ ] DVC on / on Bluetooth / max boost: the phone's volume keys now move the app's own volume (the system panel shows a 0–100 slider), the system volume stays at max, boost is limited by the setting; turning DVC off restores the old system volume
+- [ ] All fade/focus/DVC settings off (defaults): the sound is bit-identical to before (Bit-Perfect test still passes, DoP still plays)
+- [ ] Bass and treble Q: 0.71 sounds exactly as before; 2.0 gives an audible bump near the corner frequency
+- [ ] EQ labels off hides the labels under the sliders
+- [ ] Auto-save preset: apply one of your presets, move a slider, reopen the preset list, the preset has the new value; built-in presets never change
+- [ ] Reset built-in presets restores them and keeps your own presets
+- [ ] Resume on app start: kill the app, open it, the last track plays from where it was
+- [ ] Pause on screen off pauses; Pause at volume 0 pauses at 0 and resumes when raised
+- [ ] Wait for storage: play from an SD card, unmount and remount it, playback resumes
+- [ ] System equalizer opens the device's panel, or shows a message when there is none
+- [ ] Headset: grace period ignores the car's Play on Bluetooth connect; held Next skips once with "ignore held"; vibrate on double press; Recent Button Presses lists the keys
+- [ ] Audio Info on the USB driver shows "USB DAC negotiated: rate, bits, channels" matching the DAC's display
+- [ ] Audio Info shows "DSP score … · Output score …" and the latency line
+- [ ] Track analysis on a 16-bit file saved as 24-bit shows "16-bit (padded to 24-bit)"
+- [ ] Track analysis shows a spectrogram under the spectrum; a lossy file shows the cut-off as a dark band at the top
+- [ ] Scrobbling on with a scrobbler app installed: tracks appear in its log; off sends nothing
+- [ ] Headphone profiles list: with a matching Bluetooth headphone connected, its profile is first
+
+Library (Settings > Library):
+- [ ] Hide unknown entries hides "<unknown>" artists and albums
+- [ ] Multi-disc album page shows "Disc 2 · 5/12"
+- [ ] Tap the playing song restarts it (option on); search plays only the tapped song (option on)
+- [ ] Add an album to the queue: "replace upcoming" and "keep order" options behave as described; adding a list to an empty queue keeps all songs
+- [ ] Shuffle mode Albums: albums in random order, tracks in order inside each
+- [ ] Delete a song that is in a playlist: it leaves the playlist
+- [ ] Rescan on storage change: insert an SD card, the new songs appear after a few seconds
+- [ ] Artist split = Never: "A & B" stays one artist; default splits as before

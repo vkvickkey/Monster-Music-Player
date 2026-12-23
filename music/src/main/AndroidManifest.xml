@@ -16,7 +16,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
     <application
-        android:name=".application.FelicityApplication"
+        android:name=".application.MadMaxApplication"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:enableOnBackInvokedCallback="true"
@@ -27,7 +27,7 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:largeHeap="true"
-        android:theme="@style/Theme.Felicity"
+        android:theme="@style/Theme.MadMax"
         tools:targetApi="tiramisu">
         <activity
             android:name=".activities.MainActivity"
@@ -62,7 +62,7 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="app.simple.felicity.ACTION_WIDGET_UPDATE" />
+                <action android:name="com.madmax.player.ACTION_WIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
@@ -74,9 +74,9 @@
             android:name=".receivers.WidgetActionReceiver"
             android:exported="false">
             <intent-filter>
-                <action android:name="app.simple.felicity.ACTION_WIDGET_PLAY_PAUSE" />
-                <action android:name="app.simple.felicity.ACTION_WIDGET_NEXT" />
-                <action android:name="app.simple.felicity.ACTION_WIDGET_PREV" />
+                <action android:name="com.madmax.player.ACTION_WIDGET_PLAY_PAUSE" />
+                <action android:name="com.madmax.player.ACTION_WIDGET_NEXT" />
+                <action android:name="com.madmax.player.ACTION_WIDGET_PREV" />
             </intent-filter>
         </receiver>
 

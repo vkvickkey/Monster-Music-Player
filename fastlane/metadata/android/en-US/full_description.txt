@@ -1,6 +1,6 @@
-<b>Felicity Music Player</b> is a fast, offline music player, MP3 player, and hi-res audio player built around a custom DSP engine, delivering lossless FLAC and DSD playback, a full Parametric Equalizer, and a custom-crafted interface with minimal battery drain.
+<b>MadMax Music Player</b> is a fast, offline music player, MP3 player, and hi-res audio player built around a custom DSP engine, delivering lossless FLAC and DSD playback, a full Parametric Equalizer, and a custom-crafted interface with minimal battery drain.
 
-Hear your local music library the way it was meant to sound. Whether you are fine-tuning your favorite headphones, exploring audiophile Hi-Fi albums in a dedicated FLAC player, or vibing to real-time Milkdrop visuals, Felicity brings pro-grade sound control to an effortless everyday MP3 player.
+Hear your local music library the way it was meant to sound. Whether you are fine-tuning your favorite headphones, exploring audiophile Hi-Fi albums in a dedicated FLAC player, or vibing to real-time Milkdrop visuals, MadMax brings pro-grade sound control to an effortless everyday MP3 player.
 
 <b>PRO-GRADE DSP AUDIO ENGINE & EQUALIZER</b>
 • <b>Parametric EQ & 10-Band Graphic Equalizer:</b> Dial in exact frequencies with full Parametric EQ or a 10-band graphic EQ (±15 dB) and dedicated PreAmp.
@@ -30,4 +30,4 @@ Hear your local music library the way it was meant to sound. Whether you are fin
 
 <b>From the Same Developer:</b> Built by the creator of <b>Inure App Manager</b> and <b>Peristyle</b>.
 
-<b>Please Note:</b> Felicity is strictly a local offline music player for audio files already stored on your device. It requires no accounts, subscriptions, or internet access to play your collection.
+<b>Please Note:</b> MadMax is strictly a local offline music player for audio files already stored on your device. It requires no accounts, subscriptions, or internet access to play your collection.

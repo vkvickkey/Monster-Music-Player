@@ -148,7 +148,7 @@
     <string name="setup">Configuración</string>
     <string name="shadow_effect_summary">Activar o desactivar los efectos de sombra en algunos iconos y carátulas de álbumes en toda la aplicación.</string>
     <string name="rounded_corners">Esquinas redondeadas</string>
-    <string name="desc_data_collect">Felicity no recopila ningún dato.</string>
+    <string name="desc_data_collect">MadMax no recopila ningún dato.</string>
     <string name="desc_setup">Antes de continuar, se recomienda realizar las acciones necesarias para asegurar que todas las funciones de la aplicación funcionen.</string>
     <string name="required">Obligatorio</string>
     <string name="granted">Concedido</string>
@@ -156,9 +156,9 @@
     <string name="post_notifications">Publicar notificaciones</string>
     <string name="desc_post_notifications">Necesario para mostrar el reproductor multimedia y otras notificaciones necesarias.</string>
     <string name="storage_folder_access">Acceso a carpetas de almacenamiento</string>
-    <string name="desc_storage_folder_access">Toca para elegir la(s) carpeta(s) de música que deseas que Felicity escanee. Puedes añadir más carpetas después en los ajustes de la Biblioteca. No se requiere un permiso de almacenamiento amplio, solo las carpetas que elijas.</string>
+    <string name="desc_storage_folder_access">Toca para elegir la(s) carpeta(s) de música que deseas que MadMax escanee. Puedes añadir más carpetas después en los ajustes de la Biblioteca. No se requiere un permiso de almacenamiento amplio, solo las carpetas que elijas.</string>
     <string name="read_media_audio">Leer audio multimedia</string>
-    <string name="desc_read_media_audio">Permite a Felicity leer archivos de audio del MediaStore.</string>
+    <string name="desc_read_media_audio">Permite a MadMax leer archivos de audio del MediaStore.</string>
     <string name="no_folders_granted">No se ha añadido ninguna carpeta aún. Toca arriba para elegir una carpeta de música.</string>
     <string name="start_app_now">Iniciar aplicación ahora</string>
     <string name="audio">Audio</string>
@@ -361,7 +361,7 @@
     <string name="trial_period_summary">%1$d días restantes en el periodo de prueba.</string>
     <!-- Trial expired dialog strings -->
     <string name="trial_expired">Prueba caducada</string>
-    <string name="trial_expired_message">Tu periodo de prueba gratuita ha terminado. Compra la versión completa para seguir disfrutando de Felicity sin interrupciones.</string>
+    <string name="trial_expired_message">Tu periodo de prueba gratuita ha terminado. Compra la versión completa para seguir disfrutando de MadMax sin interrupciones.</string>
     <string name="grace_period_expired_message">Se han utilizado todos los inicios de gracia. Por favor, compra la aplicación para seguir escuchando.</string>
     <string name="purchase_now">Comprar ahora</string>
     <string name="purchase_later">Compraré más tarde</string>

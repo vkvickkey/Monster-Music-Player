@@ -156,7 +156,7 @@
     <string name="setup">Setup</string>
     <string name="shadow_effect_summary">Toggle shadow effects on some icons and album arts throughout the app.</string>
     <string name="rounded_corners">Rounded Corners</string>
-    <string name="desc_data_collect">Felicity does not collect any data.</string>
+    <string name="desc_data_collect">MadMax does not collect any data.</string>
     <string name="desc_setup">Before moving ahead it is recommended to perform the necessary actions to make sure all the features of the app work.</string>
     <string name="required">Required</string>
     <string name="granted">Granted</string>
@@ -164,9 +164,9 @@
     <string name="post_notifications">Post Notifications</string>
     <string name="desc_post_notifications">Required to show media player and other necessary notifications.</string>
     <string name="storage_folder_access">Storage Folder Access</string>
-    <string name="desc_storage_folder_access">Tap to pick the music folder(s) you want Felicity to scan. You can add more folders later from Library settings. No broad storage permission is required, only the folders you choose.</string>
+    <string name="desc_storage_folder_access">Tap to pick the music folder(s) you want MadMax to scan. You can add more folders later from Library settings. No broad storage permission is required, only the folders you choose.</string>
     <string name="read_media_audio">Read Media Audio</string>
-    <string name="desc_read_media_audio">Allows Felicity to read audio files from MediaStore.</string>
+    <string name="desc_read_media_audio">Allows MadMax to read audio files from MediaStore.</string>
     <string name="no_folders_granted">No folders added yet. Tap above to pick a music folder.</string>
     <string name="start_app_now">Start App Now</string>
     <string name="audio">Audio</string>
@@ -403,7 +403,7 @@
 
     <!-- Trial expired dialog strings -->
     <string name="trial_expired">Trial Expired</string>
-    <string name="trial_expired_message">Your free trial period has ended. Purchase the full version to continue enjoying Felicity without interruption.</string>
+    <string name="trial_expired_message">Your free trial period has ended. Purchase the full version to continue enjoying MadMax without interruption.</string>
     <string name="grace_period_expired_message">All grace launches have been used. Please purchase the app to continue listening.</string>
     <string name="purchase_now">Purchase Now</string>
     <string name="purchase_later">I\'ll Purchase Later</string>
@@ -592,8 +592,8 @@
     <string name="crossfade_manual_skips_summary">Apply crossfade when manually skipping to next or previous tracks.</string>
     <string name="crossfade_duration">Crossfade Duration</string>
     <string name="crossfade_duration_summary">Duration to fade between tracks during playback transitions.</string>
-    <string name="felicity_inure_bundle">Felicity &amp; Inure Bundle</string>
-    <string name="felicity_inure_bundle_summary">Get 20% discount on purchasing Felicity &amp; Inure together.</string>
+    <string name="madmax_inure_bundle">MadMax &amp; Inure Bundle</string>
+    <string name="madmax_inure_bundle_summary">Get 20% discount on purchasing MadMax &amp; Inure together.</string>
     <string name="drag_lock">Drag Lock</string>
     <!-- Audio quality -->
     <string name="audio_quality">Audio Quality</string>
@@ -603,7 +603,6 @@
     <string name="resampler_quality_standard">Standard (100 dB)</string>
     <string name="resampler_quality_high">High (120 dB)</string>
     <string name="resampler_quality_ultra">Very High (SoX-class, 150 dB)</string>
-    <string name="resampler_cutoff">Resampler Cutoff</string>
     <string name="resampler_cutoff_summary">Highest frequency kept unchanged, as a share of the lower Nyquist frequency. Higher keeps more treble but needs a longer filter (more battery). Applies from the next song.</string>
     <string name="dither">Dither</string>
     <string name="dither_summary">Adds very low noise when audio is reduced to 16-bit or 24-bit, which removes harsh distortion in quiet parts and fade-outs. Has no effect with Hi-Res (float) output.</string>
@@ -616,14 +615,11 @@
     <string name="mono_output_summary">Plays the same sound in both ears. Useful with a single earbud or a mono speaker.</string>
     <!-- Poweramp-inspired UI redesign labels -->
     <string name="audio_info">Audio Info</string>
-    <string name="balance">Balance</string>
     <string name="limiter">Limiter</string>
-    <string name="effects">Effects</string>
     <string name="view_artwork">Artwork</string>
     <string name="view_lyrics">Lyrics</string>
     <string name="view_visualizer">Visualizer</string>
     <string name="now_playing">Now Playing</string>
-    <string name="close">Close</string>
     <string name="eq_active">Active</string>
     <string name="eq_bypassed">Bypassed</string>
     <string name="play_all">Play All</string>

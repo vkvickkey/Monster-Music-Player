@@ -1,5 +1,5 @@
 #include "uac_negotiator.h"
-#include "felicity_usb_dac.h"
+#include "madmax_usb_dac.h"
 
 #include <cstring>
 #include <cstdlib>
@@ -217,10 +217,13 @@ static int score_alt_setting(const UacAltSetting &alt, const UacFormatRequest &r
         score += 100;
         if (alt.bBitResolution == req.bitDepth)
             score += 50;
+    } else if (alt.bSubslotSize > requestedBytes) {
+        // Deeper than asked: lossless (samples are padded), closest first: 60, 50, ...
+        score += 70 - (alt.bSubslotSize - requestedBytes) * 10;
     } else {
-        // Bit depth mismatch: prefer the closest without truncation.
-        if (alt.bSubslotSize >= requestedBytes)
-            score += 10;
+        // Shallower than asked: truncates, so rank below any deeper option, but still
+        // prefer 24-bit over 16-bit (a DAC with 16/24-bit alts asked for 32-bit gets 24).
+        score += alt.bSubslotSize * 10;
     }
 
     // Sample rate match. For UAC1 we check the discrete/continuous list;

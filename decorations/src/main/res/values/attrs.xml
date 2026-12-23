@@ -74,7 +74,7 @@
         <attr name="buttonTintType" />
     </declare-styleable>
 
-    <declare-styleable name="FelicityLrcView">
+    <declare-styleable name="MadMaxLrcView">
         <attr name="lrcTextSize" format="dimension" />
         <attr name="lrcNormalTextColor" format="reference|color" />
         <attr name="lrcCurrentTextColor" format="reference|color" />
@@ -153,48 +153,48 @@
         <attr name="initialValue" format="integer" />
     </declare-styleable>
 
-    <declare-styleable name="FelicitySeekbar">
-        <attr name="felicityMin" format="float" />
-        <attr name="felicityMax" format="float" />
-        <attr name="felicityUseVerticalMode" format="boolean" />
-        <attr name="felicityProgress" format="float" />
-        <attr name="felicityTrackColor" format="color|reference" />
-        <attr name="felicityProgressColor" format="color|reference" />
-        <attr name="felicityAnimateInitial" format="boolean" />
-        <attr name="felicitySmudgeEnabled" format="boolean" />
-        <attr name="felicitySmudgeRadius" format="dimension" />
-        <attr name="felicitySmudgeColor" format="color|reference" />
-        <attr name="felicitySmudgeOffsetY" format="dimension" />
+    <declare-styleable name="MadMaxSeekbar">
+        <attr name="madmaxMin" format="float" />
+        <attr name="madmaxMax" format="float" />
+        <attr name="madmaxUseVerticalMode" format="boolean" />
+        <attr name="madmaxProgress" format="float" />
+        <attr name="madmaxTrackColor" format="color|reference" />
+        <attr name="madmaxProgressColor" format="color|reference" />
+        <attr name="madmaxAnimateInitial" format="boolean" />
+        <attr name="madmaxSmudgeEnabled" format="boolean" />
+        <attr name="madmaxSmudgeRadius" format="dimension" />
+        <attr name="madmaxSmudgeColor" format="color|reference" />
+        <attr name="madmaxSmudgeOffsetY" format="dimension" />
         <!-- Color of the small default-value indicator drawn on top of the progress fill -->
-        <attr name="felicityDefaultIndicatorColor" format="color|reference" />
+        <attr name="madmaxDefaultIndicatorColor" format="color|reference" />
         <!-- Side labels -->
-        <attr name="felicityLabelsEnabled" format="boolean" />
-        <attr name="felicityLabelTextSize" format="dimension" />
-        <attr name="felicityLabelTextColor" format="color|reference" />
+        <attr name="madmaxLabelsEnabled" format="boolean" />
+        <attr name="madmaxLabelTextSize" format="dimension" />
+        <attr name="madmaxLabelTextColor" format="color|reference" />
         <!-- Extra gap between label text and thumb edge. Mandatory minimum (thumb + ring) is always enforced. -->
-        <attr name="felicityLabelGap" format="dimension" />
+        <attr name="madmaxLabelGap" format="dimension" />
         <!-- Label background pill -->
-        <attr name="felicityLabelBackgroundEnabled" format="boolean" />
-        <attr name="felicityLabelBackgroundColor" format="color|reference" />
-        <attr name="felicityLabelBackgroundCornerRadius" format="dimension" />
+        <attr name="madmaxLabelBackgroundEnabled" format="boolean" />
+        <attr name="madmaxLabelBackgroundColor" format="color|reference" />
+        <attr name="madmaxLabelBackgroundCornerRadius" format="dimension" />
         <!-- Step mode: when true the seekbar snaps to integer steps and emits Int values -->
-        <attr name="felicityStepMode" format="boolean" />
+        <attr name="madmaxStepMode" format="boolean" />
         <!-- Step size (integer ≥ 1). Defaults to 1 when step mode is enabled. -->
-        <attr name="felicityStepSize" format="integer" />
+        <attr name="madmaxStepSize" format="integer" />
     </declare-styleable>
 
-    <declare-styleable name="FelicitySwitch">
-        <attr name="felicitySwitchTrackOnColor" format="color|reference" />
-        <attr name="felicitySwitchTrackOffColor" format="color|reference" />
-        <attr name="felicitySwitchThumbRingColor" format="color|reference" />
-        <attr name="felicitySwitchPadding" format="dimension" />
-        <attr name="felicitySwitchStrokeWidth" format="dimension" />
-        <attr name="felicitySwitchPressScale" format="float" />
-        <attr name="felicitySwitchChecked" format="boolean" />
+    <declare-styleable name="MadMaxSwitch">
+        <attr name="madmaxSwitchTrackOnColor" format="color|reference" />
+        <attr name="madmaxSwitchTrackOffColor" format="color|reference" />
+        <attr name="madmaxSwitchThumbRingColor" format="color|reference" />
+        <attr name="madmaxSwitchPadding" format="dimension" />
+        <attr name="madmaxSwitchStrokeWidth" format="dimension" />
+        <attr name="madmaxSwitchPressScale" format="float" />
+        <attr name="madmaxSwitchChecked" format="boolean" />
         <!-- Elevation to apply when checked; 0 when unchecked -->
-        <attr name="felicitySwitchCheckedElevation" format="dimension" />
+        <attr name="madmaxSwitchCheckedElevation" format="dimension" />
         <!-- Whether to disable ancestor clipping (clipChildren, clipToPadding, clipToOutline) to let shadows and animations overflow. Default is true. -->
-        <attr name="felicitySwitchDisableAncestorClipping" format="boolean" />
+        <attr name="madmaxSwitchDisableAncestorClipping" format="boolean" />
     </declare-styleable>
 
     <declare-styleable name="AppHeader">
@@ -207,8 +207,8 @@
         <attr name="hideThreshold" format="dimension" />
     </declare-styleable>
 
-    <!-- FelicitySlider: auto-sliding image pager with elastic dot indicators -->
-    <declare-styleable name="FelicitySlider">
+    <!-- MadMaxSlider: auto-sliding image pager with elastic dot indicators -->
+    <declare-styleable name="MadMaxSlider">
         <!-- Milliseconds between automatic page advances. 0 = disabled. Default: 3000. -->
         <attr name="slideIntervalMs" format="integer" />
         <!-- 0.0 (slow, ~900 ms) .. 1.0 (fast, ~220 ms). Default: 0.6. -->
@@ -281,11 +281,11 @@
     </declare-styleable>
 
     <!--
-        FelicityPager: raw horizontal pager with built-in optional directional edge-fade.
-        Fade attrs are shared with FelicitySlider; configure them here when using the pager
+        MadMaxPager: raw horizontal pager with built-in optional directional edge-fade.
+        Fade attrs are shared with MadMaxSlider; configure them here when using the pager
         standalone or in a custom subclass.
     -->
-    <declare-styleable name="FelicityPager">
+    <declare-styleable name="MadMaxPager">
         <!-- Whether to apply a directional edge fade-out effect. Default: false. -->
         <attr name="fadeEnabled" />
         <!--
@@ -293,7 +293,7 @@
             0.0 = full-view fade; 0.5 = second half fades (default); 1.0 = no fade.
         -->
         <attr name="fadeStartFraction" />
-        <!-- Direction the fade gradient travels (same values as FelicitySlider). -->
+        <!-- Direction the fade gradient travels (same values as MadMaxSlider). -->
         <attr name="fadeDirection" />
         <!--
             Pager display mode.
@@ -493,8 +493,8 @@
         <attr name="useAccentColor" />
     </declare-styleable>
 
-    <!-- FelicityVisualizer: real-time audio spectrum bar and wave visualizer -->
-    <declare-styleable name="FelicityVisualizer">
+    <!-- MadMaxVisualizer: real-time audio spectrum bar and wave visualizer -->
+    <declare-styleable name="MadMaxVisualizer">
         <!--
             Maximum bar/wave render height as a fraction of the view's primary growth
             dimension [0.0..1.0]. For bottom-to-top and top-to-bottom directions this is
@@ -527,14 +527,14 @@
     </declare-styleable>
 
     <!--
-        FelicityMediaControls: the five-button media control bar (previous, rewind, play/pause, forward, next).
+        MadMaxMediaControls: the five-button media control bar (previous, rewind, play/pause, forward, next).
 
         showSeekButtons   – when false the two outer rewind/forward buttons are completely hidden
                             and the view shrinks to fit only the three core buttons. Default: true.
         buttonsSizePercent – a multiplier from 0.0 to 1.0 that uniformly scales the size of every
                              button down from its natural size. 1.0 = full size (default), 0.5 = half size.
     -->
-    <declare-styleable name="FelicityMediaControls">
+    <declare-styleable name="MadMaxMediaControls">
         <attr name="showSeekButtons" format="boolean" />
         <attr name="buttonsSizePercent" format="float" />
     </declare-styleable>

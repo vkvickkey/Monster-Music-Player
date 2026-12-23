@@ -5,7 +5,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content">
 
-    <app.simple.felicity.decorations.typeface.TypeFaceTextView
+    <com.madmax.player.decorations.typeface.TypeFaceTextView
         android:id="@+id/title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -15,7 +15,7 @@
         app:appFontStyle="bold"
         app:textColorStyle="primary" />
 
-    <app.simple.felicity.decorations.views.CarouselStateRecyclerView
+    <com.madmax.player.decorations.views.CarouselStateRecyclerView
         android:id="@+id/recycler_view"
         android:layout_width="match_parent"
         android:paddingHorizontal="@dimen/padding_10"

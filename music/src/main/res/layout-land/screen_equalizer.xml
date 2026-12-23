@@ -6,14 +6,14 @@
     android:layout_height="match_parent"
     android:orientation="horizontal">
 
-    <app.simple.felicity.decorations.equalizer.FelicityEqualizer
+    <com.madmax.player.decorations.equalizer.MadMaxEqualizer
         android:id="@+id/equalizer_sliders"
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
         android:paddingHorizontal="@dimen/padding_15" />
 
-    <app.simple.felicity.decorations.theme.ThemeDivider
+    <com.madmax.player.decorations.theme.ThemeDivider
         android:layout_width="1px"
         android:layout_height="match_parent"
         android:layout_marginVertical="@dimen/padding_10" />
@@ -50,7 +50,7 @@
                     android:layout_height="wrap_content"
                     android:orientation="horizontal">
 
-                    <app.simple.felicity.decorations.highlight.HighlightTextView
+                    <com.madmax.player.decorations.highlight.HighlightTextView
                         android:id="@+id/preset_name"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -65,7 +65,7 @@
                         app:highlightMode="auto"
                         app:textColorStyle="primary" />
 
-                    <app.simple.felicity.decorations.highlight.HighlightTextView
+                    <com.madmax.player.decorations.highlight.HighlightTextView
                         android:id="@+id/save_preset"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -83,7 +83,7 @@
                         app:highlightMode="flat"
                         app:textColorStyle="primary" />
 
-                    <app.simple.felicity.decorations.highlight.HighlightTextView
+                    <com.madmax.player.decorations.highlight.HighlightTextView
                         android:id="@+id/switch_mode"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -100,7 +100,7 @@
                         app:highlightMode="flat"
                         app:textColorStyle="secondary" />
 
-                    <app.simple.felicity.decorations.highlight.HighlightTextView
+                    <com.madmax.player.decorations.highlight.HighlightTextView
                         android:id="@+id/band_count"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -117,7 +117,7 @@
                         app:highlightMode="flat"
                         app:textColorStyle="secondary" />
 
-                    <app.simple.felicity.decorations.highlight.HighlightTextView
+                    <com.madmax.player.decorations.highlight.HighlightTextView
                         android:id="@+id/limiter_toggle"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -131,7 +131,7 @@
                         app:highlightMode="auto"
                         app:textColorStyle="secondary" />
 
-                    <app.simple.felicity.decorations.highlight.HighlightTextView
+                    <com.madmax.player.decorations.highlight.HighlightTextView
                         android:id="@+id/reset"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -152,22 +152,22 @@
 
             </HorizontalScrollView>
 
-            <app.simple.felicity.decorations.theme.ThemeDivider
+            <com.madmax.player.decorations.theme.ThemeDivider
                 android:layout_width="1px"
                 android:layout_height="match_parent" />
 
-            <app.simple.felicity.decorations.toggles.FelicitySwitch
+            <com.madmax.player.decorations.toggles.MadMaxSwitch
                 android:id="@+id/eq_switch"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center_vertical"
                 android:layout_marginStart="@dimen/padding_10"
-                app:felicitySwitchCheckedElevation="0dp"
-                app:felicitySwitchDisableAncestorClipping="false" />
+                app:madmaxSwitchCheckedElevation="0dp"
+                app:madmaxSwitchDisableAncestorClipping="false" />
 
         </LinearLayout>
 
-        <app.simple.felicity.decorations.equalizer.EqualizerWaveView
+        <com.madmax.player.decorations.equalizer.EqualizerWaveView
             android:id="@+id/equalizer_wave"
             android:layout_width="match_parent"
             android:layout_height="0dp"

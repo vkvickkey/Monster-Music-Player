@@ -6,7 +6,7 @@
     android:padding="@dimen/padding_15"
     android:layout_gravity="bottom">
 
-    <app.simple.felicity.decorations.corners.DynamicCornerLinearLayout
+    <com.madmax.player.decorations.corners.DynamicCornerLinearLayout
         android:layout_width="match_parent"
         android:orientation="vertical"
         android:padding="@dimen/padding_15"
@@ -24,7 +24,7 @@
                 android:layout_weight="1"
                 android:orientation="vertical">
 
-                <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                <com.madmax.player.decorations.typeface.TypeFaceTextView
                     android:id="@+id/title"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -34,7 +34,7 @@
                     app:appFontStyle="bold"
                     app:textColorStyle="heading" />
 
-                <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                <com.madmax.player.decorations.typeface.TypeFaceTextView
                     android:id="@+id/artists"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -46,7 +46,7 @@
 
             </LinearLayout>
 
-            <app.simple.felicity.decorations.ripple.DynamicRippleImageButton
+            <com.madmax.player.decorations.ripple.DynamicRippleImageButton
                 android:id="@+id/add_lyrics"
                 android:layout_width="@dimen/button_size"
                 android:layout_height="@dimen/button_size"
@@ -59,12 +59,12 @@
 
         <!-- TODO - add full screen lyrics button here -->
 
-        <app.simple.felicity.decorations.theme.ThemeDivider
+        <com.madmax.player.decorations.theme.ThemeDivider
             android:layout_width="match_parent"
             android:layout_marginVertical="@dimen/padding_5"
             android:layout_height="1px" />
 
-        <app.simple.felicity.decorations.lrc.view.FelicityLrcView
+        <com.madmax.player.decorations.lrc.view.MadMaxLrcView
             android:id="@+id/lrc_view"
             android:layout_width="match_parent"
             android:layout_height="0dp"
@@ -72,6 +72,6 @@
             app:lrcTextSize="@dimen/text_size_16" />
 
 
-    </app.simple.felicity.decorations.corners.DynamicCornerLinearLayout>
+    </com.madmax.player.decorations.corners.DynamicCornerLinearLayout>
 
 </FrameLayout>

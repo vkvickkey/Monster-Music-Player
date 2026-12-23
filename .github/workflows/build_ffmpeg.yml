@@ -1,0 +1,92 @@
+name: Build FFmpeg (demuxer libraries)
+
+# Builds the static FFmpeg for MadMax's FFmpeg demuxer (APE, WMA, TAK, WavPack, Musepack,
+# TTA, DSF, DFF) for every ABI, uploads it as one artifact, and compiles the engine against
+# it. For a local build, run scripts/build-ffmpeg-android.sh (Linux, macOS, WSL, or Git Bash
+# on Windows, using the NDK's own make and clang), or download the "ffmpeg-android-prebuilt"
+# artifact and unzip it into engine/src/main/jni/ffmpeg_demux/prebuilt/ (so that folder
+# holds arm64-v8a/, x86_64/, ...). That folder is git-ignored.
+
+on:
+    workflow_dispatch:
+    push:
+        paths:
+            - 'scripts/build-ffmpeg-android.sh'
+            - 'engine/src/main/jni/ffmpeg_demux/**'
+            - 'engine/src/main/jni/CMakeLists.txt'
+            - '.github/actions/ffmpeg-android/**'
+            - '.github/workflows/build_ffmpeg.yml'
+
+jobs:
+
+    ffmpeg:
+        name: FFmpeg ${{ matrix.abi }}
+        runs-on: ubuntu-latest
+        strategy:
+            fail-fast: false
+            matrix:
+                abi: [ arm64-v8a, x86_64, armeabi-v7a, x86 ]
+        steps:
+            -   name: Checkout code
+                uses: actions/checkout@v5
+            -   name: Build or restore FFmpeg
+                uses: ./.github/actions/ffmpeg-android
+                with:
+                    abis: ${{ matrix.abi }}
+            -   name: Upload FFmpeg for ${{ matrix.abi }}
+                uses: actions/upload-artifact@v4
+                with:
+                    name: ffmpeg-android-prebuilt-${{ matrix.abi }}
+                    path: engine/src/main/jni/ffmpeg_demux/prebuilt/
+                    if-no-files-found: error
+                    retention-days: 30
+
+    combine:
+        name: Combine into one artifact
+        runs-on: ubuntu-latest
+        needs: ffmpeg
+        steps:
+            -   name: Merge per-ABI artifacts
+                uses: actions/upload-artifact/merge@v4
+                with:
+                    name: ffmpeg-android-prebuilt
+                    pattern: ffmpeg-android-prebuilt-*
+                    delete-merged: true
+                    retention-days: 30
+
+    # Compiles the native demuxer and the Kotlin code against the FFmpeg above and runs the
+    # unit tests of the modules involved. Uses the cache saved by the arm64-v8a job.
+    compile-check:
+        name: Compile engine with the demuxer
+        runs-on: ubuntu-latest
+        needs: ffmpeg
+        steps:
+            -   name: Checkout code
+                uses: actions/checkout@v5
+            -   name: Set up Java and Android SDK
+                uses: actions/setup-java@v4
+                with:
+                    java-version: '21'
+                    distribution: 'temurin'
+            -   name: Accept Android SDK licenses
+                run: yes | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager --licenses
+            -   name: Build or restore FFmpeg
+                uses: ./.github/actions/ffmpeg-android
+                with:
+                    abis: arm64-v8a
+            -   name: Compile engine and run unit tests
+                run: |
+                    chmod +x ./gradlew
+                    ./gradlew :engine:assembleDebug \
+                      :core:testDebugUnitTest \
+                      :repository:testDebugUnitTest \
+                      :engine:testDebugUnitTest \
+                      --stacktrace
+            -   name: Check that libmadmax_ffmpeg.so was built
+                run: |
+                    SO=$(find engine/build -path '*arm64-v8a*' -name libmadmax_ffmpeg.so | head -1)
+                    if [ -z "$SO" ]; then
+                        echo "::error::libmadmax_ffmpeg.so was not built for arm64-v8a"
+                        exit 1
+                    fi
+                    ls -l "$SO"

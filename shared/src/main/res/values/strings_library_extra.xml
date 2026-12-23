@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Library lists -->
+    <string name="hide_unknown_entries">Hide Unknown Entries</string>
+    <string name="hide_unknown_entries_summary">Leave artists, album artists and albums whose name is empty or only a placeholder such as &lt;unknown&gt; out of their lists.</string>
+    <string name="artist_split_mode">Split Artist Tags</string>
+    <string name="artist_split_mode_summary">Choose which separators turn one artist tag into several artists. Names in the artist whitelist always stay whole.</string>
+    <string name="artist_split_all">All separators and joining words</string>
+    <string name="artist_split_symbols">Symbols only ( ; , / + | &amp; )</string>
+    <string name="artist_split_semicolon_slash">Semicolon and slash</string>
+    <string name="artist_split_semicolon">Semicolon only</string>
+    <string name="artist_split_guests">Guest credits only (feat., ft.)</string>
+    <string name="artist_split_none">Never split</string>
+    <string name="album_disc_track">Disc %1$d · %2$s</string>
+
+    <!-- Tapping songs -->
+    <string name="restart_on_tap_current">Tap Playing Song To Restart</string>
+    <string name="restart_on_tap_current_summary">Tapping the song that is already playing starts it again from the beginning instead of only opening the player.</string>
+    <string name="search_play_only_tapped">Search Plays Only The Tapped Song</string>
+    <string name="search_play_only_tapped_summary">A song tapped in the search results is played on its own instead of together with every other song result.</string>
+
+    <!-- Queue -->
+    <string name="queue_clear_on_add_list">Replace Upcoming Songs When Adding A List</string>
+    <string name="queue_clear_on_add_list_summary">Adding a whole album, artist, playlist or selection to the queue first removes every queued song except the one playing.</string>
+    <string name="queue_add_ignores_shuffle">Added Songs Keep Their Order</string>
+    <string name="queue_add_ignores_shuffle_summary">Songs added to the queue go to its end in order, even while shuffle is on. Turn off to scatter them among the upcoming songs when shuffle is on.</string>
+    <string name="shuffle_mode">Shuffle Mode</string>
+    <string name="shuffle_mode_summary">Shuffle single songs, or shuffle the order of albums and play each album through in track order.</string>
+
+    <!-- Playlists -->
+    <string name="remove_deleted_from_playlists">Clean Playlists After Deleting</string>
+    <string name="remove_deleted_from_playlists_summary">When you delete songs from the device in the app, their entries are also taken out of your playlists.</string>
+
+    <!-- Scanner -->
+    <string name="rescan_on_storage_change">Rescan When Storage Changes</string>
+    <string name="rescan_on_storage_change_summary">Update the library when an SD card or USB drive is connected or removed. Scanning large folders can take a while.</string>
+</resources>

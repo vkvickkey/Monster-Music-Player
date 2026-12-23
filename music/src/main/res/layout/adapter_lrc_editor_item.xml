@@ -8,7 +8,7 @@
     android:paddingVertical="@dimen/padding_10"
     android:orientation="horizontal">
 
-    <app.simple.felicity.decorations.ripple.DynamicRippleImageButton
+    <com.madmax.player.decorations.ripple.DynamicRippleImageButton
         android:id="@+id/clock_stamp"
         android:layout_width="@dimen/icon_size_30"
         android:layout_height="@dimen/icon_size_30"
@@ -21,7 +21,7 @@
         app:layout_constraintStart_toEndOf="@+id/timestamp_field"
         app:layout_constraintTop_toTopOf="@+id/timestamp_field" />
 
-    <app.simple.felicity.decorations.corners.DynamicCornerEditText
+    <com.madmax.player.decorations.corners.DynamicCornerEditText
         android:id="@+id/timestamp_field"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -38,7 +38,7 @@
         app:layout_constraintTop_toTopOf="parent"
         app:textColorStyle="secondary" />
 
-    <app.simple.felicity.decorations.corners.DynamicCornerEditText
+    <com.madmax.player.decorations.corners.DynamicCornerEditText
         android:id="@+id/text_field"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
@@ -58,7 +58,7 @@
         app:layout_constraintTop_toBottomOf="@+id/timestamp_field"
         app:textColorStyle="primary" />
 
-    <app.simple.felicity.decorations.ripple.DynamicRippleImageButton
+    <com.madmax.player.decorations.ripple.DynamicRippleImageButton
         android:id="@+id/delete_button"
         android:layout_width="@dimen/icon_size_30"
         android:layout_height="@dimen/icon_size_30"

@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings for the audio engine upgrade (docs/AUDIO-ENGINE-UPGRADE-PLAN.md). -->
+<resources>
+    <!-- About screen -->
+    <string name="source_code_summary">Source code (GNU AGPL v3)</string>
+    <string name="source_code_url" translatable="false">https://github.com/vkvickkey/Monster-Music-Player</string>
+
+    <!-- ReplayGain (plan P3) -->
+    <string name="replay_gain_preamp">ReplayGain Preamp</string>
+    <string name="replay_gain_preamp_summary">Extra gain added to every track that has ReplayGain tags.</string>
+    <string name="replay_gain_untagged">Gain for Untagged Files</string>
+    <string name="replay_gain_untagged_summary">Gain used for tracks without ReplayGain tags, so they sit at a similar loudness to tagged ones.</string>
+    <string name="replay_gain_peak_protection">Prevent Clipping</string>
+    <string name="replay_gain_peak_protection_summary">Lower the ReplayGain when the tagged peak would otherwise go over full scale.</string>
+
+    <!-- Audio Info chain and fidelity score (plan P5.1) -->
+    <string name="processing_chain">Chain</string>
+    <string name="fidelity_score">Fidelity Score</string>
+
+    <!-- Track analysis: EBU R128 loudness, true peak, stereo, silence (plan P5.2) -->
+    <string name="analysis_integrated_loudness">Integrated Loudness</string>
+    <string name="analysis_loudness_range">Loudness Range</string>
+    <string name="analysis_max_momentary">Max Momentary</string>
+    <string name="analysis_max_short_term">Max Short-Term</string>
+    <string name="analysis_true_peak">True Peak</string>
+    <string name="analysis_plr">Peak to Loudness</string>
+    <string name="analysis_suggested_gain">Suggested ReplayGain</string>
+    <string name="analysis_correlation">Stereo Correlation</string>
+    <string name="analysis_side_mid">Side / Mid</string>
+    <string name="analysis_stereo_note">Stereo</string>
+    <string name="analysis_identical_channels">Both channels are identical (mono in a stereo file).</string>
+    <string name="analysis_reversed_polarity">One channel looks polarity-inverted.</string>
+    <string name="analysis_leading_silence">Leading Silence</string>
+    <string name="analysis_trailing_silence">Trailing Silence</string>
+    <string name="analysis_upsampled_from">Likely Upsampled From</string>
+
+    <!-- Output: sample rate, bit depth and bit-perfect (plan P1.3 to P1.5) -->
+    <string name="sample_rate_and_bit_perfect">Sample Rate &amp; Bit-Perfect</string>
+    <string name="gapless_rate_switch">Switch Rate Between Tracks</string>
+    <string name="gapless_rate_switch_summary">When the next track has a different sample rate, finish the current track and reopen the output at the new rate. Leaves a short gap; when off, the next track is resampled and stays gapless.</string>
+    <string name="usb_bit_depth">USB DAC Bit Depth</string>
+    <string name="usb_bit_depth_summary">Sample format requested from the USB DAC. Auto picks the deepest format the DAC offers; 16-bit tracks stay exact in 24 or 32 bits.</string>
+    <string name="usb_bit_depth_auto">Auto (deepest)</string>
+    <string name="bit_depth_value">%1$d-bit</string>
+
+    <!-- Auto-configure (picks output settings from what the output device reports) -->
+    <string name="auto_configure_audio">Auto-Configure Audio</string>
+    <string name="auto_configure_audio_summary">Choose sample rate, Hi-Res output, dither and bit-perfect for the output in use now, from what it reports. Applies from the next track.</string>
+    <string name="auto_configure_new_outputs">Auto-Configure New Outputs</string>
+    <string name="auto_configure_new_outputs_summary">The first time headphones, a DAC or a Bluetooth device is used, set it up automatically. Changes you make afterwards are kept.</string>
+    <string name="auto_configure_failed">Could not read the current output.</string>
+
+    <!-- Allowed sample rates for Follow Track -->
+    <string name="allowed_sample_rates">Allowed Sample Rates</string>
+    <string name="allowed_sample_rates_summary">Rates Follow Track may use. When a track\'s rate is not allowed, the next higher allowed rate is used.</string>
+    <string name="allowed_rates_all">All rates</string>
+    <string name="allowed_rates_up_to_96">Up to 96 kHz</string>
+    <string name="allowed_rates_up_to_192">Up to 192 kHz</string>
+    <string name="allowed_rates_up_to_384">Up to 384 kHz</string>
+    <string name="allowed_rates_base_only">44.1 and 48 kHz only</string>
+    <string name="allowed_rates_custom">Custom</string>
+
+    <!-- Library -->
+    <string name="ignore_articles_in_sort">Ignore "The", "A", "An" When Sorting</string>
+    <string name="ignore_articles_in_sort_summary">Sort artists, album artists, albums and composers without a leading article, so The Beatles is listed under B.</string>
+
+    <!-- Connection behaviour -->
+    <string name="resume_on_headset">Resume On Wired Headphones</string>
+    <string name="resume_on_headset_summary">Resume when wired headphones are plugged back in after unplugging them paused playback.</string>
+    <string name="resume_on_bluetooth">Resume On Bluetooth</string>
+    <string name="resume_on_bluetooth_summary">Resume when a Bluetooth output reconnects after losing it paused playback.</string>
+    <string name="pause_on_usb_connection">Pause On USB DAC Connection</string>
+    <string name="pause_on_usb_connection_summary">Pause when a USB DAC is connected, so the DAC\'s start-up does not meet full-volume audio.</string>
+
+    <!-- Tone -->
+    <string name="tone">Tone</string>
+    <string name="bass_frequency">Bass Frequency</string>
+    <string name="bass_frequency_summary">Corner frequency of the bass control. Lower values boost or cut only the deepest bass.</string>
+    <string name="treble_frequency">Treble Frequency</string>
+    <string name="treble_frequency_summary">Corner frequency of the treble control. Higher values change only the top end.</string>
+    <string name="tone_frequency_hz">%1$d Hz</string>
+    <string name="tone_frequency_khz">%1$s kHz</string>
+
+    <!-- Library: play statistics and scanning -->
+    <string name="count_as_played">Count As Played</string>
+    <string name="count_as_played_summary">When a track is added to the play count, most played and recently played lists.</string>
+    <string name="count_as_played_on_start">When it starts</string>
+    <string name="count_as_played_percent">After %1$d%% of the track</string>
+    <string name="scan_video_containers">Scan .ts And .webm Files</string>
+    <string name="cue_sheets">CUE Sheets</string>
+    <string name="cue_sheets_summary">Split single-file albums into tracks using their .cue sheet. The whole-album file is hidden while its sheet is used. Applies on the next scan.</string>
+    <string name="cue_track_tags_read_only">This track comes from a CUE sheet. Edit the .cue file to change its tags.</string>
+    <string name="scan_video_containers_summary">These video file types often hold audio only. When off, they are left out of the library and removed from it on the next scan.</string>
+
+    <!-- Per-track resume -->
+    <string name="remember_track_position">Remember Track Position</string>
+    <string name="remember_track_position_summary">Long tracks such as audiobooks, podcasts and mixes continue where you left them.</string>
+    <string name="remember_track_position_off">Off</string>
+    <string name="remember_track_position_minutes">Tracks over %1$d min</string>
+    <string name="resume_rewind">Rewind On Resume</string>
+    <string name="resume_rewind_summary">Go back a little when a remembered track continues, so you hear the last words again.</string>
+    <string name="resume_rewind_none">Don\'t rewind</string>
+    <string name="resume_rewind_seconds">%1$d seconds</string>
+    <string name="clear_track_positions">Forget Track Positions</string>
+    <string name="clear_track_positions_summary">Remove every remembered track position.</string>
+
+    <!-- Queue and playlist options -->
+    <string name="play_next_keep_order">Play Next Keeps Order</string>
+    <string name="play_next_keep_order_summary">Songs sent to Play Next one after another play in the order you chose them, not reversed.</string>
+    <string name="queue_end_action">When The Queue Ends</string>
+    <string name="queue_end_action_summary">Where to stop when the last song finishes and repeat is off.</string>
+    <string name="queue_end_go_to_first">Go back to the first song</string>
+    <string name="queue_end_stay_on_last">Stay on the last song</string>
+    <string name="playlist_add_at_start">Add To Playlists At Start</string>
+    <string name="playlist_add_at_start_summary">New songs go to the top of a playlist instead of the bottom. Songs already in a playlist keep their place.</string>
+    <string name="remove_missing_from_playlists">Remove Missing Songs</string>
+    <string name="remove_missing_from_playlists_summary">Take songs that are no longer in your library out of every playlist.</string>
+    <plurals name="playlist_entries_removed">
+        <item quantity="one">%1$d song removed from playlists</item>
+        <item quantity="other">%1$d songs removed from playlists</item>
+    </plurals>
+
+    <!-- Headset button actions -->
+    <string name="headset_buttons">Headset Buttons</string>
+    <string name="headset_button_actions">Custom Button Actions</string>
+    <string name="headset_button_actions_summary">Choose what pressing the headset or earbud play button twice, three times or holding it does. Off uses the standard behaviour (press twice for next).</string>
+    <string name="headset_double_press">Press Twice</string>
+    <string name="headset_double_press_summary">Two quick presses of the play button. Default: next song.</string>
+    <string name="headset_triple_press">Press Three Times</string>
+    <string name="headset_triple_press_summary">Three quick presses of the play button. Default: previous song.</string>
+    <string name="headset_long_press">Hold</string>
+    <string name="headset_long_press_summary">Some phones keep holding the button for the voice assistant; then this has no effect.</string>
+    <string name="headset_press_window">Time Between Presses</string>
+    <string name="headset_press_window_summary">How long to wait for another press. Longer is easier to hit; shorter makes a single press respond faster.</string>
+    <string name="headset_press_window_ms">%1$d ms</string>
+    <string name="headset_action_nothing">Nothing</string>
+    <string name="headset_action_play_pause">Play / pause</string>
+    <string name="headset_action_next">Next song</string>
+    <string name="headset_action_previous">Previous song</string>
+    <string name="headset_action_seek_forward">Forward 10 seconds</string>
+    <string name="headset_action_seek_back">Back 10 seconds</string>
+
+    <!-- Dither types -->
+    <string name="dither_type">Dither Type</string>
+    <string name="dither_type_summary">How the noise is shaped when audio is reduced to 16 or 24 bits. Noise-shaped types move it to where hearing is least sensitive; above 48 kHz they work as Triangular.</string>
+    <string name="dither_rectangular">Rectangular</string>
+    <string name="dither_triangular">Triangular</string>
+    <string name="dither_triangular_high_pass">Triangular (high-pass)</string>
+    <string name="dither_shaped_lipshitz">Noise shaped (Lipshitz)</string>
+    <string name="dither_shaped_f_weighted">Noise shaped (F-weighted)</string>
+    <string name="dsd_output">DSD output</string>
+    <string name="dsd_output_summary">How DSF and DFF files are played. DoP sends the DSD bits untouched to a DSD DAC on MadMax\'s USB driver; it needs Bit-Perfect on, 24- or 32-bit USB output, and no crossfade, speed, pitch, karaoke, night mode, mono, downmix or skip silence. When any of that is missing the file is decoded to PCM instead, and Audio Info says why. Only for DACs that play DSD: one that does not plays DoP as loud noise. Applies from the next DSD file.</string>
+    <string name="dsd_output_pcm">PCM (decode, every output)</string>
+    <string name="dsd_output_dop">DoP over USB when possible</string>
+    <string name="dsd_pcm_rate">DSD to PCM rate</string>
+    <string name="dsd_pcm_rate_summary">Rate DSD is converted to when it plays as PCM (needs the FFmpeg decoder). A low-pass filter removes DSD\'s ultrasonic noise above it. 176.4 kHz keeps more of the original; 88.2 kHz suits DACs and outputs that stop at 96 kHz. Applies from the next DSD file.</string>
+    <string name="dsd_pcm_rate_value">%1$.1f kHz</string>
+    <string name="dsd_remastering">DSD remastering</string>
+    <string name="dsd_remastering_summary">Turns every track into DSD for a DSD DAC on MadMax\'s USB driver: PCM is resampled to 176.4 or 352.8 kHz, then a 5th-order sigma-delta modulator makes DSD64 or DSD128, sent as DoP. EQ and effects still apply. Needs 24- or 32-bit USB output; level is 6 dB lower (SACD reference), so use the DAC\'s volume. Uses more battery. Only for DACs that play DSD: one that does not plays it as loud noise. Applies from the next track.</string>
+    <string name="dsd_remastering_dsd64">DSD64 (DoP 176.4 kHz)</string>
+    <string name="dsd_remastering_dsd128">DSD128 (DoP 352.8 kHz)</string>
+    <string name="usb_dac_experimental_summary">Experimental: MadMax\'s own USB driver sends audio straight to a USB DAC, bypassing Android\'s mixer. If a DAC misbehaves, turn this off.</string>
+
+    <!-- Settings backup -->
+    <string name="settings_backup">Backup</string>
+    <string name="export_settings">Export Settings</string>
+    <string name="export_settings_summary">Save all settings, equalizer and effects to a file. Music folders and licence data are not included.</string>
+    <string name="import_settings">Import Settings</string>
+    <string name="import_settings_summary">Restore settings from a file exported by MadMax. Current settings not in the file are kept.</string>
+    <string name="settings_exported">Settings exported</string>
+    <string name="settings_imported">%1$d settings restored. Restart MadMax to apply all of them.</string>
+    <string name="settings_import_failed">This file is not a MadMax settings backup</string>
+    <string name="settings_file_error">Could not read or write the file</string>
+</resources>

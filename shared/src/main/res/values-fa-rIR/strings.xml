@@ -146,7 +146,7 @@
     <string name="setup">راه‌اندازی</string>
     <string name="shadow_effect_summary">تغییر وضعیت افکت‌های سایه روی برخی آیکون‌ها و کاور آلبوم‌ها در سراسر برنامه.</string>
     <string name="rounded_corners">گوشه‌های گرد</string>
-    <string name="desc_data_collect">Felicity هیچ داده‌ای را جمع‌آوری نمی‌کند.</string>
+    <string name="desc_data_collect">MadMax هیچ داده‌ای را جمع‌آوری نمی‌کند.</string>
     <string name="desc_setup">قبل از ادامه، توصیه می‌شود اقدامات لازم را برای اطمینان از عملکرد تمام ویژگی‌های برنامه انجام دهید.</string>
     <string name="required">الزامی</string>
     <string name="granted">اعطا شد</string>
@@ -154,9 +154,9 @@
     <string name="post_notifications">ارسال اعلان‌ها</string>
     <string name="desc_post_notifications">برای نمایش پخش‌کننده رسانه و سایر اعلان‌های ضروری لازم است.</string>
     <string name="storage_folder_access">دسترسی به پوشه حافظه</string>
-    <string name="desc_storage_folder_access">برای انتخاب پوشه‌(های) موسیقی که می‌خواهید Felicity اسکن کند، ضربه بزنید. می‌توانید بعداً از تنظیمات کتابخانه پوشه‌های بیشتری اضافه کنید. نیازی به مجوز دسترسی گسترده به حافظه نیست، فقط پوشه‌هایی که انتخاب می‌کنید.</string>
+    <string name="desc_storage_folder_access">برای انتخاب پوشه‌(های) موسیقی که می‌خواهید MadMax اسکن کند، ضربه بزنید. می‌توانید بعداً از تنظیمات کتابخانه پوشه‌های بیشتری اضافه کنید. نیازی به مجوز دسترسی گسترده به حافظه نیست، فقط پوشه‌هایی که انتخاب می‌کنید.</string>
     <string name="read_media_audio">خواندن صدای رسانه</string>
-    <string name="desc_read_media_audio">به Felicity اجازه می‌دهد فایل‌های صوتی را از MediaStore بخواند.</string>
+    <string name="desc_read_media_audio">به MadMax اجازه می‌دهد فایل‌های صوتی را از MediaStore بخواند.</string>
     <string name="no_folders_granted">هنوز هیچ پوشه‌ای اضافه نشده است. برای انتخاب پوشه موسیقی روی بالا ضربه بزنید.</string>
     <string name="start_app_now">شروع برنامه همین حالا</string>
     <string name="audio">صوتی</string>
@@ -368,7 +368,7 @@
     <string name="trial_period_summary">%1$d روز از دوره آزمایشی باقی مانده است.</string>
     <!-- Trial expired dialog strings -->
     <string name="trial_expired">دوره آزمایشی به پایان رسید</string>
-    <string name="trial_expired_message">دوره آزمایشی رایگان شما به پایان رسیده است. برای ادامه لذت بردن از Felicity بدون وقفه، نسخه کامل را خریداری کنید.</string>
+    <string name="trial_expired_message">دوره آزمایشی رایگان شما به پایان رسیده است. برای ادامه لذت بردن از MadMax بدون وقفه، نسخه کامل را خریداری کنید.</string>
     <string name="grace_period_expired_message">تمام اجراهای ارفاقی استفاده شده‌اند. لطفاً برای ادامه گوش دادن، برنامه را خریداری کنید.</string>
     <string name="purchase_now">خرید همین حالا</string>
     <string name="purchase_later">بعداً می‌خرم</string>

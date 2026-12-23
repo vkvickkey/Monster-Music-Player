@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * playback.js — Felicity Web Player
+ * playback.js — MadMax Web Player
  *
  * Audio playback engine: starting a song, the waveform canvas seekbar,
  * syncing the right-side player pane, and all playback controls.
@@ -138,7 +138,7 @@ function playSong(song, ctx) {
     playerArt.src         = artUrl;
 
     seekBar.disabled = false;
-    document.title   = song.title || song.name || "Felicity";
+    document.title   = song.title || song.name || "MadMax";
 
     buildWaveformBars(song.id);
 

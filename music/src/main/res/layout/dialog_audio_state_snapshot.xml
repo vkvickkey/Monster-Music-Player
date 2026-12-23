@@ -4,13 +4,13 @@
     android:padding="@dimen/dialog_padding"
     android:layout_height="wrap_content">
 
-    <app.simple.felicity.decorations.corners.DynamicCornerLinearLayout xmlns:app="http://schemas.android.com/apk/res-auto"
+    <com.madmax.player.decorations.corners.DynamicCornerLinearLayout xmlns:app="http://schemas.android.com/apk/res-auto"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:padding="@dimen/dialog_padding"
         android:orientation="vertical">
 
-        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+        <com.madmax.player.decorations.typeface.TypeFaceTextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:drawablePadding="@dimen/padding_10"
@@ -22,7 +22,7 @@
             app:drawableTintStyle="accent"
             app:textColorStyle="heading" />
 
-        <app.simple.felicity.decorations.theme.ThemeDivider
+        <com.madmax.player.decorations.theme.ThemeDivider
             android:layout_width="match_parent"
             android:layout_height="1px"
             android:layout_marginTop="@dimen/padding_8" />
@@ -44,7 +44,7 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
 
-                <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                <com.madmax.player.decorations.typeface.TypeFaceTextView
                     android:id="@+id/section_track_info"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -64,7 +64,7 @@
                     android:minHeight="60dp"
                     android:orientation="horizontal">
 
-                    <app.simple.felicity.decorations.views.PipelineArrowView
+                    <com.madmax.player.decorations.views.PipelineArrowView
                         android:layout_width="24dp"
                         android:layout_height="match_parent" />
 
@@ -75,7 +75,7 @@
                         android:orientation="vertical"
                         android:layout_marginStart="@dimen/padding_10">
 
-                        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                        <com.madmax.player.decorations.typeface.TypeFaceTextView
                             android:id="@+id/value_format"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -84,7 +84,7 @@
                             app:appFontStyle="bold"
                             app:textColorStyle="secondary" />
 
-                        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                        <com.madmax.player.decorations.typeface.TypeFaceTextView
                             android:id="@+id/value_bit_depth"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -93,7 +93,7 @@
                             app:appFontStyle="bold"
                             app:textColorStyle="secondary" />
 
-                        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                        <com.madmax.player.decorations.typeface.TypeFaceTextView
                             android:id="@+id/value_sample_rate"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -102,7 +102,7 @@
                             app:appFontStyle="bold"
                             app:textColorStyle="secondary" />
 
-                        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                        <com.madmax.player.decorations.typeface.TypeFaceTextView
                             android:id="@+id/value_bitrate"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -111,7 +111,7 @@
                             app:appFontStyle="bold"
                             app:textColorStyle="secondary" />
 
-                        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                        <com.madmax.player.decorations.typeface.TypeFaceTextView
                             android:id="@+id/value_channels"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -123,7 +123,7 @@
                     </LinearLayout>
                 </LinearLayout>
 
-                <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                <com.madmax.player.decorations.typeface.TypeFaceTextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/padding_10"
@@ -143,7 +143,7 @@
                     android:minHeight="60dp"
                     android:orientation="horizontal">
 
-                    <app.simple.felicity.decorations.views.PipelineArrowView
+                    <com.madmax.player.decorations.views.PipelineArrowView
                         android:layout_width="24dp"
                         android:layout_height="match_parent" />
 
@@ -154,7 +154,7 @@
                         android:orientation="vertical"
                         android:layout_marginStart="@dimen/padding_10">
 
-                        <app.simple.felicity.decorations.highlight.HighlightTextView
+                        <com.madmax.player.decorations.highlight.HighlightTextView
                             android:id="@+id/value_decoder_name"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
@@ -169,7 +169,7 @@
 
                 </LinearLayout>
 
-                <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                <com.madmax.player.decorations.typeface.TypeFaceTextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/padding_10"
@@ -189,7 +189,7 @@
                     android:minHeight="60dp"
                     android:orientation="horizontal">
 
-                    <app.simple.felicity.decorations.views.PipelineArrowView
+                    <com.madmax.player.decorations.views.PipelineArrowView
                         android:layout_width="24dp"
                         android:layout_height="match_parent" />
 
@@ -200,7 +200,7 @@
                         android:orientation="vertical"
                         android:layout_marginStart="@dimen/padding_10">
 
-                        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                        <com.madmax.player.decorations.typeface.TypeFaceTextView
                             android:id="@+id/value_resampler_rates"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -209,7 +209,7 @@
                             app:appFontStyle="bold"
                             app:textColorStyle="secondary" />
 
-                        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                        <com.madmax.player.decorations.typeface.TypeFaceTextView
                             android:id="@+id/value_resampler_type"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -218,7 +218,7 @@
                             app:appFontStyle="bold"
                             app:textColorStyle="secondary" />
 
-                        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                        <com.madmax.player.decorations.typeface.TypeFaceTextView
                             android:id="@+id/value_resampler_cutoff"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -227,7 +227,7 @@
                             app:appFontStyle="bold"
                             app:textColorStyle="secondary" />
 
-                        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                        <com.madmax.player.decorations.typeface.TypeFaceTextView
                             android:id="@+id/value_resampler_quality"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -239,7 +239,7 @@
                     </LinearLayout>
                 </LinearLayout>
 
-                <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                <com.madmax.player.decorations.typeface.TypeFaceTextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/padding_10"
@@ -259,7 +259,7 @@
                     android:minHeight="60dp"
                     android:orientation="horizontal">
 
-                    <app.simple.felicity.decorations.views.PipelineArrowView
+                    <com.madmax.player.decorations.views.PipelineArrowView
                         android:layout_width="24dp"
                         android:layout_height="match_parent" />
 
@@ -270,7 +270,7 @@
                         android:orientation="vertical"
                         android:layout_marginStart="@dimen/padding_10">
 
-                        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                        <com.madmax.player.decorations.typeface.TypeFaceTextView
                             android:id="@+id/value_dsp_format"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -279,7 +279,7 @@
                             app:appFontStyle="bold"
                             app:textColorStyle="secondary" />
 
-                        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                        <com.madmax.player.decorations.typeface.TypeFaceTextView
                             android:id="@+id/value_dsp_sample_rate"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -288,7 +288,7 @@
                             app:appFontStyle="bold"
                             app:textColorStyle="secondary" />
 
-                        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                        <com.madmax.player.decorations.typeface.TypeFaceTextView
                             android:id="@+id/value_eq_preset"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -297,7 +297,7 @@
                             app:appFontStyle="bold"
                             app:textColorStyle="secondary" />
 
-                        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                        <com.madmax.player.decorations.typeface.TypeFaceTextView
                             android:id="@+id/value_stereo_expand"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -306,7 +306,7 @@
                             app:appFontStyle="bold"
                             app:textColorStyle="secondary" />
 
-                        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                        <com.madmax.player.decorations.typeface.TypeFaceTextView
                             android:id="@+id/value_rg_track_gain"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -315,7 +315,7 @@
                             app:appFontStyle="bold"
                             app:textColorStyle="secondary" />
 
-                        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                        <com.madmax.player.decorations.typeface.TypeFaceTextView
                             android:id="@+id/value_rg_track_peak"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -324,7 +324,7 @@
                             app:appFontStyle="bold"
                             app:textColorStyle="secondary" />
 
-                        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                        <com.madmax.player.decorations.typeface.TypeFaceTextView
                             android:id="@+id/value_rg_album_gain"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -333,7 +333,7 @@
                             app:appFontStyle="bold"
                             app:textColorStyle="secondary" />
 
-                        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                        <com.madmax.player.decorations.typeface.TypeFaceTextView
                             android:id="@+id/value_rg_album_peak"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -342,7 +342,7 @@
                             app:appFontStyle="bold"
                             app:textColorStyle="secondary" />
 
-                        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                        <com.madmax.player.decorations.typeface.TypeFaceTextView
                             android:id="@+id/value_applied_rg"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -351,7 +351,7 @@
                             app:appFontStyle="bold"
                             app:textColorStyle="secondary" />
 
-                        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                        <com.madmax.player.decorations.typeface.TypeFaceTextView
                             android:id="@+id/value_buffers"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -360,7 +360,7 @@
                             app:appFontStyle="bold"
                             app:textColorStyle="secondary" />
 
-                        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                        <com.madmax.player.decorations.typeface.TypeFaceTextView
                             android:id="@+id/value_latency"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -369,7 +369,7 @@
                             app:appFontStyle="bold"
                             app:textColorStyle="secondary" />
 
-                        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                        <com.madmax.player.decorations.typeface.TypeFaceTextView
                             android:id="@+id/value_viz_latency"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -378,7 +378,7 @@
                             app:appFontStyle="bold"
                             app:textColorStyle="secondary" />
 
-                        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                        <com.madmax.player.decorations.typeface.TypeFaceTextView
                             android:id="@+id/value_audio_output_mode"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -390,7 +390,7 @@
                     </LinearLayout>
                 </LinearLayout>
 
-                <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                <com.madmax.player.decorations.typeface.TypeFaceTextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/padding_10"
@@ -410,7 +410,7 @@
                     android:minHeight="60dp"
                     android:orientation="horizontal">
 
-                    <app.simple.felicity.decorations.views.PipelineArrowView
+                    <com.madmax.player.decorations.views.PipelineArrowView
                         android:layout_width="24dp"
                         android:layout_height="match_parent"
                         android:visibility="invisible" />
@@ -421,7 +421,7 @@
                         android:orientation="vertical"
                         android:layout_marginStart="@dimen/padding_10">
 
-                        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                        <com.madmax.player.decorations.typeface.TypeFaceTextView
                             android:id="@+id/value_device_name"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -430,7 +430,7 @@
                             app:appFontStyle="bold"
                             app:textColorStyle="secondary" />
 
-                        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                        <com.madmax.player.decorations.typeface.TypeFaceTextView
                             android:id="@+id/value_device_bit_depth"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -439,7 +439,7 @@
                             app:appFontStyle="bold"
                             app:textColorStyle="secondary" />
 
-                        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                        <com.madmax.player.decorations.typeface.TypeFaceTextView
                             android:id="@+id/value_device_sample_rate"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -448,7 +448,7 @@
                             app:appFontStyle="bold"
                             app:textColorStyle="secondary" />
 
-                        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                        <com.madmax.player.decorations.typeface.TypeFaceTextView
                             android:id="@+id/value_output_connection"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -457,7 +457,53 @@
                             app:appFontStyle="bold"
                             app:textColorStyle="secondary" />
 
-                        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                        <com.madmax.player.decorations.typeface.TypeFaceTextView
+                            android:id="@+id/value_chain_summary"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:paddingVertical="@dimen/padding_1"
+                            android:textSize="@dimen/text_size_12"
+                            app:appFontStyle="bold"
+                            app:textColorStyle="secondary" />
+
+                        <com.madmax.player.decorations.typeface.TypeFaceTextView
+                            android:id="@+id/value_fidelity_score"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:paddingVertical="@dimen/padding_1"
+                            android:textSize="@dimen/text_size_12"
+                            app:appFontStyle="bold"
+                            app:textColorStyle="secondary" />
+
+                        <com.madmax.player.decorations.typeface.TypeFaceTextView
+                            android:id="@+id/value_output_rate_decision"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:paddingVertical="@dimen/padding_1"
+                            android:textSize="@dimen/text_size_12"
+                            app:appFontStyle="bold"
+                            app:textColorStyle="secondary" />
+
+                        <com.madmax.player.decorations.typeface.TypeFaceTextView
+                            android:id="@+id/value_bit_perfect"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:paddingVertical="@dimen/padding_1"
+                            android:textSize="@dimen/text_size_12"
+                            app:appFontStyle="bold"
+                            app:textColorStyle="secondary" />
+
+                        <com.madmax.player.decorations.typeface.TypeFaceTextView
+                            android:id="@+id/value_detection_log"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:background="?android:attr/selectableItemBackground"
+                            android:paddingVertical="@dimen/padding_1"
+                            android:textSize="@dimen/text_size_12"
+                            app:appFontStyle="bold"
+                            app:textColorStyle="secondary" />
+
+                        <com.madmax.player.decorations.typeface.TypeFaceTextView
                             android:id="@+id/value_signal_levels"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -471,6 +517,6 @@
                 </LinearLayout>
             </LinearLayout>
         </androidx.core.widget.NestedScrollView>
-    </app.simple.felicity.decorations.corners.DynamicCornerLinearLayout>
+    </com.madmax.player.decorations.corners.DynamicCornerLinearLayout>
 
 </FrameLayout>

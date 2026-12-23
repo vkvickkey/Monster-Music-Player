@@ -2,7 +2,7 @@
 #pragma ide diagnostic ignored "modernize-loop-convert"
 /**
  * @file dsp-engine.cpp
- * @brief JNI bridge and implementation for the Felicity unified native DSP engine.
+ * @brief JNI bridge and implementation for the MadMax unified native DSP engine.
  *
  * Exposes a single hot-path JNI function, [nativeDspProcessAudio], that applies the full
  * DSP chain — 10-band EQ (gated by the EQ enable switch), bass/treble shelves (always active),
@@ -54,7 +54,7 @@
 #define DSP_NEON_ENABLED 0
 #endif
 
-#define DSP_TAG "FelicityDspEngine"
+#define DSP_TAG "MadMaxDspEngine"
 #define DSP_LOGE(...) __android_log_print(ANDROID_LOG_ERROR, DSP_TAG, __VA_ARGS__)
 #define DSP_LOGI(...) __android_log_print(ANDROID_LOG_INFO,  DSP_TAG, __VA_ARGS__)
 
@@ -242,7 +242,7 @@ computePeakingEqWithQ(float f0, float gainDb, float q, int sampleHz, int filterT
  * @param sampleHz Sample rate in Hz.
  * @return Normalized BiquadCoeffs for the low-shelf filter.
  */
-static BiquadCoeffs computeLowShelf(float f0, float gainDb, int sampleHz) {
+static BiquadCoeffs computeLowShelf(float f0, float gainDb, int sampleHz, float q = 0.70710678f) {
     if (fabsf(gainDb) < kDspFlatThresholdDb) {
         return identityBiquad();
     }
@@ -257,7 +257,8 @@ static BiquadCoeffs computeLowShelf(float f0, float gainDb, int sampleHz) {
      * RBJ low-shelf (S = 1): alpha simplifies to sin(w0) / sqrt(2), matching
      * the BassProcessor Kotlin implementation.
      */
-    const double alphaS = sinOmega / sqrt(2.f);
+    // Shelf Q: 1/sqrt(2) is RBJ slope S = 1 (the classic shelf); higher Q gives a bump near f0.
+    const double alphaS = sinOmega / (2.0 * static_cast<double>(q > 0.1f ? q : 0.1f));
     const double twoSqrtA = 2.f * sqrtA * alphaS;
     const double a0_inv = 1.f / ((A + 1.f) + (A - 1.f) * cosOmega + twoSqrtA);
 
@@ -280,7 +281,7 @@ static BiquadCoeffs computeLowShelf(float f0, float gainDb, int sampleHz) {
  * @param sampleHz Sample rate in Hz.
  * @return Normalized BiquadCoeffs for the high-shelf filter.
  */
-static BiquadCoeffs computeHighShelf(float f0, float gainDb, int sampleHz) {
+static BiquadCoeffs computeHighShelf(float f0, float gainDb, int sampleHz, float q = 0.70710678f) {
     if (fabsf(gainDb) < kDspFlatThresholdDb) {
         return identityBiquad();
     }
@@ -289,7 +290,8 @@ static BiquadCoeffs computeHighShelf(float f0, float gainDb, int sampleHz) {
     const double cosOmega = cos(omega);
     const double sqrtA = sqrt(A);
     const double sinOmega = sin(omega);
-    const double alphaS = sinOmega / sqrt(2.f);
+    // Shelf Q: 1/sqrt(2) is RBJ slope S = 1 (the classic shelf); higher Q gives a bump near f0.
+    const double alphaS = sinOmega / (2.0 * static_cast<double>(q > 0.1f ? q : 0.1f));
     const double twoSqrtA = 2.f * sqrtA * alphaS;
     const double a0_inv = 1.f / ((A + 1.f) - (A - 1.f) * cosOmega + twoSqrtA);
 
@@ -300,6 +302,21 @@ static BiquadCoeffs computeHighShelf(float f0, float gainDb, int sampleHz) {
     c.a1 = 2.f * ((A - 1.f) - (A + 1.f) * cosOmega) * a0_inv;
     c.a2 = ((A + 1.f) - (A - 1.f) * cosOmega - twoSqrtA) * a0_inv;
     return c;
+}
+
+/**
+ * Bass shelf frequency for [ctx]: the user's choice, or [kDspBassShelfHz] if none was set,
+ * kept well below Nyquist so the filter stays stable at low sample rates.
+ */
+static float bassShelfHzFor(const DspContext *ctx) {
+    const float hz = ctx->bassShelfHz > 0.f ? ctx->bassShelfHz : kDspBassShelfHz;
+    return fminf(hz, 0.45f * static_cast<float>(ctx->sampleRate));
+}
+
+/** Treble shelf frequency for [ctx]; see [bassShelfHzFor]. */
+static float trebleShelfHzFor(const DspContext *ctx) {
+    const float hz = ctx->trebleShelfHz > 0.f ? ctx->trebleShelfHz : kDspTrebleShelfHz;
+    return fminf(hz, 0.45f * static_cast<float>(ctx->sampleRate));
 }
 
 /**
@@ -1040,19 +1057,102 @@ static inline unsigned int nextRandom(unsigned int &state) {
     return x;
 }
 
+/* Dither types; the numbers match Kotlin `com.madmax.player.core.dsp.Dither`. */
+static constexpr int kDitherRectangular = 0;
+static constexpr int kDitherTriangular = 1;
+static constexpr int kDitherTriangularHighPass = 2;
+static constexpr int kDitherShapedLipshitz = 3;
+static constexpr int kDitherShapedFWeighted = 4;
+static constexpr int kDitherMaxChannels = 8;
+static constexpr int kDitherHistory = 9;
+/** Noise shaping is only used up to this rate; the filters are designed for 44.1/48 kHz. */
+static constexpr int kDitherShapingMaxRate = 50000;
+
+/** Lipshitz, Vanderkooy & Wannamaker, "Minimally audible noise shaping", JAES 1991. */
+static const float kDitherLipshitz[5] = {2.033f, -2.165f, 1.959f, -1.590f, 0.6149f};
+/** Wannamaker, "Psychoacoustically optimal noise shaping", JAES 1992 (9-tap F-weighted). */
+static const float kDitherFWeighted[9] = {2.412f, -3.370f, 3.937f, -4.174f, 3.353f, -2.205f, 1.281f, -0.569f, 0.0847f};
+
+/** Uniform random value in [-0.5, 0.5) LSB. */
+static inline float ditherUniform(unsigned int &seed) {
+    return static_cast<float>(nextRandom(seed)) / 4294967296.f - 0.5f;
+}
+
+/** The dither type used at [sampleRate]: shaped types fall back to triangular above 50 kHz. */
+static int effectiveDitherType(int type, int sampleRate) {
+    if (type < kDitherRectangular || type > kDitherShapedFWeighted) return kDitherTriangular;
+    if ((type == kDitherShapedLipshitz || type == kDitherShapedFWeighted) && sampleRate > kDitherShapingMaxRate) {
+        return kDitherTriangular;
+    }
+    return type;
+}
+
+/** Clears the noise-shaping and high-pass dither history (new type, word length or stream). */
+static void resetDitherHistory(DspContext *ctx) {
+    memset(ctx->ditherHist, 0, sizeof(ctx->ditherHist));
+    memset(ctx->ditherLastRandom, 0, sizeof(ctx->ditherLastRandom));
+}
+
 /**
- * Adds TPDF (triangular) dither noise of +/-1 LSB at [DspContext::ditherBits]. This turns
- * the harsh distortion of truncating to 16 or 24 bits into a smooth, very low noise floor,
- * which matters most for quiet passages and fade-outs.
+ * Quantizes the signal to [DspContext::ditherBits] (16 or 24) with dither of
+ * [DspContext::ditherType], in place. The result stays float but lies exactly on the
+ * integer grid, so the later conversion to 16/24-bit integers loses nothing more.
+ *
+ * Rectangular and triangular dither turn the harsh distortion of truncation into a smooth,
+ * very low noise floor. The noise-shaped types also feed the quantization error back through
+ * a filter so the noise moves to frequencies where hearing is least sensitive.
+ *
+ * Mirrors the Kotlin reference `Dither.Quantizer.process` (unit-tested); keep them in step.
  */
-static void applyDither(float *__restrict buf, int numSamples, DspContext *ctx) {
-    const float lsb = 1.f / static_cast<float>(1u << (ctx->ditherBits - 1));
-    const float scale = lsb / 4294967296.f;
+static void applyDither(float *__restrict buf, int numFrames, int ch, DspContext *ctx) {
+    const int type = effectiveDitherType(ctx->ditherType, ctx->sampleRate);
+    const float scale = static_cast<float>(1u << (ctx->ditherBits - 1));
+    const float lsb = 1.f / scale;
+    const float maxCode = scale - 1.f;
+    const float *coeffs = nullptr;
+    int taps = 0;
+    if (type == kDitherShapedLipshitz) {
+        coeffs = kDitherLipshitz;
+        taps = 5;
+    } else if (type == kDitherShapedFWeighted) {
+        coeffs = kDitherFWeighted;
+        taps = 9;
+    }
     unsigned int seed = ctx->ditherSeed;
-    for (int i = 0; i < numSamples; ++i) {
-        const float r1 = static_cast<float>(nextRandom(seed));
-        const float r2 = static_cast<float>(nextRandom(seed));
-        buf[i] += (r1 - r2) * scale;
+    for (int f = 0; f < numFrames; ++f) {
+        for (int c = 0; c < ch; ++c) {
+            const int i = f * ch + c;
+            const float x = buf[i] * scale;
+            float *h = (c < kDitherMaxChannels) ? ctx->ditherHist[c] : nullptr;
+            float feedback = 0.f;
+            if (coeffs && h) {
+                for (int k = 0; k < taps; ++k) feedback += coeffs[k] * h[k];
+            }
+            const float v = x - feedback;
+            float d;
+            if (type == kDitherRectangular) {
+                d = ditherUniform(seed);
+            } else if (type == kDitherTriangularHighPass && c < kDitherMaxChannels) {
+                const unsigned int r = nextRandom(seed);
+                const unsigned int prev = ctx->ditherLastRandom[c];
+                ctx->ditherLastRandom[c] = r;
+                d = (static_cast<float>(r) - static_cast<float>(prev)) / 4294967296.f;
+            } else {
+                d = ditherUniform(seed) + ditherUniform(seed);
+            }
+            float y = floorf(v + d + 0.5f);
+            if (y > maxCode) y = maxCode;
+            else if (y < -scale) y = -scale;
+            if (coeffs && h) {
+                // Error of this sample, clamped so a clipped burst cannot run away.
+                float e = y - v;
+                if (e > 2.f) e = 2.f;
+                else if (e < -2.f) e = -2.f;
+                for (int k = kDitherHistory - 1; k > 0; --k) h[k] = h[k - 1];
+                h[0] = e;
+            }
+            buf[i] = y * lsb;
+        }
     }
     ctx->ditherSeed = seed;
 }
@@ -1603,7 +1703,7 @@ extern "C" {
  * @return Opaque pointer to [DspContext] cast to jlong, or 0 on allocation failure.
  */
 JNIEXPORT jlong JNICALL
-Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspCreate(
+Java_com_madmax_player_engine_processors_DspProcessor_nativeDspCreate(
         JNIEnv * /*env*/, jobject /*thiz*/,
         jlong fftHandle, jint sampleRate, jint channelCount) {
 
@@ -1621,6 +1721,10 @@ Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspCreate(
 
     ctx->sampleRate = static_cast<int>(sampleRate);
     ctx->channelCount = static_cast<int>(channelCount);
+    ctx->bassShelfHz = kDspBassShelfHz;
+    ctx->trebleShelfHz = kDspTrebleShelfHz;
+    ctx->bassShelfQ = 0.70710678f;
+    ctx->trebleShelfQ = 0.70710678f;
     ctx->fftCtx = fft;
     ctx->vizBufPos = 0;
     ctx->fftFrameReady = false;
@@ -1685,6 +1789,8 @@ Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspCreate(
     updateLimiterRelease(ctx);
     ctx->ditherBits = 0;
     ctx->ditherSeed = 0x9E3779B9u;
+    ctx->ditherType = kDitherTriangular;
+    resetDitherHistory(ctx);
 
     ctx->bassCoeffs = identityBiquad();
     ctx->bassTargetCoeffs = identityBiquad();
@@ -1787,7 +1893,7 @@ Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspCreate(
  * @param channelCount New channel count (1 or 2).
  */
 JNIEXPORT void JNICALL
-Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspConfigure(
+Java_com_madmax_player_engine_processors_DspProcessor_nativeDspConfigure(
         JNIEnv * /*env*/, jobject /*thiz*/,
         jlong handle, jint sampleRate, jint channelCount) {
 
@@ -1805,10 +1911,10 @@ Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspConfigure(
     ctx->limiterGain = 1.0f;
     updateLimiterRelease(ctx);
     updateCrossfeed(ctx);
-    const BiquadCoeffs bass = computeLowShelf(kDspBassShelfHz, 0.f, ctx->sampleRate);
+    const BiquadCoeffs bass = computeLowShelf(bassShelfHzFor(ctx), 0.f, ctx->sampleRate);
     ctx->bassCoeffs = bass;
     ctx->bassTargetCoeffs = bass;
-    const BiquadCoeffs treble = computeHighShelf(kDspTrebleShelfHz, 0.f, ctx->sampleRate);
+    const BiquadCoeffs treble = computeHighShelf(trebleShelfHzFor(ctx), 0.f, ctx->sampleRate);
     ctx->trebleCoeffs = treble;
     ctx->trebleTargetCoeffs = treble;
 
@@ -1863,7 +1969,7 @@ Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspConfigure(
  * @param trebleDb   Treble high-shelf gain in dB.
  */
 JNIEXPORT void JNICALL
-Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspSetEqBands(
+Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetEqBands(
         JNIEnv *env, jobject /*thiz*/,
         jlong handle, jfloatArray bandGains, jfloat bassDb, jfloat trebleDb) {
 
@@ -1891,12 +1997,12 @@ Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspSetEqBands(
 
     ctx->eqFlat = !anyActive;
 
-    ctx->bassTargetCoeffs = computeLowShelf(kDspBassShelfHz, static_cast<float>(bassDb),
-                                            ctx->sampleRate);
+    ctx->bassTargetCoeffs = computeLowShelf(bassShelfHzFor(ctx), static_cast<float>(bassDb),
+                                            ctx->sampleRate, ctx->bassShelfQ);
     ctx->bassFlat = fabsf(static_cast<float>(bassDb)) < kDspFlatThresholdDb;
 
-    ctx->trebleTargetCoeffs = computeHighShelf(kDspTrebleShelfHz, static_cast<float>(trebleDb),
-                                               ctx->sampleRate);
+    ctx->trebleTargetCoeffs = computeHighShelf(trebleShelfHzFor(ctx), static_cast<float>(trebleDb),
+                                               ctx->sampleRate, ctx->trebleShelfQ);
     ctx->trebleFlat = fabsf(static_cast<float>(trebleDb)) < kDspFlatThresholdDb;
 }
 
@@ -1913,7 +2019,7 @@ Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspSetEqBands(
  * @param enabled True to activate the 10-band EQ stage; false to bypass only the EQ bands.
  */
 JNIEXPORT void JNICALL
-Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspSetEqEnabled(
+Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetEqEnabled(
         JNIEnv * /*env*/, jobject /*thiz*/,
         jlong handle, jboolean enabled) {
 
@@ -1936,20 +2042,53 @@ Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspSetEqEnabled(
  * @param trebleDb Treble high-shelf gain in dB; range [-12, +12].
  */
 JNIEXPORT void JNICALL
-Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspSetBassAndTreble(
+Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetBassAndTreble(
         JNIEnv * /*env*/, jobject /*thiz*/,
         jlong handle, jfloat bassDb, jfloat trebleDb) {
 
     auto *ctx = reinterpret_cast<DspContext *>(handle);
     if (!ctx) return;
 
-    ctx->bassTargetCoeffs = computeLowShelf(kDspBassShelfHz, static_cast<float>(bassDb),
-                                            ctx->sampleRate);
+    ctx->bassTargetCoeffs = computeLowShelf(bassShelfHzFor(ctx), static_cast<float>(bassDb),
+                                            ctx->sampleRate, ctx->bassShelfQ);
     ctx->bassFlat = fabsf(static_cast<float>(bassDb)) < kDspFlatThresholdDb;
 
-    ctx->trebleTargetCoeffs = computeHighShelf(kDspTrebleShelfHz, static_cast<float>(trebleDb),
-                                               ctx->sampleRate);
+    ctx->trebleTargetCoeffs = computeHighShelf(trebleShelfHzFor(ctx), static_cast<float>(trebleDb),
+                                               ctx->sampleRate, ctx->trebleShelfQ);
     ctx->trebleFlat = fabsf(static_cast<float>(trebleDb)) < kDspFlatThresholdDb;
+}
+
+/**
+ * Sets the Q of the bass and treble shelves (0.707 = classic RBJ S = 1). Only stores them: the
+ * caller pushes the gains again with [nativeDspSetBassAndTreble] to recompute the shelves.
+ */
+JNIEXPORT void JNICALL
+Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetToneQ(
+        JNIEnv * /*env*/, jobject /*thiz*/,
+        jlong handle, jfloat bassQ, jfloat trebleQ) {
+    auto *ctx = reinterpret_cast<DspContext *>(handle);
+    if (!ctx) return;
+    ctx->bassShelfQ = fminf(fmaxf(static_cast<float>(bassQ), 0.3f), 4.f);
+    ctx->trebleShelfQ = fminf(fmaxf(static_cast<float>(trebleQ), 0.3f), 4.f);
+}
+
+/**
+ * Sets the bass and treble shelf corner frequencies (Poweramp's Tone frequency settings).
+ * Only stores them: the caller pushes the gains again with [nativeDspSetBassAndTreble] so the
+ * coefficients are recomputed at the new frequencies.
+ *
+ * @param bassHz   Bass shelf frequency in Hz, clamped to [20, 1000].
+ * @param trebleHz Treble shelf frequency in Hz, clamped to [1000, 16000].
+ */
+JNIEXPORT void JNICALL
+Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetToneFrequencies(
+        JNIEnv * /*env*/, jobject /*thiz*/,
+        jlong handle, jfloat bassHz, jfloat trebleHz) {
+
+    auto *ctx = reinterpret_cast<DspContext *>(handle);
+    if (!ctx) return;
+    ctx->bassShelfHz = fminf(fmaxf(static_cast<float>(bassHz), 20.f), 1000.f);
+    ctx->trebleShelfHz = fminf(fmaxf(static_cast<float>(trebleHz), 1000.f), 16000.f);
 }
 
 /**
@@ -1971,7 +2110,7 @@ Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspSetBassAndTrebl
  * @param count    Number of active bands (length of all three arrays).
  */
 JNIEXPORT void JNICALL
-Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspSetPeqBands(
+Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetPeqBands(
         JNIEnv *env, jobject /*thiz*/,
         jlong handle, jfloatArray gains, jfloatArray freqs, jfloatArray qValues, jintArray types,
         jint count) {
@@ -2027,7 +2166,7 @@ Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspSetPeqBands(
  * @param width  Stereo width in [0.0, 2.0].
  */
 JNIEXPORT void JNICALL
-Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspSetStereoWidth(
+Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetStereoWidth(
         JNIEnv * /*env*/, jobject /*thiz*/,
         jlong handle, jfloat width) {
 
@@ -2054,7 +2193,7 @@ Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspSetStereoWidth(
  * @param pan    Pan value in [-1.0, 1.0]. 0.0 = center (unity gain on both channels).
  */
 JNIEXPORT void JNICALL
-Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspSetBalance(
+Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetBalance(
         JNIEnv * /*env*/, jobject /*thiz*/,
         jlong handle, jfloat pan) {
 
@@ -2079,7 +2218,7 @@ Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspSetBalance(
  * @param drive  Saturation drive in [0.0, 4.0].
  */
 JNIEXPORT void JNICALL
-Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspSetSaturation(
+Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetSaturation(
         JNIEnv * /*env*/, jobject /*thiz*/,
         jlong handle, jfloat drive) {
 
@@ -2108,7 +2247,7 @@ Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspSetSaturation(
  * @param pcmBuffer Interleaved float PCM array from the decoder; modified in-place.
  */
 JNIEXPORT void JNICALL
-Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspProcessAudio(
+Java_com_madmax_player_engine_processors_DspProcessor_nativeDspProcessAudio(
         JNIEnv *env, jobject /*thiz*/,
         jlong handle, jfloatArray pcmBuffer) {
 
@@ -2370,9 +2509,9 @@ Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspProcessAudio(
         if (ctx->limiterGain < ctx->meterLimiterMin) ctx->meterLimiterMin = ctx->limiterGain;
     }
 
-    /** Stage 9: TPDF dither, only when the output will be quantized to 16 or 24 bits. */
+    /** Stage 9: dither and quantize, only when the output will be 16- or 24-bit integers. */
     if (ctx->ditherBits == 16 || ctx->ditherBits == 24) {
-        applyDither(buf, totalSamples, ctx);
+        applyDither(buf, numFrames, ch, ctx);
     }
 
     {
@@ -2412,7 +2551,7 @@ Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspProcessAudio(
  * @return [JNI_TRUE] if fresh data was copied, [JNI_FALSE] otherwise.
  */
 JNIEXPORT jboolean JNICALL
-Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspReadBandMagnitudes(
+Java_com_madmax_player_engine_processors_DspProcessor_nativeDspReadBandMagnitudes(
         JNIEnv *env, jobject /*thiz*/,
         jlong handle, jfloatArray outBuffer) {
 
@@ -2441,7 +2580,7 @@ Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspReadBandMagnitu
  * @param handle Opaque pointer returned by [nativeDspCreate].
  */
 JNIEXPORT void JNICALL
-Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspDestroy(
+Java_com_madmax_player_engine_processors_DspProcessor_nativeDspDestroy(
         JNIEnv * /*env*/, jobject /*thiz*/, jlong handle) {
 
     auto *ctx = reinterpret_cast<DspContext *>(handle);
@@ -2494,7 +2633,7 @@ Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspDestroy(
  * @param latencyMs Hardware audio output latency in milliseconds (>= 0).
  */
 JNIEXPORT void JNICALL
-Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspSetOutputLatency(
+Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetOutputLatency(
         JNIEnv * /*env*/, jobject /*thiz*/,
         jlong handle, jint latencyMs) {
 
@@ -2547,7 +2686,7 @@ Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspSetOutputLatenc
  * @param size   Room size in [0.0, 1.0]. 0 = small room; 1 = large hall.
  */
 JNIEXPORT void JNICALL
-Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspSetReverb(
+Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetReverb(
         JNIEnv * /*env*/, jobject /*thiz*/,
         jlong handle, jfloat mix, jfloat decay, jfloat damp, jfloat size) {
 
@@ -2587,7 +2726,7 @@ Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspSetReverb(
  * same signal (useful with one earbud or a mono speaker).
  */
 JNIEXPORT void JNICALL
-Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspSetMonoOutput(
+Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetMonoOutput(
         JNIEnv * /*env*/, jobject /*thiz*/,
         jlong handle, jboolean enabled) {
 
@@ -2603,7 +2742,7 @@ Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspSetMonoOutput(
  * @param ceilingDb  Maximum output peak in dBFS, clamped to [-12, 0].
  */
 JNIEXPORT void JNICALL
-Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspSetLimiter(
+Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetLimiter(
         JNIEnv * /*env*/, jobject /*thiz*/,
         jlong handle, jboolean enabled, jfloat ceilingDb) {
 
@@ -2622,7 +2761,7 @@ Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspSetLimiter(
  * peak out, clipped sample count, lowest limiter gain) and resets them.
  */
 JNIEXPORT void JNICALL
-Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspReadMeters(
+Java_com_madmax_player_engine_processors_DspProcessor_nativeDspReadMeters(
         JNIEnv *env, jobject /*thiz*/,
         jlong handle, jfloatArray out) {
 
@@ -2647,7 +2786,7 @@ Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspReadMeters(
  * @param level   Strength in [0, 1]; 1 mixes the other channel in at about -6 dB.
  */
 JNIEXPORT void JNICALL
-Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspSetCrossfeed(
+Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetCrossfeed(
         JNIEnv * /*env*/, jobject /*thiz*/,
         jlong handle, jboolean enabled, jfloat level) {
 
@@ -2664,13 +2803,32 @@ Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspSetCrossfeed(
  * that word length. Any other value turns dither off.
  */
 JNIEXPORT void JNICALL
-Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspSetDither(
+Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetDither(
         JNIEnv * /*env*/, jobject /*thiz*/,
         jlong handle, jint bits) {
 
     auto *ctx = reinterpret_cast<DspContext *>(handle);
     if (!ctx) return;
-    ctx->ditherBits = (bits == 16 || bits == 24) ? static_cast<int>(bits) : 0;
+    const int newBits = (bits == 16 || bits == 24) ? static_cast<int>(bits) : 0;
+    if (newBits != ctx->ditherBits) resetDitherHistory(ctx);
+    ctx->ditherBits = newBits;
+}
+
+/**
+ * Sets the dither type (see [DspContext::ditherType]); unknown values mean triangular.
+ * Clears the noise-shaping history so the new filter starts clean.
+ */
+JNIEXPORT void JNICALL
+Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetDitherType(
+        JNIEnv * /*env*/, jobject /*thiz*/,
+        jlong handle, jint type) {
+
+    auto *ctx = reinterpret_cast<DspContext *>(handle);
+    if (!ctx) return;
+    const int newType = (type >= kDitherRectangular && type <= kDitherShapedFWeighted)
+                        ? static_cast<int>(type) : kDitherTriangular;
+    if (newType != ctx->ditherType) resetDitherHistory(ctx);
+    ctx->ditherType = newType;
 }
 
 /**
@@ -2681,7 +2839,7 @@ Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspSetDither(
  * @param cutoffHz Bass isolation cutoff, clamped to [60, 150] Hz.
  */
 JNIEXPORT void JNICALL
-Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspSetBassEnhance(
+Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetBassEnhance(
         JNIEnv * /*env*/, jobject /*thiz*/,
         jlong handle, jboolean enabled, jfloat amount, jfloat cutoffHz) {
 
@@ -2701,7 +2859,7 @@ Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspSetBassEnhance(
  *                100 means none.
  */
 JNIEXPORT void JNICALL
-Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspSetLoudness(
+Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetLoudness(
         JNIEnv * /*env*/, jobject /*thiz*/,
         jlong handle, jboolean enabled, jfloat level) {
 
@@ -2719,7 +2877,7 @@ Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspSetLoudness(
  * @param amount  Strength in [0, 1].
  */
 JNIEXPORT void JNICALL
-Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspSetClarity(
+Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetClarity(
         JNIEnv * /*env*/, jobject /*thiz*/,
         jlong handle, jboolean enabled, jfloat amount) {
 
@@ -2737,7 +2895,7 @@ Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspSetClarity(
  * @param roomSize Room size in [0, 1]; spreads the early reflections further apart.
  */
 JNIEXPORT void JNICALL
-Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspSetSpatial(
+Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetSpatial(
         JNIEnv * /*env*/, jobject /*thiz*/,
         jlong handle, jboolean enabled, jfloat amount, jfloat roomSize) {
 
@@ -2760,7 +2918,7 @@ Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspSetSpatial(
  * @param targetDb Target RMS level in dBFS, clamped to [-30, -10].
  */
 JNIEXPORT void JNICALL
-Java_app_simple_felicity_engine_processors_DspProcessor_nativeDspSetLeveler(
+Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetLeveler(
         JNIEnv * /*env*/, jobject /*thiz*/,
         jlong handle, jboolean enabled, jfloat amount, jfloat targetDb) {
 

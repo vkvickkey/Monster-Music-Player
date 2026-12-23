@@ -15,7 +15,7 @@
         android:animateLayoutChanges="true"
         android:orientation="horizontal">
 
-        <app.simple.felicity.decorations.corners.DynamicCornerEditText
+        <com.madmax.player.decorations.corners.DynamicCornerEditText
             android:id="@+id/edit_text"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
@@ -33,7 +33,7 @@
             app:appFontStyle="bold"
             app:textColorStyle="primary" />
 
-        <app.simple.felicity.decorations.views.Loader
+        <com.madmax.player.decorations.views.Loader
             android:id="@+id/progress"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -41,7 +41,7 @@
             android:layout_gravity="center"
             android:visibility="gone" />
 
-        <app.simple.felicity.decorations.ripple.DynamicRippleImageButton
+        <com.madmax.player.decorations.ripple.DynamicRippleImageButton
             android:id="@+id/search"
             android:layout_gravity="center_vertical"
             android:layout_width="@dimen/button_size"
@@ -58,7 +58,7 @@
         android:paddingHorizontal="@dimen/padding_15"
         android:orientation="horizontal">
 
-        <app.simple.felicity.decorations.highlight.HighlightTextView
+        <com.madmax.player.decorations.highlight.HighlightTextView
             android:id="@+id/count"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -73,7 +73,7 @@
             app:drawableTintStyle="accent"
             app:textColorStyle="tertiary" />
 
-        <app.simple.felicity.decorations.highlight.HighlightTextView
+        <com.madmax.player.decorations.highlight.HighlightTextView
             android:id="@+id/best_matches"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -92,7 +92,7 @@
 
     </LinearLayout>
 
-    <app.simple.felicity.decorations.theme.ThemeDivider
+    <com.madmax.player.decorations.theme.ThemeDivider
         android:layout_width="match_parent"
         android:layout_marginTop="@dimen/padding_10"
         android:layout_height="1px" />

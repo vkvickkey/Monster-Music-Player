@@ -19,7 +19,7 @@
         android:orientation="vertical"
         app:layout_constraintGuide_percent="0.5" />
 
-    <app.simple.felicity.decorations.knobs.FelicityKnobView
+    <com.madmax.player.decorations.knobs.MadMaxKnobView
         android:id="@+id/balanceKnob"
         android:layout_width="0dp"
         android:layout_height="0dp"
@@ -30,7 +30,7 @@
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintWidth_max="@dimen/optimal_knob_dimension" />
 
-    <app.simple.felicity.decorations.typeface.TypeFaceTextView
+    <com.madmax.player.decorations.typeface.TypeFaceTextView
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/padding_10"
@@ -47,7 +47,7 @@
         app:layout_constraintTop_toBottomOf="@+id/balanceKnob"
         app:textColorStyle="heading" />
 
-    <app.simple.felicity.decorations.knobs.FelicityKnobView
+    <com.madmax.player.decorations.knobs.MadMaxKnobView
         android:id="@+id/volumeKnob"
         android:layout_width="0dp"
         android:layout_height="0dp"
@@ -58,7 +58,7 @@
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintWidth_max="@dimen/optimal_knob_dimension" />
 
-    <app.simple.felicity.decorations.typeface.TypeFaceTextView
+    <com.madmax.player.decorations.typeface.TypeFaceTextView
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/padding_10"

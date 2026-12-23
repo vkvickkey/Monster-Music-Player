@@ -5,14 +5,14 @@
     android:padding="@dimen/dialog_padding"
     android:layout_height="wrap_content">
 
-    <app.simple.felicity.decorations.corners.DynamicCornerLinearLayout
+    <com.madmax.player.decorations.corners.DynamicCornerLinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:clipToPadding="false"
         android:padding="@dimen/dialog_padding">
 
-        <app.simple.felicity.decorations.views.RollingTimePicker
+        <com.madmax.player.decorations.views.RollingTimePicker
             android:id="@+id/time_picker"
             android:layout_width="match_parent"
             android:layout_height="wrap_content" />
@@ -35,7 +35,7 @@
                 android:layout_height="wrap_content"
                 android:orientation="horizontal">
 
-                <app.simple.felicity.decorations.highlight.HighlightTextView
+                <com.madmax.player.decorations.highlight.HighlightTextView
                     android:id="@+id/preset_15m"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -46,7 +46,7 @@
                     app:appFontStyle="bold"
                     app:textColorStyle="tertiary" />
 
-                <app.simple.felicity.decorations.highlight.HighlightTextView
+                <com.madmax.player.decorations.highlight.HighlightTextView
                     android:id="@+id/preset_30m"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -58,7 +58,7 @@
                     app:appFontStyle="bold"
                     app:textColorStyle="tertiary" />
 
-                <app.simple.felicity.decorations.highlight.HighlightTextView
+                <com.madmax.player.decorations.highlight.HighlightTextView
                     android:id="@+id/preset_45m"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -70,7 +70,7 @@
                     app:appFontStyle="bold"
                     app:textColorStyle="tertiary" />
 
-                <app.simple.felicity.decorations.highlight.HighlightTextView
+                <com.madmax.player.decorations.highlight.HighlightTextView
                     android:id="@+id/preset_1h"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -82,7 +82,7 @@
                     app:appFontStyle="bold"
                     app:textColorStyle="tertiary" />
 
-                <app.simple.felicity.decorations.highlight.HighlightTextView
+                <com.madmax.player.decorations.highlight.HighlightTextView
                     android:id="@+id/preset_2h"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -94,7 +94,7 @@
                     app:appFontStyle="bold"
                     app:textColorStyle="tertiary" />
 
-                <app.simple.felicity.decorations.highlight.HighlightTextView
+                <com.madmax.player.decorations.highlight.HighlightTextView
                     android:id="@+id/preset_3h"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -124,7 +124,7 @@
                 android:padding="@dimen/padding_15"
                 android:orientation="vertical">
 
-                <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                <com.madmax.player.decorations.typeface.TypeFaceTextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/final_action"
@@ -133,7 +133,7 @@
                     app:appFontStyle="bold"
                     app:textColorStyle="primary" />
 
-                <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                <com.madmax.player.decorations.typeface.TypeFaceTextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/final_action_summary"
@@ -144,7 +144,7 @@
 
             </LinearLayout>
 
-            <app.simple.felicity.decorations.toggles.FelicityButtonGroup
+            <com.madmax.player.decorations.toggles.MadMaxButtonGroup
                 android:id="@+id/final_action"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -165,7 +165,7 @@
                 android:padding="@dimen/padding_15"
                 android:orientation="vertical">
 
-                <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                <com.madmax.player.decorations.typeface.TypeFaceTextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/finish_last_song"
@@ -174,7 +174,7 @@
                     app:appFontStyle="bold"
                     app:textColorStyle="primary" />
 
-                <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                <com.madmax.player.decorations.typeface.TypeFaceTextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/finish_last_song_summary"
@@ -185,7 +185,7 @@
 
             </LinearLayout>
 
-            <app.simple.felicity.decorations.toggles.FelicitySwitch
+            <com.madmax.player.decorations.toggles.MadMaxSwitch
                 android:id="@+id/finish_last_song_toggle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -206,7 +206,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1" />
 
-            <app.simple.felicity.decorations.ripple.DynamicRippleTextView
+            <com.madmax.player.decorations.ripple.DynamicRippleTextView
                 android:id="@+id/till_this_son"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -216,7 +216,7 @@
                 app:appFontStyle="bold"
                 app:textColorStyle="secondary" />
 
-            <app.simple.felicity.decorations.ripple.DynamicRippleTextView
+            <com.madmax.player.decorations.ripple.DynamicRippleTextView
                 android:id="@+id/start_button"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -227,7 +227,7 @@
                 app:appFontStyle="bold"
                 app:textColorStyle="accent" />
 
-            <app.simple.felicity.decorations.ripple.DynamicRippleTextView
+            <com.madmax.player.decorations.ripple.DynamicRippleTextView
                 android:id="@+id/stop_button"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -241,7 +241,7 @@
 
         </LinearLayout>
 
-    </app.simple.felicity.decorations.corners.DynamicCornerLinearLayout>
+    </com.madmax.player.decorations.corners.DynamicCornerLinearLayout>
 
 
 </FrameLayout>

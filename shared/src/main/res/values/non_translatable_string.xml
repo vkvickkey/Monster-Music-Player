@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">Felicity</string>
-    <string name="app_name_full" translatable="false">Felicity Music Player</string>
-    <string name="over_scroll_behavior" translatable="false">app.simple.felicity.decorations.behaviors.OverScrollBehavior</string>
+    <string name="app_name" translatable="false">MadMax</string>
+    <string name="app_name_full" translatable="false">MadMax Music Player</string>
+    <string name="over_scroll_behavior" translatable="false">com.madmax.player.decorations.behaviors.OverScrollBehavior</string>
     <string name="github" translatable="false">GitHub</string>
     <string name="progress" translatable="false">%d%%</string>
     <string name="markdown" translatable="false">.MD</string>

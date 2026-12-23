@@ -1,5 +1,5 @@
 #include "uac_parser.h"
-#include "felicity_usb_dac.h"
+#include "madmax_usb_dac.h"
 
 #include <cstring>
 

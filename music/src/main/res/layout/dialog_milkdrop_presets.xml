@@ -9,14 +9,14 @@
     android:padding="@dimen/padding_15"
     android:layout_height="wrap_content">
 
-    <app.simple.felicity.decorations.corners.DynamicCornerLinearLayout
+    <com.madmax.player.decorations.corners.DynamicCornerLinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
         android:padding="@dimen/padding_15"
         android:orientation="vertical">
 
-        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+        <com.madmax.player.decorations.typeface.TypeFaceTextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/presets"
@@ -24,7 +24,7 @@
             app:appFontStyle="bold"
             app:textColorStyle="heading" />
 
-        <app.simple.felicity.decorations.overscroll.CustomVerticalRecyclerView
+        <com.madmax.player.decorations.overscroll.CustomVerticalRecyclerView
             android:id="@+id/presets_recycler_view"
             android:layout_width="match_parent"
             android:layout_marginTop="@dimen/padding_10"
@@ -33,6 +33,6 @@
             app:navigationPaddingRequired="false"
             app:statusPaddingRequired="false" />
 
-    </app.simple.felicity.decorations.corners.DynamicCornerLinearLayout>
+    </com.madmax.player.decorations.corners.DynamicCornerLinearLayout>
 
 </FrameLayout>

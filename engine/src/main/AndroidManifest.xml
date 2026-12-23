@@ -23,7 +23,7 @@
     <application>
 
         <!-- Android Auto: declares this app as a media app (browse tree is served by
-             FelicityPlayerService's MediaLibrarySession callback). -->
+             MadMaxPlayerService's MediaLibrarySession callback). -->
         <meta-data
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />
@@ -42,7 +42,7 @@
             runs — we use a catch-all filter and then check the audio class ourselves.
         -->
         <receiver
-            android:name="app.simple.felicity.engine.usb.UsbDacReceiver"
+            android:name="com.madmax.player.engine.usb.UsbDacReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
@@ -54,7 +54,7 @@
         </receiver>
 
         <service
-            android:name="app.simple.felicity.engine.services.FelicityPlayerService"
+            android:name="com.madmax.player.engine.services.MadMaxPlayerService"
             android:exported="true"
             android:foregroundServiceType="mediaPlayback"
             tools:ignore="ExportedService">

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22.1)
-project("felicity_milkdrop" LANGUAGES C CXX)
+project("madmax_milkdrop" LANGUAGES C CXX)
 
 include(FetchContent)
 
@@ -46,16 +46,16 @@ set(CMAKE_C_ARCHIVE_APPEND "<CMAKE_AR> qDT <TARGET> <LINK_FLAGS> <OBJECTS>")
 FetchContent_MakeAvailable(projectm)
 
 # ---------------------------------------------------------------------------
-# Felicity milkdrop JNI bridge
+# MadMax milkdrop JNI bridge
 # ---------------------------------------------------------------------------
-add_library(felicity_milkdrop SHARED
+add_library(madmax_milkdrop SHARED
     milkdrop-bridge.cpp)
 
-set_target_properties(felicity_milkdrop PROPERTIES
+set_target_properties(madmax_milkdrop PROPERTIES
     CXX_STANDARD          17
     CXX_STANDARD_REQUIRED ON)
 
-target_include_directories(felicity_milkdrop PRIVATE
+target_include_directories(madmax_milkdrop PRIVATE
     ${projectm_SOURCE_DIR}/src/libprojectM
     ${projectm_SOURCE_DIR}/src/api/include)
 
@@ -63,7 +63,7 @@ find_library(log-lib  log)
 find_library(gles-lib GLESv3)
 find_library(egl-lib  EGL)
 
-target_link_libraries(felicity_milkdrop
+target_link_libraries(madmax_milkdrop
     PRIVATE
     projectM
     ${log-lib}
@@ -73,7 +73,7 @@ target_link_libraries(felicity_milkdrop
 # ---------------------------------------------------------------------------
 # Force deterministic linker hash for the final shared library
 # ---------------------------------------------------------------------------
-target_link_options(felicity_milkdrop
+target_link_options(madmax_milkdrop
     PRIVATE
     "-Wl,--build-id=none"
 )

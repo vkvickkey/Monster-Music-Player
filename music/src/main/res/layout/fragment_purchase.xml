@@ -11,7 +11,7 @@
         The header sits at the very top and stays put while the content below scrolls.
         A classic combo — like peanut butter and jelly.
     -->
-    <app.simple.felicity.decorations.views.AppHeader
+    <com.madmax.player.decorations.views.AppHeader
         android:id="@+id/header"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -21,7 +21,7 @@
         Everything between the header and the buy button lives inside this scroll view,
         so it all stays reachable even on smaller screens.
     -->
-    <app.simple.felicity.decorations.padding.PaddingAwareNestedScrollView
+    <com.madmax.player.decorations.padding.PaddingAwareNestedScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
@@ -39,7 +39,7 @@
             android:paddingTop="16dp">
 
             <!-- Trial status section — lets the user know how much free time is left. -->
-            <app.simple.felicity.decorations.typeface.TypeFaceTextView
+            <com.madmax.player.decorations.typeface.TypeFaceTextView
                 android:id="@+id/section_trial"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -54,7 +54,7 @@
                 Shows the actual trial countdown — or a polite note that time's up.
                 Populated at runtime from TrialPreferences.
             -->
-            <app.simple.felicity.decorations.typeface.TypeFaceTextView
+            <com.madmax.player.decorations.typeface.TypeFaceTextView
                 android:id="@+id/trial_status"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -65,7 +65,7 @@
                 app:textColorStyle="secondary" />
 
             <!-- What's in the box — a friendly rundown of what the full version unlocks. -->
-            <app.simple.felicity.decorations.typeface.TypeFaceTextView
+            <com.madmax.player.decorations.typeface.TypeFaceTextView
                 android:id="@+id/section_features"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -78,7 +78,7 @@
 
             <!-- Feature bullet list — because everyone loves knowing what they're paying for. -->
 
-            <app.simple.felicity.decorations.typeface.TypeFaceTextView
+            <com.madmax.player.decorations.typeface.TypeFaceTextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
@@ -91,7 +91,7 @@
                 app:drawableTintStyle="accent"
                 app:textColorStyle="secondary" />
 
-            <app.simple.felicity.decorations.typeface.TypeFaceTextView
+            <com.madmax.player.decorations.typeface.TypeFaceTextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
@@ -104,7 +104,7 @@
                 app:drawableTintStyle="accent"
                 app:textColorStyle="secondary" />
 
-            <app.simple.felicity.decorations.typeface.TypeFaceTextView
+            <com.madmax.player.decorations.typeface.TypeFaceTextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
@@ -117,7 +117,7 @@
                 app:drawableTintStyle="accent"
                 app:textColorStyle="secondary" />
 
-            <app.simple.felicity.decorations.typeface.TypeFaceTextView
+            <com.madmax.player.decorations.typeface.TypeFaceTextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
@@ -130,7 +130,7 @@
                 app:drawableTintStyle="accent"
                 app:textColorStyle="secondary" />
 
-            <app.simple.felicity.decorations.typeface.TypeFaceTextView
+            <com.madmax.player.decorations.typeface.TypeFaceTextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
@@ -143,7 +143,7 @@
                 app:drawableTintStyle="accent"
                 app:textColorStyle="secondary" />
 
-            <app.simple.felicity.decorations.typeface.TypeFaceTextView
+            <com.madmax.player.decorations.typeface.TypeFaceTextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
@@ -156,7 +156,7 @@
                 app:drawableTintStyle="accent"
                 app:textColorStyle="secondary" />
 
-            <app.simple.felicity.decorations.typeface.TypeFaceTextView
+            <com.madmax.player.decorations.typeface.TypeFaceTextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
@@ -169,7 +169,7 @@
                 app:drawableTintStyle="accent"
                 app:textColorStyle="secondary" />
 
-            <app.simple.felicity.decorations.typeface.TypeFaceTextView
+            <com.madmax.player.decorations.typeface.TypeFaceTextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
@@ -182,7 +182,7 @@
                 app:drawableTintStyle="accent"
                 app:textColorStyle="secondary" />
 
-            <app.simple.felicity.decorations.typeface.TypeFaceTextView
+            <com.madmax.player.decorations.typeface.TypeFaceTextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
@@ -197,7 +197,7 @@
 
         </LinearLayout>
 
-    </app.simple.felicity.decorations.padding.PaddingAwareNestedScrollView>
+    </com.madmax.player.decorations.padding.PaddingAwareNestedScrollView>
 
     <!--
         The big buy button always stays at the bottom — no scrolling required to find it.
@@ -226,7 +226,7 @@
             android:visibility="gone">
 
             <!-- The regular full price — crossed out and greyed to make the deal unmissable. -->
-            <app.simple.felicity.decorations.typeface.TypeFaceTextView
+            <com.madmax.player.decorations.typeface.TypeFaceTextView
                 android:id="@+id/original_price"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -236,7 +236,7 @@
                 app:textColorStyle="tertiary" />
 
             <!-- The offer price badge — an accent pill showing what the user actually pays. -->
-            <app.simple.felicity.decorations.highlight.HighlightTextView
+            <com.madmax.player.decorations.highlight.HighlightTextView
                 android:id="@+id/offer_price_badge"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -251,7 +251,7 @@
 
         </LinearLayout>
 
-        <app.simple.felicity.decorations.highlight.HighlightTextView
+        <com.madmax.player.decorations.highlight.HighlightTextView
             android:id="@+id/buy_button"
             android:layout_width="match_parent"
             android:layout_height="64dp"
@@ -267,7 +267,7 @@
             doesn't know it yet — reinstalls, new phones, that kind of thing.
             Tapping this asks the Play Store to check their purchase history.
         -->
-        <app.simple.felicity.decorations.typeface.TypeFaceTextView
+        <com.madmax.player.decorations.typeface.TypeFaceTextView
             android:id="@+id/restore_button"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

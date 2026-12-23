@@ -1,0 +1,484 @@
+package com.madmax.player.preferences
+
+import androidx.core.content.edit
+import com.madmax.player.core.dsp.Dither
+import com.madmax.player.manager.SharedPreferences
+
+object AudioPreferences {
+
+    const val AUDIO_DECODER = "audio_decoder"
+    const val GAPLESS_PLAYBACK = "gapless_playback"
+    const val HIRES_OUTPUT = "hires_output"
+    const val SKIP_SILENCE = "skip_silence"
+    const val CROSSFADE_DURATION = "crossfade_duration"
+    const val CROSSFADE_ENABLED = "crossfade_enabled"
+    const val CROSSFADE_MANUAL_SKIP = "crossfade_manual_skip"
+    const val CROSSFADE_MANUAL_DURATION = "crossfade_manual_duration_ms"
+    const val DECODE_BUFFER_SECONDS = "decode_buffer_seconds"
+    const val TRACK_GAP_MS = "track_gap_ms"
+
+    /** Manual-skip crossfade lengths offered; 0 = same as the automatic crossfade. */
+    val MANUAL_CROSSFADE_CHOICES = longArrayOf(0L, 300L, 500L, 1000L, 1500L, 2000L, 3000L)
+
+    /** Silence between tracks offered, in ms; 0 = gapless. */
+    val TRACK_GAP_CHOICES = intArrayOf(0, 250, 500, 1000, 2000, 3000, 5000)
+    const val IS_STEREO_DOWNMIX_FORCED = "is_stereo_downmix_forced"
+    const val MONO_OUTPUT = "mono_output"
+    const val CROSSFEED = "crossfeed"
+    const val OUTPUT_LIMITER = "output_limiter"
+    const val DITHER = "dither"
+    const val DITHER_TYPE = "dither_type"
+    const val DSD_OUTPUT_MODE = "dsd_output_mode"
+    const val DSD_PCM_RATE = "dsd_pcm_rate"
+    const val DSD_REMASTER = "dsd_remaster_rate"
+
+    /** DSD remastering choices: off, DSD64 (DoP at 176.4 kHz), DSD128 (DoP at 352.8 kHz). */
+    val DSD_REMASTER_CHOICES = intArrayOf(0, 176_400, 352_800)
+
+    /** Rates DSD may be converted to when it is played as PCM. */
+    val DSD_PCM_RATES = intArrayOf(88_200, 176_400)
+    const val DEFAULT_DSD_PCM_RATE = 176_400
+
+    /** DSD files are decoded to PCM (every output). */
+    const val DSD_OUTPUT_PCM = 0
+
+    /** DSD files go out as DoP through MadMax's USB DAC driver when the path is bit-exact. */
+    const val DSD_OUTPUT_DOP = 1
+    const val RESAMPLER_QUALITY = "resampler_quality"
+    const val RESAMPLER_CUTOFF = "resampler_cutoff"
+
+    /** Default resampler passband edge: 95% of the lower Nyquist frequency. */
+    const val DEFAULT_RESAMPLER_CUTOFF = 0.95f
+
+    /**
+     * Resampler quality levels. The native resampler maps them to stopband attenuation:
+     * FAST 80 dB, STANDARD 100 dB, HIGH 120 dB, ULTRA 150 dB (SoX "very high"-class).
+     */
+    const val RESAMPLER_QUALITY_FAST = 16
+    const val RESAMPLER_QUALITY_STANDARD = 32
+    const val RESAMPLER_QUALITY_HIGH = 64
+    const val RESAMPLER_QUALITY_ULTRA = 128
+    const val IS_USB_DAC = "is_usb_dac1"
+
+    /** Fixed output sample rate in Hz, or [OUTPUT_SAMPLE_RATE_FOLLOW_TRACK]. */
+    const val OUTPUT_SAMPLE_RATE = "output_sample_rate"
+    const val OUTPUT_SAMPLE_RATE_FOLLOW_TRACK = 0
+
+    /**
+     * Bit mask of the sample rates Follow Track may use. Bit order matches
+     * `SampleRatePolicy.STANDARD_RATES` in the engine module:
+     * 44.1, 48, 88.2, 96, 176.4, 192, 352.8, 384, 705.6, 768 kHz.
+     */
+    const val ALLOWED_SAMPLE_RATES = "allowed_sample_rates"
+    const val ALLOWED_SAMPLE_RATES_ALL = 0x3FF
+
+    /** Prefer integer multiples of the track rate (44.1 kHz → 88.2 kHz, 48 kHz → 96 kHz). */
+    const val PREFER_BASE_RATE = "prefer_base_rate"
+
+    /** Request Android's bit-perfect mixer for USB outputs (Android 14+) and bypass all processing. */
+    const val BIT_PERFECT = "bit_perfect"
+
+    /**
+     * Reopen the output at the next track's rate when gapless playback moves to a track with a
+     * different sample rate (Follow Track). When off, the next track is resampled to the rate
+     * already open, which keeps playback gapless.
+     */
+    const val GAPLESS_RATE_SWITCH = "gapless_rate_switch"
+
+    /**
+     * Bit depth requested from a USB DAC on the exclusive route: [USB_BIT_DEPTH_AUTO] picks the
+     * deepest format the DAC offers; 16, 24 or 32 ask for that depth.
+     */
+    const val USB_BIT_DEPTH = "usb_bit_depth"
+    const val USB_BIT_DEPTH_AUTO = 0
+
+    /**
+     * Configure the output settings automatically the first time each output device is used
+     * (see `AudioAutoConfigurator` in the engine module). Later manual changes are kept.
+     */
+    const val AUTO_CONFIGURE_OUTPUTS = "auto_configure_outputs"
+
+    /** String set of "type:product" keys of the output devices already configured. */
+    const val AUTO_CONFIGURED_DEVICES = "auto_configured_devices"
+
+    /**
+     * The key used to store the user's chosen audio output sink.
+     * The value is one of [SINK_AUDIO_TRACK], [SINK_AAUDIO], or [SINK_OBOE].
+     */
+    const val OUTPUT_SINK = "output_sink"
+
+    private const val FALLBACK_TO_SW_DECODER = "fallback_to_sw_decoder"
+
+    const val FFT_RESOLUTION = "fft_resolution"
+
+    // --------------------------------------------------------------------------------------------- //
+
+    const val LOCAL_DECODER = 0
+    const val FFMPEG = 1
+
+    /** Standard Android AudioTrack pipeline — the safest and most compatible option. */
+    const val SINK_AUDIO_TRACK = 0
+
+    /**
+     * AAudio direct-to-HAL path. Bypasses the AudioFlinger mixer for lower latency.
+     * Requires API 26 (Android 8.0) or higher.
+     */
+    const val SINK_AAUDIO = 1
+
+    /**
+     * Oboe output path. Google's C++ audio library that automatically picks
+     * AAudio on supported devices and falls back to OpenSL ES on older ones.
+     */
+    const val SINK_OBOE = 2
+
+    const val FFT_RESOLUTION_VERY_LOW = 256
+    const val FFT_RESOLUTION_LOW = 512
+    const val FFT_RESOLUTION_NORMAL = 1024
+    const val FFT_RESOLUTION_HIGH = 2048
+    const val FFT_RESOLUTION_ULTRA = 4096
+
+    /**
+     * Default crossfade duration in milliseconds.
+     */
+    const val DEFAULT_CROSSFADE_DURATION = 3000L
+
+    // --------------------------------------------------------------------------------------------- //
+
+    fun setAudioDecoder(decoder: Int) {
+        SharedPreferences.getSharedPreferences().edit { putInt(AUDIO_DECODER, decoder) }
+    }
+
+    fun getAudioDecoder(): Int {
+        return SharedPreferences.getSharedPreferences().getInt(AUDIO_DECODER, LOCAL_DECODER)
+    }
+
+    // --------------------------------------------------------------------------------------------- //
+
+    fun setGaplessPlayback(enabled: Boolean) {
+        SharedPreferences.getSharedPreferences().edit { putBoolean(GAPLESS_PLAYBACK, enabled) }
+    }
+
+    fun isGaplessPlaybackEnabled(): Boolean {
+        return SharedPreferences.getSharedPreferences().getBoolean(GAPLESS_PLAYBACK, true)
+    }
+
+    // --------------------------------------------------------------------------------------------- //
+
+    fun setCrossfadeDuration(durationMs: Long) {
+        SharedPreferences.getSharedPreferences().edit {
+            putLong(CROSSFADE_DURATION, durationMs)
+        }
+    }
+
+    fun getCrossfadeDuration(): Long {
+        return SharedPreferences.getSharedPreferences()
+            .getLong(CROSSFADE_DURATION, DEFAULT_CROSSFADE_DURATION)
+    }
+
+    fun setCrossfadeEnabled(enabled: Boolean) {
+        SharedPreferences.getSharedPreferences().edit { putBoolean(CROSSFADE_ENABLED, enabled) }
+    }
+
+    fun isCrossfadeEnabled(): Boolean {
+        return SharedPreferences.getSharedPreferences().getBoolean(CROSSFADE_ENABLED, true)
+    }
+
+    fun setCrossfadeManualSkip(enabled: Boolean) {
+        SharedPreferences.getSharedPreferences().edit { putBoolean(CROSSFADE_MANUAL_SKIP, enabled) }
+    }
+
+    /** 0 = use the automatic crossfade length for manual skips too. */
+    fun getManualCrossfadeDuration(): Long =
+        SharedPreferences.getSharedPreferences().getLong(CROSSFADE_MANUAL_DURATION, 0L).coerceIn(0L, 12_000L)
+
+    fun setManualCrossfadeDuration(ms: Long) {
+        SharedPreferences.getSharedPreferences().edit { putLong(CROSSFADE_MANUAL_DURATION, ms.coerceIn(0L, 12_000L)) }
+    }
+
+    /** Seconds of audio decoded ahead; 0 = automatic (by Hi-Res mode). See BufferPolicy. */
+    fun getDecodeBufferSeconds(): Int =
+        SharedPreferences.getSharedPreferences().getInt(DECODE_BUFFER_SECONDS, 0).coerceIn(0, 120)
+
+    fun setDecodeBufferSeconds(seconds: Int) {
+        SharedPreferences.getSharedPreferences().edit { putInt(DECODE_BUFFER_SECONDS, seconds.coerceIn(0, 120)) }
+    }
+
+    /** Silence inserted between tracks that follow each other without crossfade; 0 = gapless. */
+    fun getTrackGapMs(): Int =
+        SharedPreferences.getSharedPreferences().getInt(TRACK_GAP_MS, 0).coerceIn(0, 10_000)
+
+    fun setTrackGapMs(ms: Int) {
+        SharedPreferences.getSharedPreferences().edit { putInt(TRACK_GAP_MS, ms.coerceIn(0, 10_000)) }
+    }
+
+    fun isCrossfadeManualSkipEnabled(): Boolean {
+        return SharedPreferences.getSharedPreferences().getBoolean(CROSSFADE_MANUAL_SKIP, true)
+    }
+
+    // --------------------------------------------------------------------------------------------- //
+
+    fun setHiresOutput(enabled: Boolean) {
+        SharedPreferences.getSharedPreferences().edit { putBoolean(HIRES_OUTPUT, enabled) }
+    }
+
+    fun isHiresOutputEnabled(): Boolean {
+        return SharedPreferences.getSharedPreferences().getBoolean(HIRES_OUTPUT, false)
+    }
+
+    // --------------------------------------------------------------------------------------------- //
+
+    fun setSkipSilence(enabled: Boolean) {
+        SharedPreferences.getSharedPreferences().edit { putBoolean(SKIP_SILENCE, enabled) }
+    }
+
+    fun isSkipSilenceEnabled(): Boolean {
+        return SharedPreferences.getSharedPreferences().getBoolean(SKIP_SILENCE, false)
+    }
+
+    // --------------------------------------------------------------------------------------------- //
+
+    fun setFallbackToSoftwareDecoder(enabled: Boolean) {
+        SharedPreferences.getSharedPreferences().edit { putBoolean(FALLBACK_TO_SW_DECODER, enabled) }
+    }
+
+    fun isFallbackToSoftwareDecoderEnabled(): Boolean {
+        return SharedPreferences.getSharedPreferences().getBoolean(FALLBACK_TO_SW_DECODER, true)
+    }
+
+    // --------------------------------------------------------------------------------------------- //
+
+    fun setIsStereoDownmixForced(enabled: Boolean) {
+        SharedPreferences.getSharedPreferences().edit { putBoolean(IS_STEREO_DOWNMIX_FORCED, enabled) }
+    }
+
+    fun isStereoDownmixForced(): Boolean {
+        return SharedPreferences.getSharedPreferences().getBoolean(IS_STEREO_DOWNMIX_FORCED, true)
+    }
+
+    // --------------------------------------------------------------------------------------------- //
+
+    /** Sums stereo to mono at the end of the effects chain. */
+    fun setMonoOutput(enabled: Boolean) {
+        SharedPreferences.getSharedPreferences().edit { putBoolean(MONO_OUTPUT, enabled) }
+    }
+
+    fun isMonoOutputEnabled(): Boolean {
+        return SharedPreferences.getSharedPreferences().getBoolean(MONO_OUTPUT, false)
+    }
+
+    /** Headphone crossfeed: mixes a little of each channel into the other, like speakers. */
+    fun setCrossfeed(enabled: Boolean) {
+        SharedPreferences.getSharedPreferences().edit { putBoolean(CROSSFEED, enabled) }
+    }
+
+    fun isCrossfeedEnabled(): Boolean {
+        return SharedPreferences.getSharedPreferences().getBoolean(CROSSFEED, false)
+    }
+
+    /** Peak limiter that stops preamp and EQ boosts from clipping. */
+    fun setOutputLimiter(enabled: Boolean) {
+        SharedPreferences.getSharedPreferences().edit { putBoolean(OUTPUT_LIMITER, enabled) }
+    }
+
+    fun isOutputLimiterEnabled(): Boolean {
+        return SharedPreferences.getSharedPreferences().getBoolean(OUTPUT_LIMITER, false)
+    }
+
+    /** TPDF dither when the output is 16-bit or 24-bit integer PCM. */
+    fun setDither(enabled: Boolean) {
+        SharedPreferences.getSharedPreferences().edit { putBoolean(DITHER, enabled) }
+    }
+
+    fun isDitherEnabled(): Boolean {
+        return SharedPreferences.getSharedPreferences().getBoolean(DITHER, false)
+    }
+
+    /** One of `Dither.TYPE_*`: rectangular, triangular, high-pass triangular or a noise-shaped type. */
+    fun getDitherType(): Int {
+        val type = SharedPreferences.getSharedPreferences().getInt(DITHER_TYPE, Dither.DEFAULT_TYPE)
+        return if (Dither.isValidType(type)) type else Dither.DEFAULT_TYPE
+    }
+
+    fun setDitherType(type: Int) {
+        if (Dither.isValidType(type)) {
+            SharedPreferences.getSharedPreferences().edit { putInt(DITHER_TYPE, type) }
+        }
+    }
+
+    /** [DSD_OUTPUT_PCM] or [DSD_OUTPUT_DOP]. */
+    fun getDsdOutputMode(): Int {
+        val mode = SharedPreferences.getSharedPreferences().getInt(DSD_OUTPUT_MODE, DSD_OUTPUT_PCM)
+        return if (mode == DSD_OUTPUT_DOP) DSD_OUTPUT_DOP else DSD_OUTPUT_PCM
+    }
+
+    /** Rate DSD is converted to when it plays as PCM: one of [DSD_PCM_RATES]. */
+    fun getDsdPcmRate(): Int {
+        val rate = SharedPreferences.getSharedPreferences().getInt(DSD_PCM_RATE, DEFAULT_DSD_PCM_RATE)
+        return if (rate in DSD_PCM_RATES) rate else DEFAULT_DSD_PCM_RATE
+    }
+
+    fun setDsdPcmRate(rate: Int) {
+        if (rate in DSD_PCM_RATES) {
+            SharedPreferences.getSharedPreferences().edit { putInt(DSD_PCM_RATE, rate) }
+        }
+    }
+
+    /** 0 = off, else the DoP PCM rate to remaster to: one of [DSD_REMASTER_CHOICES]. */
+    fun getDsdRemasterRate(): Int {
+        val rate = SharedPreferences.getSharedPreferences().getInt(DSD_REMASTER, 0)
+        return if (rate in DSD_REMASTER_CHOICES) rate else 0
+    }
+
+    fun setDsdRemasterRate(rate: Int) {
+        if (rate in DSD_REMASTER_CHOICES) {
+            SharedPreferences.getSharedPreferences().edit { putInt(DSD_REMASTER, rate) }
+        }
+    }
+
+    fun setDsdOutputMode(mode: Int) {
+        SharedPreferences.getSharedPreferences().edit {
+            putInt(DSD_OUTPUT_MODE, if (mode == DSD_OUTPUT_DOP) DSD_OUTPUT_DOP else DSD_OUTPUT_PCM)
+        }
+    }
+
+    /** One of the RESAMPLER_QUALITY_* constants. */
+    fun setResamplerQuality(quality: Int) {
+        SharedPreferences.getSharedPreferences().edit { putInt(RESAMPLER_QUALITY, quality) }
+    }
+
+    fun getResamplerQuality(): Int {
+        return SharedPreferences.getSharedPreferences().getInt(RESAMPLER_QUALITY, RESAMPLER_QUALITY_STANDARD)
+    }
+
+    /** Passband edge as a fraction of the lower Nyquist frequency, 0.80..0.995. */
+    fun setResamplerCutoff(cutoff: Float) {
+        SharedPreferences.getSharedPreferences().edit { putFloat(RESAMPLER_CUTOFF, cutoff.coerceIn(0.80f, 0.995f)) }
+    }
+
+    fun getResamplerCutoff(): Float {
+        return SharedPreferences.getSharedPreferences().getFloat(RESAMPLER_CUTOFF, DEFAULT_RESAMPLER_CUTOFF)
+    }
+
+    /**
+     * Saves the user's chosen audio output sink.
+     *
+     * @param sink One of [SINK_AUDIO_TRACK], [SINK_AAUDIO], or [SINK_OBOE].
+     */
+    fun setOutputSink(sink: Int) {
+        SharedPreferences.getSharedPreferences().edit { putInt(OUTPUT_SINK, sink) }
+    }
+
+    /**
+     * Returns the currently selected audio output sink.
+     * Defaults to [SINK_AUDIO_TRACK] (the standard Android pipeline).
+     */
+    fun getOutputSink(): Int {
+        return SharedPreferences.getSharedPreferences().getInt(OUTPUT_SINK, SINK_AUDIO_TRACK)
+    }
+
+    /** Convenience check — true when the user chose the AAudio output path. */
+    fun isAaudioEnabled(): Boolean = getOutputSink() == SINK_AAUDIO
+
+    /** Convenience check — true when the user chose the Oboe output path. */
+    fun isOboeEnabled(): Boolean = getOutputSink() == SINK_OBOE
+
+    // --------------------------------------------------------------------------------------------- //
+
+    fun setOutputSampleRate(rate: Int) {
+        SharedPreferences.getSharedPreferences().edit { putInt(OUTPUT_SAMPLE_RATE, rate.coerceAtLeast(0)) }
+    }
+
+    fun getOutputSampleRate(): Int {
+        return SharedPreferences.getSharedPreferences().getInt(OUTPUT_SAMPLE_RATE, OUTPUT_SAMPLE_RATE_FOLLOW_TRACK)
+    }
+
+    fun setAllowedSampleRates(mask: Int) {
+        SharedPreferences.getSharedPreferences().edit { putInt(ALLOWED_SAMPLE_RATES, mask and ALLOWED_SAMPLE_RATES_ALL) }
+    }
+
+    fun getAllowedSampleRates(): Int {
+        val mask = SharedPreferences.getSharedPreferences().getInt(ALLOWED_SAMPLE_RATES, ALLOWED_SAMPLE_RATES_ALL)
+        // An empty mask would leave Follow Track with nothing to pick from.
+        return if ((mask and ALLOWED_SAMPLE_RATES_ALL) == 0) ALLOWED_SAMPLE_RATES_ALL else mask
+    }
+
+    fun setPreferBaseRate(enabled: Boolean) {
+        SharedPreferences.getSharedPreferences().edit { putBoolean(PREFER_BASE_RATE, enabled) }
+    }
+
+    fun isPreferBaseRateEnabled(): Boolean {
+        return SharedPreferences.getSharedPreferences().getBoolean(PREFER_BASE_RATE, true)
+    }
+
+    fun setBitPerfect(enabled: Boolean) {
+        SharedPreferences.getSharedPreferences().edit { putBoolean(BIT_PERFECT, enabled) }
+    }
+
+    fun isBitPerfectEnabled(): Boolean {
+        return SharedPreferences.getSharedPreferences().getBoolean(BIT_PERFECT, false)
+    }
+
+    fun setGaplessRateSwitch(enabled: Boolean) {
+        SharedPreferences.getSharedPreferences().edit { putBoolean(GAPLESS_RATE_SWITCH, enabled) }
+    }
+
+    fun isGaplessRateSwitchEnabled(): Boolean {
+        return SharedPreferences.getSharedPreferences().getBoolean(GAPLESS_RATE_SWITCH, true)
+    }
+
+    fun setAutoConfigureOutputs(enabled: Boolean) {
+        SharedPreferences.getSharedPreferences().edit { putBoolean(AUTO_CONFIGURE_OUTPUTS, enabled) }
+    }
+
+    fun isAutoConfigureOutputsEnabled(): Boolean {
+        return SharedPreferences.getSharedPreferences().getBoolean(AUTO_CONFIGURE_OUTPUTS, true)
+    }
+
+    /** Null until the list was first written (before the feature ever ran). */
+    fun getAutoConfiguredDevices(): Set<String>? {
+        return SharedPreferences.getSharedPreferences().getStringSet(AUTO_CONFIGURED_DEVICES, null)?.toSet()
+    }
+
+    fun addAutoConfiguredDevice(key: String) {
+        val updated = (getAutoConfiguredDevices() ?: emptySet()) + key
+        SharedPreferences.getSharedPreferences().edit { putStringSet(AUTO_CONFIGURED_DEVICES, HashSet(updated)) }
+    }
+
+    fun setUsbBitDepth(bits: Int) {
+        val value = if (bits == 16 || bits == 24 || bits == 32) bits else USB_BIT_DEPTH_AUTO
+        SharedPreferences.getSharedPreferences().edit { putInt(USB_BIT_DEPTH, value) }
+    }
+
+    /** 16, 24 or 32, or [USB_BIT_DEPTH_AUTO]. */
+    fun getUsbBitDepth(): Int {
+        val value = SharedPreferences.getSharedPreferences().getInt(USB_BIT_DEPTH, USB_BIT_DEPTH_AUTO)
+        return if (value == 16 || value == 24 || value == 32) value else USB_BIT_DEPTH_AUTO
+    }
+
+    // --------------------------------------------------------------------------------------------- //
+
+    fun setFftResolution(resolution: Int) {
+        SharedPreferences.getSharedPreferences().edit { putInt(FFT_RESOLUTION, resolution) }
+    }
+
+    fun getFftResolution(): Int {
+        return SharedPreferences.getSharedPreferences().getInt(FFT_RESOLUTION, FFT_RESOLUTION_NORMAL)
+    }
+
+    fun shouldShowProcessors(): Boolean {
+        return isHiresOutputEnabled().not()
+                || isAaudioEnabled()
+                || isOboeEnabled()
+    }
+
+    /**
+     * Should use USB DAC for audio output.
+     */
+    fun setUsbDac(enabled: Boolean) {
+        SharedPreferences.getSharedPreferences().edit { putBoolean(IS_USB_DAC, enabled) }
+    }
+
+    fun isUsbDacEnabled(): Boolean {
+        return SharedPreferences.getSharedPreferences().getBoolean(IS_USB_DAC, false)
+    }
+}

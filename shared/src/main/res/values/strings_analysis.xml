@@ -5,6 +5,10 @@
     <string name="audio_analysis">Audio Analysis</string>
     <string name="analysis_in_progress">Analyzing… %1$d%%</string>
     <string name="analysis_decoded_as">Decoded As</string>
+    <string name="analysis_used_bits">Bits In Use</string>
+    <string name="analysis_spectrogram">Spectrogram: time left to right, frequency bottom to top</string>
+    <string name="analysis_used_bits_padded">%1$d-bit (padded to %2$d-bit)</string>
+    <string name="analysis_used_bits_float">Finer than 24-bit or silent</string>
     <string name="analysis_sample_peak">Sample Peak</string>
     <string name="analysis_rms_level">RMS Level</string>
     <string name="analysis_crest_factor">Crest Factor</string>

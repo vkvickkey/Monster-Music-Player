@@ -39,7 +39,7 @@ extern "C" {
  * @return        Opaque pointer to [FFTContext] cast to jlong, or 0 on allocation failure.
  */
 JNIEXPORT jlong JNICALL
-Java_app_simple_felicity_engine_processors_VisualizerProcessor_nativeCreate(
+Java_com_madmax_player_engine_processors_VisualizerProcessor_nativeCreate(
         JNIEnv * /*env*/, jobject /*thiz*/, jint fftSize) {
 
     auto *ctx = new FFTContext();
@@ -87,7 +87,7 @@ Java_app_simple_felicity_engine_processors_VisualizerProcessor_nativeCreate(
  * @param bandCount  Number of frequency bands.
  */
 JNIEXPORT void JNICALL
-Java_app_simple_felicity_engine_processors_VisualizerProcessor_nativeSetBandEdges(
+Java_com_madmax_player_engine_processors_VisualizerProcessor_nativeSetBandEdges(
         JNIEnv *env, jobject /*thiz*/, jlong handle, jintArray bandEdges, jint bandCount) {
 
     auto *ctx = reinterpret_cast<FFTContext *>(handle);
@@ -127,7 +127,7 @@ Java_app_simple_felicity_engine_processors_VisualizerProcessor_nativeSetBandEdge
  * @param isOptimized JNI_TRUE for visualizer-optimized peak+boost mode; JNI_FALSE for RMS.
  */
 JNIEXPORT void JNICALL
-Java_app_simple_felicity_engine_processors_VisualizerProcessor_nativeProcessInto(
+Java_com_madmax_player_engine_processors_VisualizerProcessor_nativeProcessInto(
         JNIEnv *env, jobject /*thiz*/, jlong handle,
         jfloatArray rawSamples, jfloatArray bandBuffer, jboolean isOptimized) {
 
@@ -199,50 +199,6 @@ Java_app_simple_felicity_engine_processors_VisualizerProcessor_nativeProcessInto
 }
 
 /**
- * Applies the stored Hann window to [rawSamples], executes a forward real FFT via PFFFT,
- * and returns a float array of per-bin magnitudes for bins 0 through N/2−1.
- *
- * @param env        JNI environment pointer.
- * @param thiz       Calling Java/Kotlin object (unused).
- * @param handle     Opaque pointer returned by [nativeCreate].
- * @param rawSamples Exactly [fftSize] mono PCM float samples in the range [−1, 1].
- * @return           Float array of length N/2 — magnitude |X[k]| for k = 0 … N/2−1.
- */
-JNIEXPORT jfloatArray JNICALL
-Java_app_simple_felicity_engine_processors_VisualizerAudioProcessor_nativeComputeMagnitudes(
-        JNIEnv *env, jobject /*thiz*/, jlong handle, jfloatArray rawSamples) {
-
-    auto *ctx = reinterpret_cast<FFTContext *>(handle);
-    if (!ctx) return nullptr;
-
-    const int n = ctx->size;
-    const int halfSize = n / 2;
-
-    jfloat *src = env->GetFloatArrayElements(rawSamples, nullptr);
-    for (int i = 0; i < n; ++i) {
-        ctx->input[i] = src[i] * ctx->window[i];
-    }
-    env->ReleaseFloatArrayElements(rawSamples, src, JNI_ABORT);
-
-    pffft_transform_ordered(ctx->setup, ctx->input, ctx->output, ctx->work, PFFFT_FORWARD);
-
-    auto *mags = new float[halfSize];
-    mags[0] = fabsf(ctx->output[0]);
-    for (int k = 1; k < halfSize; ++k) {
-        const float re = ctx->output[2 * k];
-        const float im = ctx->output[2 * k + 1];
-        mags[k] = sqrtf(re * re + im * im);
-    }
-
-    jfloatArray result = env->NewFloatArray(halfSize);
-    if (result) {
-        env->SetFloatArrayRegion(result, 0, halfSize, mags);
-    }
-    delete[] mags;
-    return result;
-}
-
-/**
  * Frees all native resources associated with the given [FFTContext].
  *
  * @param env    JNI environment pointer.
@@ -250,7 +206,7 @@ Java_app_simple_felicity_engine_processors_VisualizerAudioProcessor_nativeComput
  * @param handle Opaque pointer returned by [nativeCreate].
  */
 JNIEXPORT void JNICALL
-Java_app_simple_felicity_engine_processors_VisualizerProcessor_nativeDestroy(
+Java_com_madmax_player_engine_processors_VisualizerProcessor_nativeDestroy(
         JNIEnv * /*env*/, jobject /*thiz*/, jlong handle) {
 
     auto *ctx = reinterpret_cast<FFTContext *>(handle);

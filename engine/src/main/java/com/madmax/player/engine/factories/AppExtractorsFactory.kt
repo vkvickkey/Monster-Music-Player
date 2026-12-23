@@ -1,0 +1,52 @@
+package com.madmax.player.engine.factories
+
+import android.content.ContentResolver
+import android.content.Context
+import android.net.Uri
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.Extractor
+import androidx.media3.extractor.ExtractorsFactory
+import com.madmax.player.core.ffmpeg.FfmpegFormats
+import com.madmax.player.core.ffmpeg.FfmpegSupport
+import com.madmax.player.engine.dsd.DopRoute
+import com.madmax.player.engine.extractors.AiffExtractor
+import com.madmax.player.engine.extractors.DsdDopExtractor
+
+/**
+ * Media3's extractors plus MadMax's own: [AiffExtractor], and [FfmpegExtractor] for formats
+ * Media3 cannot open (only when this build includes the FFmpeg demuxer). With DSD output set to
+ * DoP, [DsdDopExtractor] goes first and claims DSF/DSDIFF files whenever DoP can be used.
+ */
+@UnstableApi
+class AppExtractorsFactory(context: Context) : ExtractorsFactory {
+
+    private val appContext = context.applicationContext
+    private val defaultFactory = DefaultExtractorsFactory()
+
+    override fun createExtractors(): Array<Extractor> {
+        return defaultFactory.createExtractors() + AiffExtractor()
+    }
+
+    override fun createExtractors(uri: Uri, responseHeaders: Map<String, List<String>>): Array<Extractor> {
+        val chosen = chooseExtractors(uri, responseHeaders)
+        if (uri.scheme !in LOCAL_SCHEMES || !DopRoute.isWanted()) return chosen
+        // Sniffing is skipped when the list has one entry, so the DoP extractor is only ever
+        // added in front: if it declines the file, the usual extractors decode it to PCM.
+        return arrayOf<Extractor>(DsdDopExtractor()) + chosen
+    }
+
+    private fun chooseExtractors(uri: Uri, responseHeaders: Map<String, List<String>>): Array<Extractor> {
+        val standard = defaultFactory.createExtractors(uri, responseHeaders) + AiffExtractor()
+        if (!FfmpegSupport.isAvailable || uri.scheme !in LOCAL_SCHEMES) return standard
+
+        val ffmpeg = FfmpegExtractor(appContext, uri)
+        // A known extension goes straight to FFmpeg. Without one (e.g. a MediaStore id), FFmpeg
+        // comes last and only claims the file when its header matches one of its formats.
+        return if (FfmpegFormats.hasExtension(uri.lastPathSegment)) arrayOf(ffmpeg) else standard + ffmpeg
+    }
+
+    private companion object {
+        val LOCAL_SCHEMES = setOf(ContentResolver.SCHEME_CONTENT, ContentResolver.SCHEME_FILE, null)
+    }
+}

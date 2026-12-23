@@ -6,7 +6,7 @@
     android:layout_height="wrap_content"
     android:padding="@dimen/padding_10">
 
-    <app.simple.felicity.decorations.theme.ThemeIcon
+    <com.madmax.player.decorations.theme.ThemeIcon
         android:id="@+id/icon"
         android:layout_width="@dimen/icon_size_30"
         android:layout_height="@dimen/icon_size_30"
@@ -15,7 +15,7 @@
         app:layout_constraintTop_toTopOf="@+id/title"
         app:tintType="secondary" />
 
-    <app.simple.felicity.decorations.typeface.TypeFaceTextView
+    <com.madmax.player.decorations.typeface.TypeFaceTextView
         android:id="@+id/title"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
@@ -30,7 +30,7 @@
         app:layout_constraintTop_toTopOf="@+id/button_group"
         app:textColorStyle="primary" />
 
-    <app.simple.felicity.decorations.typeface.TypeFaceTextView
+    <com.madmax.player.decorations.typeface.TypeFaceTextView
         android:id="@+id/summary"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
@@ -43,7 +43,7 @@
         app:layout_constraintTop_toBottomOf="@id/title"
         app:textColorStyle="tertiary" />
 
-    <app.simple.felicity.decorations.toggles.FelicityButtonGroup
+    <com.madmax.player.decorations.toggles.MadMaxButtonGroup
         android:id="@+id/button_group"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
