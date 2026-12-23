@@ -2,6 +2,7 @@ package com.madmax.player.preferences
 
 import androidx.core.content.edit
 import com.madmax.player.core.dsp.Dither
+import com.madmax.player.core.output.OutputBuffer
 import com.madmax.player.manager.SharedPreferences
 
 object AudioPreferences {
@@ -381,6 +382,18 @@ object AudioPreferences {
 
     /** Convenience check — true when the user chose the Oboe output path. */
     fun isOboeEnabled(): Boolean = getOutputSink() == SINK_OBOE
+
+    /** Output buffer mode for Oboe, AAudio and OpenSL ES: `OutputBuffer.MODE_*` (core.output). */
+    const val OUTPUT_BUFFER = "output_buffer_mode"
+
+    fun getOutputBufferMode(): Int {
+        val mode = SharedPreferences.getSharedPreferences().getInt(OUTPUT_BUFFER, OutputBuffer.MODE_NORMAL)
+        return if (mode == OutputBuffer.MODE_LOW_LATENCY) mode else OutputBuffer.MODE_NORMAL
+    }
+
+    fun setOutputBufferMode(mode: Int) {
+        SharedPreferences.getSharedPreferences().edit { putInt(OUTPUT_BUFFER, mode) }
+    }
 
     // --------------------------------------------------------------------------------------------- //
 

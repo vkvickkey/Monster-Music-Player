@@ -87,6 +87,12 @@ struct OboeContext {
      */
     bool safeBufferMode;
 
+    /** Queue length to aim for, in milliseconds (see core OutputBuffer). */
+    int32_t targetMs;
+
+    /** When true, Oboe is told to use its OpenSL ES backend instead of choosing. */
+    bool forceOpenSl;
+
     /**
      * Heap scratch buffer used by [nativeOboeWrite] for float→int16 conversion
      * when [actualFormat] is [oboe::AudioFormat::I16]. Null when no conversion is

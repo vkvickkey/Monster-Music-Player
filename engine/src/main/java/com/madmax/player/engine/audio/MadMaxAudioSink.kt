@@ -1,6 +1,7 @@
 package com.madmax.player.engine.audio
 
 import android.annotation.SuppressLint
+import com.madmax.player.core.output.OutputBuffer
 import android.content.Context
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
@@ -1132,7 +1133,10 @@ class MadMaxAudioSink(
         SinkType.AAUDIO -> {
             val useSafeBuffers = isBluetoothOutputActive()
             if (useSafeBuffers) Log.i(TAG, "Bluetooth detected — opening AAudio stream in safe-buffer mode")
-            val stream = AAudioOutputProcessor(sr, ch, useSafeBuffers)
+            val bufferMode = AudioPreferences.getOutputBufferMode()
+            val stream = AAudioOutputProcessor(sr, ch,
+                    OutputBuffer.useSharedMode(bufferMode, useSafeBuffers),
+                    OutputBuffer.targetMs(bufferMode, useSafeBuffers))
             if (stream.isReady) {
                 currentStreamSafeBufferMode = useSafeBuffers
                 isAAudioStreamActive = true
@@ -1149,7 +1153,11 @@ class MadMaxAudioSink(
         SinkType.OBOE -> {
             val useSafeBuffers = isBluetoothOutputActive()
             if (useSafeBuffers) Log.i(TAG, "Bluetooth detected — opening Oboe stream in safe-buffer mode")
-            val stream = OboeOutputProcessor(sr, ch, useSafeBuffers)
+            val bufferMode = AudioPreferences.getOutputBufferMode()
+            val stream = OboeOutputProcessor(sr, ch,
+                    OutputBuffer.useSharedMode(bufferMode, useSafeBuffers),
+                    OutputBuffer.targetMs(bufferMode, useSafeBuffers),
+                    forceOpenSl = false)
             if (stream.isReady) {
                 currentStreamSafeBufferMode = useSafeBuffers
                 isOboeStreamActive = true

@@ -33,7 +33,9 @@ import android.util.Log
 class OboeOutputProcessor(
         sampleRate: Int,
         channelCount: Int,
-        useSafeBuffers: Boolean = false
+        useSafeBuffers: Boolean = false,
+        targetMs: Int = 200,
+        forceOpenSl: Boolean = false
 ) {
 
     private var nativeHandle: Long = 0L
@@ -55,7 +57,7 @@ class OboeOutputProcessor(
         get() = nativeHandle != 0L && nativeOboeIsRunning(nativeHandle)
 
     init {
-        nativeHandle = nativeOboeCreate(sampleRate, channelCount, useSafeBuffers)
+        nativeHandle = nativeOboeCreate(sampleRate, channelCount, useSafeBuffers, targetMs, forceOpenSl)
         if (nativeHandle == 0L) {
             Log.e(TAG, "nativeOboeCreate returned 0 — check logcat for native errors")
         }
@@ -146,7 +148,8 @@ class OboeOutputProcessor(
         Log.i(TAG, "OboeOutputProcessor released")
     }
 
-    private external fun nativeOboeCreate(sampleRate: Int, channelCount: Int, useSafeBuffers: Boolean): Long
+    private external fun nativeOboeCreate(sampleRate: Int, channelCount: Int, useSafeBuffers: Boolean,
+                                          targetMs: Int, forceOpenSl: Boolean): Long
     private external fun nativeOboeStart(handle: Long): Boolean
 
     /**

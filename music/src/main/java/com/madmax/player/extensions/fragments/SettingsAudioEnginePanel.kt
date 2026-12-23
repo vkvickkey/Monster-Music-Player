@@ -4,6 +4,7 @@ import android.util.Log
 import android.widget.TextView
 import com.madmax.player.R
 import com.madmax.player.core.dsp.Dither
+import com.madmax.player.core.output.OutputBuffer
 import com.madmax.player.core.output.UsbQuirks
 import com.madmax.player.core.playback.HeadsetButtonPolicy
 import com.madmax.player.core.playback.TrackResumePolicy
@@ -136,6 +137,14 @@ internal fun BasePreferenceFragment.buildEnginePanel(): List<Preference> {
                 ).show()
             }
     )
+
+    val outputBufferPopup = choicePopup(
+            R.string.output_buffer, R.string.output_buffer_summary,
+            intArrayOf(OutputBuffer.MODE_NORMAL, OutputBuffer.MODE_LOW_LATENCY),
+            {
+                getString(if (it == OutputBuffer.MODE_LOW_LATENCY) R.string.output_buffer_low_latency else R.string.output_buffer_normal)
+            },
+            AudioPreferences::getOutputBufferMode, AudioPreferences::setOutputBufferMode)
 
     val usbDacControl = Preference(
             title = R.string.usb_dac,
@@ -940,6 +949,7 @@ internal fun BasePreferenceFragment.buildEnginePanel(): List<Preference> {
     preferences.add(fallbackToSWToggle)
     preferences.add(outputHeader)
     preferences.add(sinkPopup)
+    preferences.add(outputBufferPopup)
     // MadMax's own USB DAC driver: shown in every build (was debug-only), labelled experimental.
     preferences.add(usbDacControl)
     preferences.add(usbBitDepthPopup)

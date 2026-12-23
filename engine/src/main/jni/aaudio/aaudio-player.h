@@ -75,6 +75,9 @@ struct AaudioContext {
      */
     bool safeBufferMode;
 
+    /** Queue length to aim for, in milliseconds (see core OutputBuffer). */
+    int32_t targetMs;
+
     /**
      * Heap scratch buffer used by [nativeAaudioWrite] for float→int16 conversion
      * when [actualFormat] is [AAUDIO_FORMAT_PCM_I16]. Null when no conversion is

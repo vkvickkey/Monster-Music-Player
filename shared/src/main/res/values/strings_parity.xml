@@ -94,4 +94,10 @@
     <!-- UI scale -->
     <string name="ui_scale">UI scale</string>
     <string name="ui_scale_summary">Makes everything in MadMax larger or smaller, without changing other apps. 100% follows the system display size.</string>
+
+    <!-- Output buffer -->
+    <string name="output_buffer">Output buffer</string>
+    <string name="output_buffer_summary">Normal keeps about 0.2 s of sound ready, so a busy moment in the app can\'t make it crackle. Low latency reacts faster but can crackle on some phones. Used by AAudio, Oboe and OpenSL ES.</string>
+    <string name="output_buffer_normal">Normal (recommended)</string>
+    <string name="output_buffer_low_latency">Low latency</string>
 </resources>

@@ -1553,6 +1553,7 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 // and re-assembles the processor chain with or without the downmix processor.
                 switchAudioMode()
             }
+            AudioPreferences.OUTPUT_BUFFER,
             AudioPreferences.OUTPUT_SINK -> {
                 val sink = AudioPreferences.getOutputSink()
                 Log.d(TAG, "Output sink preference changed to: $sink — rebuilding audio pipeline...")

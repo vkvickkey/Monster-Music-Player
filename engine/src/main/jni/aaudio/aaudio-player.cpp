@@ -156,13 +156,19 @@ static AAudioStream *openAaudioStream(AaudioContext *ctx, aaudio_format_t *outFo
 
     const int32_t burstFrames = AAudioStream_getFramesPerBurst(stream);
     const int32_t actualSampleRate = AAudioStream_getSampleRate(stream);
-    const int32_t targetHeadroomMs = ctx->safeBufferMode ? 80 : 40;
-    int32_t targetFrames = (actualSampleRate * targetHeadroomMs) / 1000;
-    int32_t calculatedMultiplier = (burstFrames > 0) ? (targetFrames / burstFrames) + 1 : 4;
-    if (calculatedMultiplier < 2) calculatedMultiplier = 2;
-    int32_t finalFrames = burstFrames * calculatedMultiplier;
+    // Same rule as core OutputBuffer.frames: whole bursts, at least two, capped.
+    const int32_t targetFrames = static_cast<int32_t>(
+            (static_cast<int64_t>(actualSampleRate) * ctx->targetMs) / 1000);
+    int32_t finalFrames;
+    if (burstFrames > 0) {
+        int32_t bursts = (targetFrames + burstFrames - 1) / burstFrames;
+        if (bursts < 2) bursts = 2;
+        finalFrames = bursts * burstFrames;
+    } else {
+        finalFrames = targetFrames > 0 ? targetFrames : 1;
+    }
     const int32_t maxCapacity = AAudioStream_getBufferCapacityInFrames(stream);
-    if (finalFrames > maxCapacity) finalFrames = maxCapacity;
+    if (maxCapacity > 0 && finalFrames > maxCapacity) finalFrames = maxCapacity;
     AAudioStream_setBufferSizeInFrames(stream, finalFrames);
 
     AAUDIO_LOGI("AAudio stream (re)opened — sampleRate=%d (actual=%d), channels=%d, "
@@ -289,7 +295,7 @@ extern "C" {
 JNIEXPORT jlong JNICALL
 Java_com_madmax_player_engine_processors_AAudioOutputProcessor_nativeAaudioCreate(
         JNIEnv * /*env*/, jobject /*thiz*/,
-        jint sampleRate, jint channelCount, jboolean useSafeBuffers) {
+        jint sampleRate, jint channelCount, jboolean useSafeBuffers, jint targetMs) {
 
     auto *ctx = new(std::nothrow) AaudioContext();
     if (!ctx) {
@@ -300,6 +306,7 @@ Java_com_madmax_player_engine_processors_AAudioOutputProcessor_nativeAaudioCreat
     ctx->sampleRate = static_cast<int32_t>(sampleRate);
     ctx->channelCount = static_cast<int32_t>(channelCount);
     ctx->safeBufferMode = (useSafeBuffers == JNI_TRUE);
+    ctx->targetMs = targetMs > 0 ? static_cast<int32_t>(targetMs) : 200;
     ctx->running.store(false);
     ctx->latencyMs = -1;
     ctx->stream = nullptr;

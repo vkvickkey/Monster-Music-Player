@@ -160,6 +160,10 @@ namespace {
                     ->setSampleRateConversionQuality(oboe::SampleRateConversionQuality::Medium)
                     ->setErrorCallback(ctx->errorCallback.get());
 
+            if (ctx->forceOpenSl) {
+                builder.setAudioApi(oboe::AudioApi::OpenSLES);
+            }
+
             if (ctx->safeBufferMode) {
                 builder.setPerformanceMode(oboe::PerformanceMode::None)
                         ->setSharingMode(oboe::SharingMode::Shared);
@@ -180,13 +184,19 @@ namespace {
 
             const int32_t actualSr = (*outStream)->getSampleRate();
             const int32_t burstFrames = (*outStream)->getFramesPerBurst();
-            const int32_t targetMs = ctx->safeBufferMode ? 80 : 40;
-            const int32_t targetFrames = (actualSr * targetMs) / 1000;
-            int32_t multiplier = (burstFrames > 0) ? (targetFrames / burstFrames) + 1 : 4;
-            if (multiplier < 2) multiplier = 2;
+            // Same rule as core OutputBuffer.frames: whole bursts, at least two, capped.
+            const int32_t targetFrames = static_cast<int32_t>(
+                    (static_cast<int64_t>(actualSr) * ctx->targetMs) / 1000);
+            int32_t finalFrames;
+            if (burstFrames > 0) {
+                int32_t bursts = (targetFrames + burstFrames - 1) / burstFrames;
+                if (bursts < 2) bursts = 2;
+                finalFrames = bursts * burstFrames;
+            } else {
+                finalFrames = targetFrames > 0 ? targetFrames : 1;
+            }
             const int32_t maxCap = (*outStream)->getBufferCapacityInFrames();
-            int32_t finalFrames = burstFrames * multiplier;
-            if (finalFrames > maxCap) finalFrames = maxCap;
+            if (maxCap > 0 && finalFrames > maxCap) finalFrames = maxCap;
             (*outStream)->setBufferSizeInFrames(finalFrames);
 
             OBOE_LOGI("Oboe stream (re)opened — sampleRate=%d, channels=%d, format=%d, "
@@ -280,7 +290,8 @@ extern "C" {
 JNIEXPORT jlong JNICALL
 Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeCreate(
         JNIEnv * /*env*/, jobject /*thiz*/,
-        jint sampleRate, jint channelCount, jboolean useSafeBuffers) {
+        jint sampleRate, jint channelCount, jboolean useSafeBuffers, jint targetMs,
+        jboolean forceOpenSl) {
 
     auto *ctx = new(std::nothrow) OboeContext();
     if (!ctx) {
@@ -291,6 +302,8 @@ Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeCreate(
     ctx->sampleRate = static_cast<int32_t>(sampleRate);
     ctx->channelCount = static_cast<int32_t>(channelCount);
     ctx->safeBufferMode = (useSafeBuffers == JNI_TRUE);
+    ctx->targetMs = targetMs > 0 ? static_cast<int32_t>(targetMs) : 200;
+    ctx->forceOpenSl = (forceOpenSl == JNI_TRUE);
     ctx->actualFormat = oboe::AudioFormat::Float; // overwritten after open
     ctx->conversionBuffer = nullptr;
     ctx->conversionBufferCapacity = 0;

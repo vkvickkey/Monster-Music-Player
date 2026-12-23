@@ -40,7 +40,8 @@ import android.util.Log
 class AAudioOutputProcessor(
         sampleRate: Int,
         channelCount: Int,
-        useSafeBuffers: Boolean = false
+        useSafeBuffers: Boolean = false,
+        targetMs: Int = 200
 ) {
 
     private var nativeHandle: Long = 0L
@@ -62,7 +63,7 @@ class AAudioOutputProcessor(
         get() = nativeHandle != 0L && nativeAaudioIsRunning(nativeHandle)
 
     init {
-        nativeHandle = nativeAaudioCreate(sampleRate, channelCount, useSafeBuffers)
+        nativeHandle = nativeAaudioCreate(sampleRate, channelCount, useSafeBuffers, targetMs)
         if (nativeHandle == 0L) {
             Log.e(TAG, "nativeAaudioCreate returned 0 — check logcat for native errors")
         }
@@ -202,7 +203,8 @@ class AAudioOutputProcessor(
     private external fun nativeAaudioCreate(
             sampleRate: Int,
             channelCount: Int,
-            useSafeBuffers: Boolean
+            useSafeBuffers: Boolean,
+            targetMs: Int
     ): Long
 
     private external fun nativeAaudioStart(handle: Long): Boolean
