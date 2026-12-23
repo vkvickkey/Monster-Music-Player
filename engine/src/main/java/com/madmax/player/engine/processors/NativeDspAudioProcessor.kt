@@ -222,6 +222,17 @@ class NativeDspAudioProcessor(
     /** Dither type last sent to the native engine; -1 forces the next call through. */
     private var appliedDitherType: Int = -1
 
+    /**
+     * Crossfeed, mono and limiter values last sent to the native engine. The setters only
+     * store the new values; [syncOutputStages] sends them at the start of the next block on
+     * the audio thread, so a change never lands in the middle of one.
+     */
+    private var appliedCrossfeedEnabled = false
+    private var appliedCrossfeedLevel = Float.NaN
+    private var appliedMonoOutput = false
+    private var appliedLimiterEnabled = false
+    private var appliedLimiterCeilingDb = Float.NaN
+
     /** Sound effects (see [setBassEnhance], [setLoudness], [setClarity], [setSpatial], [setLeveler]). */
     @Volatile
     private var bassEnhanceEnabled: Boolean = false
@@ -436,6 +447,7 @@ class NativeDspAudioProcessor(
          * the NEON-accelerated native engine. All biquad states, gain coefficients, and
          * intermediate SIMD vectors are 32-bit throughout (see [dsp-engine.cpp]).
          */
+        syncOutputStages(dsp, force = false)
         if (appliedDitherType != ditherType) {
             dsp.setDitherType(ditherType)
             appliedDitherType = ditherType
@@ -783,7 +795,6 @@ class NativeDspAudioProcessor(
     fun setCrossfeed(enabled: Boolean, level: Float = crossfeedLevel) {
         crossfeedEnabled = enabled
         crossfeedLevel = level.coerceIn(0f, 1f)
-        dspProcessor?.setCrossfeed(crossfeedEnabled, crossfeedLevel)
     }
 
     /**
@@ -799,7 +810,6 @@ class NativeDspAudioProcessor(
     /** Turns mono output on or off. */
     fun setMonoOutput(enabled: Boolean) {
         monoOutput = enabled
-        dspProcessor?.setMonoOutput(enabled)
     }
 
     /**
@@ -810,7 +820,6 @@ class NativeDspAudioProcessor(
     fun setLimiter(enabled: Boolean, ceilingDb: Float = limiterCeilingDb) {
         limiterEnabled = enabled
         limiterCeilingDb = ceilingDb.coerceIn(-12f, 0f)
-        dspProcessor?.setLimiter(limiterEnabled, limiterCeilingDb)
     }
 
     /**
@@ -884,6 +893,32 @@ class NativeDspAudioProcessor(
         ditherType = if (Dither.isValidType(type)) type else Dither.DEFAULT_TYPE
     }
 
+    /**
+     * Sends crossfeed, mono and limiter values that changed since the last block (all of them
+     * when [force]). Runs on the audio thread; the native engine fades each change in.
+     */
+    private fun syncOutputStages(dsp: DspProcessor, force: Boolean) {
+        val cfEnabled = crossfeedEnabled
+        val cfLevel = crossfeedLevel
+        if (force || cfEnabled != appliedCrossfeedEnabled || cfLevel != appliedCrossfeedLevel) {
+            dsp.setCrossfeed(cfEnabled, cfLevel)
+            appliedCrossfeedEnabled = cfEnabled
+            appliedCrossfeedLevel = cfLevel
+        }
+        val mono = monoOutput
+        if (force || mono != appliedMonoOutput) {
+            dsp.setMonoOutput(mono)
+            appliedMonoOutput = mono
+        }
+        val limOn = limiterEnabled
+        val limDb = limiterCeilingDb
+        if (force || limOn != appliedLimiterEnabled || limDb != appliedLimiterCeilingDb) {
+            dsp.setLimiter(limOn, limDb)
+            appliedLimiterEnabled = limOn
+            appliedLimiterCeilingDb = limDb
+        }
+    }
+
     /** Sends [bits] to the native engine only when it differs from the last value sent. */
     private fun applyDitherBits(dsp: DspProcessor, bits: Int) {
         if (appliedDitherBits != bits) {
@@ -918,9 +953,7 @@ class NativeDspAudioProcessor(
         dsp.setBalance(pan)
         dsp.setSaturation(saturationDrive)
         dsp.setReverb(reverbMix, reverbDecay, reverbDamp, reverbSize)
-        dsp.setCrossfeed(crossfeedEnabled, crossfeedLevel)
-        dsp.setMonoOutput(monoOutput)
-        dsp.setLimiter(limiterEnabled, limiterCeilingDb)
+        syncOutputStages(dsp, force = true)
         dsp.setBassEnhance(bassEnhanceEnabled, bassEnhanceAmount, bassEnhanceCutoffHz)
         dsp.setLoudness(loudnessEnabled, loudnessLevel)
         dsp.setClarity(clarityEnabled, clarityAmount)

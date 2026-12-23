@@ -966,7 +966,28 @@ static void updateCrossfeed(DspContext *ctx) {
  * 0.3 ms and mixed in at [DspContext::crossfeedGain]; the sum is scaled back so overall
  * loudness stays about the same.
  */
+/** Per-sample step for a 20 ms on/off glide; mirrors Kotlin `core.dsp.StageRamp.step`. */
+static inline float stageRampStep(const DspContext *ctx) {
+    const int sr = ctx->sampleRate > 0 ? ctx->sampleRate : 48000;
+    return 1.f / (static_cast<float>(sr) * 0.020f);
+}
+
+/** Moves [current] toward [target] by at most [step]; mirrors `StageRamp.advance`. */
+static inline float stageRampAdvance(float current, float target, float step) {
+    if (current < target) return fminf(current + step, target);
+    if (current > target) return fmaxf(current - step, target);
+    return current;
+}
+
+/** Crossfeed is heard only while it is on and mono output is off. */
+static inline float crossfeedTarget(const DspContext *ctx) {
+    return (ctx->crossfeedEnabled && !ctx->monoOutput) ? 1.f : 0.f;
+}
+
 static void applyCrossfeed(float *__restrict buf, int numFrames, DspContext *ctx) {
+    const float target = crossfeedTarget(ctx);
+    const float step = stageRampStep(ctx);
+    float mix = ctx->crossfeedMix;
     const double k = ctx->crossfeedLpCoeff;
     const float gain = ctx->crossfeedGain;
     const float norm = ctx->crossfeedNorm;
@@ -983,10 +1004,14 @@ static void applyCrossfeed(float *__restrict buf, int numFrames, DspContext *ctx
         ctx->crossfeedDelayL[pos] = static_cast<float>(lpL);
         ctx->crossfeedDelayR[pos] = static_cast<float>(lpR);
         const int readPos = (pos - delay) & mask;
-        buf[2 * i] = (l + gain * ctx->crossfeedDelayR[readPos]) * norm;
-        buf[2 * i + 1] = (r + gain * ctx->crossfeedDelayL[readPos]) * norm;
+        const float wetL = (l + gain * ctx->crossfeedDelayR[readPos]) * norm;
+        const float wetR = (r + gain * ctx->crossfeedDelayL[readPos]) * norm;
+        mix = stageRampAdvance(mix, target, step);
+        buf[2 * i] = l + (wetL - l) * mix;
+        buf[2 * i + 1] = r + (wetR - r) * mix;
         pos = (pos + 1) & mask;
     }
+    ctx->crossfeedMix = mix;
     ctx->crossfeedLpL = lpL;
     ctx->crossfeedLpR = lpR;
     ctx->crossfeedDelayPos = pos;
@@ -1012,12 +1037,19 @@ static int countOverFullScale(const float *__restrict buf, int numSamples) {
 }
 
 /** Sums left and right into both channels: L = R = (L + R) / 2. */
-static void applyMonoMix(float *__restrict buf, int numFrames) {
+static void applyMonoMix(float *__restrict buf, int numFrames, DspContext *ctx) {
+    const float target = ctx->monoOutput ? 1.f : 0.f;
+    const float step = stageRampStep(ctx);
+    float mix = ctx->monoMix;
     for (int i = 0; i < numFrames; ++i) {
-        const float m = 0.5f * (buf[2 * i] + buf[2 * i + 1]);
-        buf[2 * i] = m;
-        buf[2 * i + 1] = m;
+        const float l = buf[2 * i];
+        const float r = buf[2 * i + 1];
+        const float m = 0.5f * (l + r);
+        mix = stageRampAdvance(mix, target, step);
+        buf[2 * i] = l + (m - l) * mix;
+        buf[2 * i + 1] = r + (m - r) * mix;
     }
+    ctx->monoMix = mix;
 }
 
 /**
@@ -1025,6 +1057,18 @@ static void applyMonoMix(float *__restrict buf, int numFrames) {
  * stereo image does not shift. A final clamp guarantees no sample ever exceeds the ceiling.
  */
 static void applyLimiter(float *__restrict buf, int numFrames, int ch, DspContext *ctx) {
+    if (!ctx->limiterEnabled) {
+        /* Turned off while reducing gain: glide the gain back to 1 over 20 ms, then stop. */
+        const float step = stageRampStep(ctx);
+        float g = ctx->limiterGain;
+        for (int i = 0; i < numFrames; ++i) {
+            g = stageRampAdvance(g, 1.f, step);
+            for (int c = 0; c < ch; ++c) buf[i * ch + c] *= g;
+        }
+        ctx->limiterGain = g;
+        if (g >= 1.f) ctx->limiterReleasing = false;
+        return;
+    }
     const float ceiling = ctx->limiterCeiling;
     const float rel = ctx->limiterReleaseCoeff;
     float g = ctx->limiterGain;
@@ -1852,6 +1896,7 @@ Java_com_madmax_player_engine_processors_DspProcessor_nativeDspCreate(
 
     /** Crossfeed starts off at a moderate level. */
     ctx->crossfeedEnabled = false;
+    ctx->crossfeedMix = 0.f;
     ctx->crossfeedGain = 0.3f;
     ctx->crossfeedNorm = 1.0f / 1.3f;
     updateCrossfeed(ctx);
@@ -1865,7 +1910,9 @@ Java_com_madmax_player_engine_processors_DspProcessor_nativeDspCreate(
 
     /** Output stages: mono, limiter and dither all start off. */
     ctx->monoOutput = false;
+    ctx->monoMix = 0.f;
     ctx->limiterEnabled = false;
+    ctx->limiterReleasing = false;
     ctx->limiterCeiling = kDspLimiterDefaultCeiling;
     ctx->limiterGain = 1.0f;
     updateLimiterRelease(ctx);
@@ -1991,6 +2038,9 @@ Java_com_madmax_player_engine_processors_DspProcessor_nativeDspConfigure(
         ctx->eqTargetCoeffs[b] = identityBiquad();
     }
     ctx->limiterGain = 1.0f;
+    ctx->limiterReleasing = false;
+    ctx->crossfeedMix = crossfeedTarget(ctx);
+    ctx->monoMix = ctx->monoOutput ? 1.f : 0.f;
     updateLimiterRelease(ctx);
     updateCrossfeed(ctx);
     const BiquadCoeffs bass = computeLowShelf(bassShelfHzFor(ctx), 0.f, ctx->sampleRate);
@@ -2569,13 +2619,13 @@ Java_com_madmax_player_engine_processors_DspProcessor_nativeDspProcessAudio(
     }
 
     /** Stage 6b: Headphone crossfeed (stereo only, skipped when mono output is on). */
-    if (ch == 2 && ctx->crossfeedEnabled && !ctx->monoOutput) {
+    if (ch == 2 && (crossfeedTarget(ctx) > 0.f || ctx->crossfeedMix > 0.f)) {
         applyCrossfeed(buf, numFrames, ctx);
     }
 
     /** Stage 7: Mono mix (stereo only). */
-    if (ch == 2 && ctx->monoOutput) {
-        applyMonoMix(buf, numFrames);
+    if (ch == 2 && (ctx->monoOutput || ctx->monoMix > 0.f)) {
+        applyMonoMix(buf, numFrames, ctx);
     }
 
     /* Meters: level after all effects, and how many samples would clip without the limiter. */
@@ -2586,7 +2636,7 @@ Java_com_madmax_player_engine_processors_DspProcessor_nativeDspProcessAudio(
     }
 
     /** Stage 8: Output peak limiter, so preamp and EQ boosts can be used without clipping. */
-    if (ctx->limiterEnabled) {
+    if (ctx->limiterEnabled || ctx->limiterReleasing) {
         applyLimiter(buf, numFrames, ch, ctx);
         if (ctx->limiterGain < ctx->meterLimiterMin) ctx->meterLimiterMin = ctx->limiterGain;
     }
@@ -2832,10 +2882,14 @@ Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetLimiter(
     if (!ctx) return;
     const float db = fmaxf(-12.f, fminf(0.f, static_cast<float>(ceilingDb)));
     ctx->limiterCeiling = powf(10.f, db / 20.f);
-    if (enabled == JNI_TRUE && !ctx->limiterEnabled) {
-        ctx->limiterGain = 1.0f;
+    const bool on = (enabled == JNI_TRUE);
+    if (on) {
+        if (!ctx->limiterEnabled && !ctx->limiterReleasing) ctx->limiterGain = 1.0f;
+        ctx->limiterReleasing = false;
+    } else if (ctx->limiterEnabled) {
+        ctx->limiterReleasing = ctx->limiterGain < 1.0f;
     }
-    ctx->limiterEnabled = (enabled == JNI_TRUE);
+    ctx->limiterEnabled = on;
 }
 
 /**

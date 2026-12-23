@@ -410,6 +410,9 @@ struct DspContext {
      */
     bool crossfeedEnabled;
 
+    /** How much of the crossfed signal is heard (0..1); glides over 20 ms when switched. */
+    float crossfeedMix;
+
     /** Level of the crossed signal (linear, 0..0.5) and the matching loudness compensation. */
     float crossfeedGain;
     float crossfeedNorm;
@@ -428,8 +431,14 @@ struct DspContext {
     /** When true the stereo output is summed to mono (L = R = (L + R) / 2). */
     bool monoOutput;
 
+    /** How much of the mono sum is heard (0..1); glides over 20 ms when switched. */
+    float monoMix;
+
     /** When true the output peak limiter runs; it stops boosted audio from clipping. */
     bool limiterEnabled;
+
+    /** True after the limiter was turned off while reducing gain: its gain glides back to 1 first. */
+    bool limiterReleasing;
 
     /** Limiter ceiling as a linear peak value in (0, 1]. */
     float limiterCeiling;
