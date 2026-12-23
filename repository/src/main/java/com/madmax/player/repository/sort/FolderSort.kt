@@ -10,8 +10,8 @@ object FolderSort {
     fun List<Folder>.sorted(): List<Folder> {
         return when (FoldersPreferences.getSortStyle()) {
             CommonPreferencesConstants.BY_NAME -> when (FoldersPreferences.getSortOrder()) {
-                CommonPreferencesConstants.ASCENDING -> sortedBy { it.name.lowercase() }
-                CommonPreferencesConstants.DESCENDING -> sortedByDescending { it.name.lowercase() }
+                CommonPreferencesConstants.ASCENDING -> sortedWith(NaturalSort.by(true) { it.name })
+                CommonPreferencesConstants.DESCENDING -> sortedWith(NaturalSort.by(false) { it.name })
                 else -> this
             }
             CommonPreferencesConstants.BY_NUMBER_OF_SONGS -> when (FoldersPreferences.getSortOrder()) {
@@ -20,8 +20,8 @@ object FolderSort {
                 else -> this
             }
             CommonPreferencesConstants.BY_PATH -> when (FoldersPreferences.getSortOrder()) {
-                CommonPreferencesConstants.ASCENDING -> sortedBy { it.path.lowercase() }
-                CommonPreferencesConstants.DESCENDING -> sortedByDescending { it.path.lowercase() }
+                CommonPreferencesConstants.ASCENDING -> sortedWith(NaturalSort.by(true) { it.path })
+                CommonPreferencesConstants.DESCENDING -> sortedWith(NaturalSort.by(false) { it.path })
                 else -> this
             }
             else -> this

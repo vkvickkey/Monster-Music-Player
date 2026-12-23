@@ -107,4 +107,12 @@
     <!-- OpenSL ES output -->
     <string name="opensl_es" translatable="false">OpenSL ES</string>
     <string name="opensl_es_desc">Android\'s older audio path, through Oboe. Try it if the other outputs crackle or are silent on your phone.</string>
+
+    <!-- Mixes -->
+    <string name="mix_size">Mix size</string>
+    <string name="mix_size_summary">Songs per mix. Mixes use only songs in your library, without repeats; Recommended uses songs you have played.</string>
+    <string name="mix_size_songs">%1$d songs</string>
+
+    <!-- Folder hierarchy sort -->
+    <string name="number_of_songs_folders">Number of songs (folders)</string>
 </resources>

@@ -12,8 +12,8 @@ object FolderHierarchySort {
     fun List<Folder>.sortedHierarchy(): List<Folder> {
         return when (FolderHierarchyPreferences.getSortStyle()) {
             CommonPreferencesConstants.BY_NAME -> when (FolderHierarchyPreferences.getSortOrder()) {
-                CommonPreferencesConstants.ASCENDING -> sortedBy { it.name.lowercase() }
-                CommonPreferencesConstants.DESCENDING -> sortedByDescending { it.name.lowercase() }
+                CommonPreferencesConstants.ASCENDING -> sortedWith(NaturalSort.by(true) { it.name })
+                CommonPreferencesConstants.DESCENDING -> sortedWith(NaturalSort.by(false) { it.name })
                 else -> this
             }
             CommonPreferencesConstants.BY_NUMBER_OF_SONGS -> when (FolderHierarchyPreferences.getSortOrder()) {
@@ -22,8 +22,8 @@ object FolderHierarchySort {
                 else -> this
             }
             CommonPreferencesConstants.BY_PATH -> when (FolderHierarchyPreferences.getSortOrder()) {
-                CommonPreferencesConstants.ASCENDING -> sortedBy { it.path.lowercase() }
-                CommonPreferencesConstants.DESCENDING -> sortedByDescending { it.path.lowercase() }
+                CommonPreferencesConstants.ASCENDING -> sortedWith(NaturalSort.by(true) { it.path })
+                CommonPreferencesConstants.DESCENDING -> sortedWith(NaturalSort.by(false) { it.path })
                 else -> this
             }
             else -> this
@@ -33,23 +33,25 @@ object FolderHierarchySort {
     fun List<Audio>.sortedHierarchySongs(): List<Audio> {
         return when (FolderHierarchyPreferences.getSortStyle()) {
             CommonPreferencesConstants.BY_NAME -> when (FolderHierarchyPreferences.getSortOrder()) {
-                CommonPreferencesConstants.ASCENDING -> sortedBy { it.title?.lowercase() ?: "" }
-                CommonPreferencesConstants.DESCENDING -> sortedByDescending { it.title?.lowercase() ?: "" }
+                CommonPreferencesConstants.ASCENDING -> sortedWith(NaturalSort.by(true) { it.title })
+                CommonPreferencesConstants.DESCENDING -> sortedWith(NaturalSort.by(false) { it.title })
                 else -> this
             }
             CommonPreferencesConstants.BY_PATH -> when (FolderHierarchyPreferences.getSortOrder()) {
-                CommonPreferencesConstants.ASCENDING -> sortedBy { it.uri.lowercase() }
-                CommonPreferencesConstants.DESCENDING -> sortedByDescending { it.uri.lowercase() }
+                CommonPreferencesConstants.ASCENDING -> sortedWith(NaturalSort.by(true) { it.uri })
+                CommonPreferencesConstants.DESCENDING -> sortedWith(NaturalSort.by(false) { it.uri })
                 else -> this
             }
-            else -> sortedBy { it.title?.lowercase() ?: "" }
+            // "Number of songs" orders the folders; the songs below them go by name, same direction.
+            else -> sortedWith(NaturalSort.by(
+                    FolderHierarchyPreferences.getSortOrder() != CommonPreferencesConstants.DESCENDING) { it.title })
         }
     }
 
     fun TextView.setCurrentSortStyle() {
         text = when (FolderHierarchyPreferences.getSortStyle()) {
             CommonPreferencesConstants.BY_NAME -> context.getString(R.string.name)
-            CommonPreferencesConstants.BY_NUMBER_OF_SONGS -> context.getString(R.string.number_of_songs)
+            CommonPreferencesConstants.BY_NUMBER_OF_SONGS -> context.getString(R.string.number_of_songs_folders)
             CommonPreferencesConstants.BY_PATH -> context.getString(R.string.path)
             else -> context.getString(R.string.unknown)
         }
