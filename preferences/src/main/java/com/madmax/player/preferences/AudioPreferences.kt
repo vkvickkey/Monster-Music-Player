@@ -48,8 +48,8 @@ object AudioPreferences {
     const val RESAMPLER_QUALITY = "resampler_quality"
     const val RESAMPLER_CUTOFF = "resampler_cutoff"
 
-    /** Default resampler passband edge: 95% of the lower Nyquist frequency. */
-    const val DEFAULT_RESAMPLER_CUTOFF = 0.95f
+    /** Default resampler passband edge: 97% of the lower Nyquist frequency (Poweramp build-893 match). */
+    const val DEFAULT_RESAMPLER_CUTOFF = 0.97f
 
     /**
      * Resampler quality levels. The native resampler maps them to stopband attenuation:
@@ -370,7 +370,7 @@ object AudioPreferences {
     }
 
     fun getResamplerQuality(): Int {
-        return SharedPreferences.getSharedPreferences().getInt(RESAMPLER_QUALITY, RESAMPLER_QUALITY_STANDARD)
+        return SharedPreferences.getSharedPreferences().getInt(RESAMPLER_QUALITY, RESAMPLER_QUALITY_HIGH)
     }
 
     /** Passband edge as a fraction of the lower Nyquist frequency, 0.80..0.995. */

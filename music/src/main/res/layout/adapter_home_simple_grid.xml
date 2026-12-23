@@ -15,10 +15,11 @@
         android:layout_width="@dimen/icon_size_50"
         android:layout_height="@dimen/icon_size_50"
         android:layout_gravity="center_horizontal"
-        android:padding="@dimen/padding_8"
+        android:padding="@dimen/padding_10"
         android:src="@drawable/ic_song"
-        app:highlightMode="outline"
-        app:useAccentColor="true"
+        app:highlightMode="soft_accent"
+        app:highlightStrokeWidth="0.75dp"
+        app:useAccentColor="false"
         app:tintType="accent" />
 
     <com.madmax.player.decorations.typeface.TypeFaceTextView

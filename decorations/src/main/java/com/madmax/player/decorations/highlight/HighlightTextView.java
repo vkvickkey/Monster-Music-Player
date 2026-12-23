@@ -57,6 +57,7 @@ public class HighlightTextView extends TypeFaceTextView {
     public static final int MODE_FLAT = HighlightViewDelegate.MODE_FLAT;
     public static final int MODE_OUTLINE = HighlightViewDelegate.MODE_OUTLINE;
     public static final int MODE_BOTH = HighlightViewDelegate.MODE_BOTH;
+    public static final int MODE_SOFT_ACCENT = HighlightViewDelegate.MODE_SOFT_ACCENT;
 
     private static final float DEFAULT_STROKE_DP = 0.5f;
     
@@ -157,6 +158,7 @@ public class HighlightTextView extends TypeFaceTextView {
         int mode = delegate.getHighlightMode();
         boolean needsStroke = mode == MODE_OUTLINE
                 || mode == MODE_BOTH
+                || mode == MODE_SOFT_ACCENT
                 || (mode == MODE_AUTO && AccessibilityPreferences.INSTANCE.isHighlightStroke());
 
         if (animate) {
@@ -179,6 +181,7 @@ public class HighlightTextView extends TypeFaceTextView {
                     backgroundDrawable.setStroke(delegate.getStrokeWidthPx(), targetStroke);
                     break;
                 case MODE_BOTH:
+                case MODE_SOFT_ACCENT:
                     backgroundDrawable.setFillColor(ColorStateList.valueOf(targetFill));
                     backgroundDrawable.setStroke(delegate.getStrokeWidthPx(), targetStroke);
                     break;

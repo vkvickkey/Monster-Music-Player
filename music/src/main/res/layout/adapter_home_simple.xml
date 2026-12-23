@@ -4,29 +4,43 @@
     android:id="@+id/container"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="horizontal">
+    android:orientation="vertical">
 
-    <com.madmax.player.decorations.highlight.HighlightIcon
-        android:id="@+id/icon"
-        android:layout_width="@dimen/icon_size_50"
-        android:layout_height="@dimen/icon_size_50"
-        android:layout_gravity="center_vertical"
-        android:padding="@dimen/padding_12"
-        android:src="@drawable/ic_song"
-        app:highlightMode="flat"
-        app:tintType="accent"
-        app:useAccentColor="false" />
-
-    <com.madmax.player.decorations.typeface.TypeFaceTextView
-        android:id="@+id/title"
-        android:layout_width="0dp"
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="center_vertical"
-        android:layout_marginStart="@dimen/padding_15"
-        android:layout_weight="1"
-        android:textSize="@dimen/text_size_16"
-        app:appFontStyle="bold"
-        app:textColorStyle="primary" />
+        android:orientation="horizontal"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="8dp">
 
+        <com.madmax.player.decorations.highlight.HighlightIcon
+            android:id="@+id/icon"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_gravity="center_vertical"
+            android:padding="11dp"
+            android:src="@drawable/ic_song"
+            app:highlightMode="soft_accent"
+            app:highlightStrokeWidth="0.75dp"
+            app:tintType="accent"
+            app:useAccentColor="false" />
+
+        <com.madmax.player.decorations.typeface.TypeFaceTextView
+            android:id="@+id/title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_vertical"
+            android:layout_marginStart="16dp"
+            android:layout_weight="1"
+            android:textSize="@dimen/text_size_16"
+            app:appFontStyle="medium"
+            app:textColorStyle="primary" />
+
+    </LinearLayout>
+
+    <com.madmax.player.decorations.theme.ThemeDivider
+        android:layout_width="match_parent"
+        android:layout_height="1px"
+        android:layout_marginStart="76dp" />
 
 </com.madmax.player.decorations.ripple.DynamicRippleLinearLayout>

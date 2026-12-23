@@ -12,9 +12,11 @@ import com.madmax.player.decorations.popups.PopupMenuItem
 import com.madmax.player.decorations.popups.SharedScrollViewPopup
 import com.madmax.player.decorations.seekbars.MadMaxSeekbar
 import com.madmax.player.decorations.toggles.MadMaxSwitch
+import com.madmax.player.dialogs.app.AudioPipelineDialog.Companion.showAudioPipeline
 import com.madmax.player.enums.PreferenceType
 import com.madmax.player.models.Preference
 import com.madmax.player.models.SeekbarState
+import com.madmax.player.ui.preferences.sub.AudioSubPanel
 import com.madmax.player.manager.TrackPositionStore
 import com.madmax.player.engine.output.AudioAutoConfigurator
 import com.madmax.player.engine.output.AudioCapabilityProbe
@@ -32,7 +34,49 @@ import java.util.function.Supplier
  * Kept in its own file to keep BasePreferenceFragment small; as an extension it reaches the
  * fragment's protected helpers through the `panel…` bridges declared there.
  */
-internal fun BasePreferenceFragment.buildEnginePanel(): List<Preference> {
+internal fun BasePreferenceFragment.buildEnginePanel(): List<Preference> = buildEngineSection(null)
+
+/**
+ * Builds either the Poweramp-style top-level Audio menu (`section == "root"`),
+ * one dedicated tap-in sub-screen (`"fade"`, `"rg"`, `"focus"`, `"tone"`, `"resampler"`,
+ * `"dvc"`, `"output"`, `"decoder"`, `"visualizer"`, `"headset"`, `"playback"`),
+ * or the complete flat list (`section == null`, used by Preference Search).
+ */
+internal fun BasePreferenceFragment.buildEngineSection(section: String?): List<Preference> {
+    if (section == "root") {
+        fun navRow(title: Int, summary: Int, icon: Int, target: String) = Preference(
+                title = title,
+                summary = summary,
+                icon = icon,
+                type = PreferenceType.PANEL,
+                onPreferenceAction = { _, _ ->
+                    openFragment(AudioSubPanel.newInstance(target), AudioSubPanel.tagFor(target))
+                }
+        )
+        return listOf(
+                Preference(
+                        title = R.string.audio_info,
+                        summary = R.string.pa_menu_audio_info_summary,
+                        icon = R.drawable.ic_equalizer_16dp,
+                        type = PreferenceType.NORMAL,
+                        onPreferenceAction = { _, _ ->
+                            childFragmentManager.showAudioPipeline()
+                        }
+                ),
+                navRow(R.string.crossfade, R.string.pa_menu_fade_summary, R.drawable.ic_join_right, AudioSubPanel.SECTION_FADE),
+                navRow(R.string.replay_gain, R.string.pa_menu_rg_summary, R.drawable.ic_volume_up, AudioSubPanel.SECTION_RG),
+                navRow(R.string.audio_focus, R.string.pa_menu_focus_summary, R.drawable.ic_volume_up, AudioSubPanel.SECTION_FOCUS),
+                navRow(R.string.pa_section_eq_tone, R.string.pa_menu_tone_summary, R.drawable.ic_equalizer_16dp, AudioSubPanel.SECTION_TONE),
+                navRow(R.string.resampler_quality, R.string.pa_menu_resampler_summary, R.drawable.ic_waves, AudioSubPanel.SECTION_RESAMPLER),
+                navRow(R.string.dvc, R.string.pa_menu_dvc_summary, R.drawable.ic_volume_up, AudioSubPanel.SECTION_DVC),
+                navRow(R.string.output, R.string.pa_menu_output_summary, R.drawable.ic_speaker, AudioSubPanel.SECTION_OUTPUT),
+                navRow(R.string.decoder, R.string.pa_menu_decoder_summary, R.drawable.ic_memory, AudioSubPanel.SECTION_DECODER),
+                navRow(R.string.visualizer, R.string.pa_menu_visualizer_summary, R.drawable.ic_graphic_eq, AudioSubPanel.SECTION_VISUALIZER),
+                navRow(R.string.pa_section_headset_bt, R.string.pa_menu_headset_summary, R.drawable.ic_headset, AudioSubPanel.SECTION_HEADSET),
+                navRow(R.string.pa_section_playback_tweaks, R.string.pa_menu_playback_summary, R.drawable.ic_settings, AudioSubPanel.SECTION_PLAYBACK)
+        )
+    }
+
     val preferences = mutableListOf<Preference>()
 
     val decoderHeader = Preference(type = PreferenceType.SUB_HEADER, title = R.string.decoder)
@@ -955,99 +999,125 @@ internal fun BasePreferenceFragment.buildEnginePanel(): List<Preference> {
             }
     )
 
-    preferences.add(decoderHeader)
-    preferences.add(currentDecoder)
-    preferences.add(fallbackToSWToggle)
-    preferences.add(outputHeader)
-    preferences.add(sinkPopup)
-    preferences.add(outputBufferPopup)
-    // MadMax's own USB DAC driver: shown in every build (was debug-only), labelled experimental.
-    preferences.add(usbDacControl)
-    preferences.add(usbBitDepthPopup)
-    preferences.add(choicePopup(R.string.usb_volume_mode, R.string.usb_volume_mode_summary, UsbQuirks.VOLUME_MODES,
-            {
-                getString(when (it) {
-                    UsbQuirks.VOLUME_SOFTWARE -> R.string.usb_volume_software
-                    UsbQuirks.VOLUME_FIXED -> R.string.usb_volume_fixed
-                    else -> R.string.usb_volume_hardware
-                })
-            },
-            AudioPreferences::getUsbVolumeMode, AudioPreferences::setUsbVolumeMode))
-    preferences.add(choicePopup(R.string.usb_warmup, R.string.usb_warmup_summary, UsbQuirks.WARMUP_CHOICES_MS,
-            { if (it == 0) getString(R.string.off) else getString(R.string.usb_warmup_value, it) },
-            AudioPreferences::getUsbWarmupMs, AudioPreferences::setUsbWarmupMs))
-    preferences.add(toggleRow(R.string.usb_full_speed, R.string.usb_full_speed_summary,
-            AudioPreferences::isUsbFullSpeedCompat, AudioPreferences::setUsbFullSpeedCompat))
-    preferences.add(toggleRow(R.string.usb_reset_volume, R.string.usb_reset_volume_summary,
-            AudioPreferences::isUsbResetVolumeOnRelease, AudioPreferences::setUsbResetVolumeOnRelease))
-    preferences.add(dsdOutputPopup)
-    preferences.add(dsdPcmRatePopup)
-    preferences.add(dsdRemasterPopup)
-    preferences.add(hiresToggle)
-    preferences.add(sampleRateHeader)
-    preferences.add(autoConfigureAction)
-    preferences.add(autoConfigureNewOutputsToggle)
-    preferences.add(outputSampleRatePopup)
-    preferences.add(allowedRatesPopup)
-    preferences.add(baseRateToggle)
-    preferences.add(gaplessRateSwitchToggle)
-    // Shown on every version: the platform bit-perfect mixer needs Android 14+, but MadMax's
-    // USB driver (and DoP over it) is bit-perfect on any version.
-    preferences.add(bitPerfectToggle)
-    preferences.add(audioQualityHeader)
-    preferences.add(resamplerQualityPopup)
-    preferences.add(resamplerCutoffPopup)
-    preferences.add(ditherToggle)
-    preferences.add(ditherTypePopup)
-    preferences.add(limiterToggle)
-    preferences.add(crossfeedToggle)
-    preferences.add(monoToggle)
-    preferences.add(perOutputProfilesToggle)
-    preferences.add(perOutputForgetPopup)
-    preferences.add(toneHeader)
-    preferences.add(bassFrequencyPopup)
-    preferences.add(trebleFrequencyPopup)
-    preferences.addAll(toneQRows())
-    preferences.addAll(equalizerExtraRows())
-    preferences.add(crossfadeHeader)
-    preferences.add(crossfadeToggle)
-    preferences.add(crossfadeDurationSlider)
-    preferences.add(crossfadeManualSkipToggle)
-    preferences.add(manualCrossfadeRow())
-    preferences.addAll(fadeRows())
-    preferences.add(visualizerHeader)
-    preferences.add(fftResolutionPopup)
-    preferences.add(visualizerDelayRow())
-    preferences.add(playbackHeader)
-    preferences.add(stereoDownmixing)
-    preferences.add(gaplessToggle)
-    preferences.add(skipSilenceToggle)
-    preferences.addAll(playbackTimingRows())
-    preferences.add(rememberTrackPositionPopup)
-    preferences.add(resumeRewindPopup)
-    preferences.add(clearTrackPositions)
-    preferences.add(resumeOnHeadsetToggle)
-    preferences.add(resumeOnBluetoothToggle)
-    preferences.add(pauseOnUsbConnectionToggle)
-    preferences.addAll(resumeRows())
-    preferences.addAll(scrobbleRows())
-    preferences.addAll(streamRows())
-    preferences.addAll(notificationRows())
-    preferences.addAll(audioFocusRows())
-    preferences.addAll(dvcRows())
-    preferences.add(headsetButtonsHeader)
-    preferences.add(headsetButtonActionsToggle)
-    preferences.add(headsetDoublePressPopup)
-    preferences.add(headsetTriplePressPopup)
-    preferences.add(headsetLongPressPopup)
-    preferences.add(headsetPressWindowPopup)
-    preferences.addAll(headsetExtraRows())
-    preferences.add(replayGainHeader)
-    preferences.add(autoReplayGainToggle)
-    preferences.add(replayGainMode)
-    preferences.add(replayGainPreamp)
-    preferences.add(replayGainUntagged)
-    preferences.add(replayGainPeakProtection)
+    fun addIf(match: String, block: () -> Unit) {
+        if (section == null || section == match) block()
+    }
+
+    addIf(AudioSubPanel.SECTION_DECODER) {
+        if (section == null) preferences.add(decoderHeader)
+        preferences.add(currentDecoder)
+        preferences.add(fallbackToSWToggle)
+    }
+    addIf(AudioSubPanel.SECTION_OUTPUT) {
+        if (section == null) preferences.add(outputHeader)
+        preferences.add(sinkPopup)
+        preferences.add(outputBufferPopup)
+        // MadMax's own USB DAC driver: shown in every build (was debug-only), labelled experimental.
+        preferences.add(usbDacControl)
+        preferences.add(usbBitDepthPopup)
+        preferences.add(choicePopup(R.string.usb_volume_mode, R.string.usb_volume_mode_summary, UsbQuirks.VOLUME_MODES,
+                {
+                    getString(when (it) {
+                        UsbQuirks.VOLUME_SOFTWARE -> R.string.usb_volume_software
+                        UsbQuirks.VOLUME_FIXED -> R.string.usb_volume_fixed
+                        else -> R.string.usb_volume_hardware
+                    })
+                },
+                AudioPreferences::getUsbVolumeMode, AudioPreferences::setUsbVolumeMode))
+        preferences.add(choicePopup(R.string.usb_warmup, R.string.usb_warmup_summary, UsbQuirks.WARMUP_CHOICES_MS,
+                { if (it == 0) getString(R.string.off) else getString(R.string.usb_warmup_value, it) },
+                AudioPreferences::getUsbWarmupMs, AudioPreferences::setUsbWarmupMs))
+        preferences.add(toggleRow(R.string.usb_full_speed, R.string.usb_full_speed_summary,
+                AudioPreferences::isUsbFullSpeedCompat, AudioPreferences::setUsbFullSpeedCompat))
+        preferences.add(toggleRow(R.string.usb_reset_volume, R.string.usb_reset_volume_summary,
+                AudioPreferences::isUsbResetVolumeOnRelease, AudioPreferences::setUsbResetVolumeOnRelease))
+        preferences.add(dsdOutputPopup)
+        preferences.add(dsdPcmRatePopup)
+        preferences.add(dsdRemasterPopup)
+        preferences.add(hiresToggle)
+        preferences.add(sampleRateHeader)
+        preferences.add(autoConfigureAction)
+        preferences.add(autoConfigureNewOutputsToggle)
+        preferences.add(outputSampleRatePopup)
+        preferences.add(allowedRatesPopup)
+        preferences.add(baseRateToggle)
+        preferences.add(gaplessRateSwitchToggle)
+        // Shown on every version: the platform bit-perfect mixer needs Android 14+, but MadMax's
+        // USB driver (and DoP over it) is bit-perfect on any version.
+        preferences.add(bitPerfectToggle)
+        preferences.add(perOutputProfilesToggle)
+        preferences.add(perOutputForgetPopup)
+    }
+    addIf(AudioSubPanel.SECTION_RESAMPLER) {
+        if (section == null) preferences.add(audioQualityHeader)
+        preferences.add(resamplerQualityPopup)
+        preferences.add(resamplerCutoffPopup)
+        preferences.add(ditherToggle)
+        preferences.add(ditherTypePopup)
+    }
+    addIf(AudioSubPanel.SECTION_TONE) {
+        preferences.add(limiterToggle)
+        preferences.add(crossfeedToggle)
+        preferences.add(monoToggle)
+        if (section == null) preferences.add(toneHeader)
+        preferences.add(bassFrequencyPopup)
+        preferences.add(trebleFrequencyPopup)
+        preferences.addAll(toneQRows())
+        preferences.addAll(equalizerExtraRows())
+    }
+    addIf(AudioSubPanel.SECTION_FADE) {
+        if (section == null) preferences.add(crossfadeHeader)
+        preferences.add(gaplessToggle)
+        preferences.add(skipSilenceToggle)
+        preferences.addAll(playbackTimingRows())
+        preferences.add(crossfadeToggle)
+        preferences.add(crossfadeDurationSlider)
+        preferences.add(crossfadeManualSkipToggle)
+        preferences.add(manualCrossfadeRow())
+        preferences.addAll(fadeRows())
+    }
+    addIf(AudioSubPanel.SECTION_VISUALIZER) {
+        if (section == null) preferences.add(visualizerHeader)
+        preferences.add(fftResolutionPopup)
+        preferences.add(visualizerDelayRow())
+    }
+    addIf(AudioSubPanel.SECTION_PLAYBACK) {
+        if (section == null) preferences.add(playbackHeader)
+        preferences.add(stereoDownmixing)
+        preferences.add(rememberTrackPositionPopup)
+        preferences.add(resumeRewindPopup)
+        preferences.add(clearTrackPositions)
+        preferences.addAll(resumeRows())
+        preferences.addAll(scrobbleRows())
+        preferences.addAll(streamRows())
+        preferences.addAll(notificationRows())
+    }
+    addIf(AudioSubPanel.SECTION_FOCUS) {
+        preferences.addAll(audioFocusRows())
+    }
+    addIf(AudioSubPanel.SECTION_DVC) {
+        preferences.addAll(dvcRows())
+    }
+    addIf(AudioSubPanel.SECTION_HEADSET) {
+        preferences.add(resumeOnHeadsetToggle)
+        preferences.add(resumeOnBluetoothToggle)
+        preferences.add(pauseOnUsbConnectionToggle)
+        preferences.add(headsetButtonsHeader)
+        preferences.add(headsetButtonActionsToggle)
+        preferences.add(headsetDoublePressPopup)
+        preferences.add(headsetTriplePressPopup)
+        preferences.add(headsetLongPressPopup)
+        preferences.add(headsetPressWindowPopup)
+        preferences.addAll(headsetExtraRows())
+    }
+    addIf(AudioSubPanel.SECTION_RG) {
+        if (section == null) preferences.add(replayGainHeader)
+        preferences.add(autoReplayGainToggle)
+        preferences.add(replayGainMode)
+        preferences.add(replayGainPreamp)
+        preferences.add(replayGainUntagged)
+        preferences.add(replayGainPeakProtection)
+    }
 
     return preferences
 }

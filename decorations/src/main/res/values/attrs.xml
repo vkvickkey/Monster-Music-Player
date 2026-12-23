@@ -455,6 +455,7 @@
             <enum name="flat" value="0" />
             <enum name="outline" value="1" />
             <enum name="both" value="2" />
+            <enum name="soft_accent" value="3" />
         </attr>
         <attr name="highlightCustomColor" format="color|reference" />
         <attr name="highlightStrokeWidth" format="dimension" />

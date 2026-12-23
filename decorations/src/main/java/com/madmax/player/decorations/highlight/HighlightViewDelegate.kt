@@ -53,6 +53,10 @@ class HighlightViewDelegate(var strokeWidthPx: Float = 0f) {
      */
     @ColorInt
     fun resolveFillColor(): Int {
+        if (highlightMode == MODE_SOFT_ACCENT) {
+            val base = if (useCustomColor) customColor else ThemeManager.accent.primaryAccentColor
+            return Color.argb(46, Color.red(base), Color.green(base), Color.blue(base))
+        }
         if (useAccentColor) return ThemeManager.accent.primaryAccentColor
         return if (useCustomColor) customColor
         else ThemeManager.theme.viewGroupTheme.highlightColor
@@ -64,6 +68,10 @@ class HighlightViewDelegate(var strokeWidthPx: Float = 0f) {
      */
     @ColorInt
     fun resolveStrokeColor(): Int {
+        if (highlightMode == MODE_SOFT_ACCENT) {
+            val base = if (useCustomColor) customColor else ThemeManager.accent.primaryAccentColor
+            return Color.argb(96, Color.red(base), Color.green(base), Color.blue(base))
+        }
         if (useAccentColor) return ThemeManager.accent.primaryAccentColor
         return if (useCustomColor) customColor
         else ThemeManager.accent.primaryAccentColor
@@ -87,7 +95,7 @@ class HighlightViewDelegate(var strokeWidthPx: Float = 0f) {
                 background.fillColor = ColorStateList.valueOf(Color.TRANSPARENT)
                 background.setStroke(strokeWidthPx, strokeColor)
             }
-            MODE_BOTH -> {
+            MODE_BOTH, MODE_SOFT_ACCENT -> {
                 background.fillColor = ColorStateList.valueOf(fillColor)
                 background.setStroke(strokeWidthPx, strokeColor)
             }
@@ -145,6 +153,9 @@ class HighlightViewDelegate(var strokeWidthPx: Float = 0f) {
 
         /** Both a fill and a stroke, for when you really want the button to stand out. */
         const val MODE_BOTH = 2
+
+        /** Translucent accent-tinted fill with a subtle accent border (soft badge look). */
+        const val MODE_SOFT_ACCENT = 3
 
         /** How long color transitions take, in milliseconds. */
         const val COLOR_ANIM_DURATION = 400L

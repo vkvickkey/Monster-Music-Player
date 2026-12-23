@@ -7,6 +7,6 @@ public class MadMax extends Accent {
     public static final String IDENTIFIER = "madmax";
     
     public MadMax() {
-        super(0xFF2980b9, 0xFF5499c7, IDENTIFIER);
+        super(0xFF7890F9, 0xFF5C7CFA, IDENTIFIER);
     }
 }

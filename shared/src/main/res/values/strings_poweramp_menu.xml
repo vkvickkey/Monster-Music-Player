@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pa_menu_audio_info_summary">Detailed live info about decoding, resampling, DSP, output device, and latency.</string>
+    <string name="pa_menu_fade_summary">Crossfade options, fade curves, gapless playback, track gap, and decode buffer.</string>
+    <string name="pa_menu_rg_summary">Enable ReplayGain, choose Track or Album source, preamp values, and peak protection.</string>
+    <string name="pa_menu_focus_summary">Pause, resume, or duck volume on calls, notifications, and interruptions.</string>
+    <string name="pa_menu_tone_summary">Bass and treble frequencies/Q, equalizer labels, auto-save, limiter, crossfeed, and mono.</string>
+    <string name="pa_menu_resampler_summary">Resampler quality, cutoff frequency ratio, dither, and noise shaping.</string>
+    <string name="pa_menu_dvc_summary">Direct Volume Control, Bluetooth options, No DVC headroom gain, and smooth EQ.</string>
+    <string name="pa_menu_output_summary">AudioTrack, AAudio, Oboe, OpenSL ES, USB DAC, DSD, sample rate, bit-perfect, and per-output profiles.</string>
+    <string name="pa_menu_decoder_summary">Automatic, System/Hardware, or FFmpeg decoder and software fallback.</string>
+    <string name="pa_menu_visualizer_summary">FFT resolution and per-output visualizer sync delay.</string>
+    <string name="pa_menu_headset_summary">Pause/resume on headset, Bluetooth, or USB DAC connect, button mapping, and command log.</string>
+    <string name="pa_menu_playback_summary">Stereo downmix, track resume, screen-off pause, system equalizer, scrobbling, streams, and notification buttons.</string>
+    <string name="pa_section_playback_tweaks">Playback &amp; Tweaks</string>
+    <string name="pa_section_headset_bt">Headset / Bluetooth</string>
+    <string name="pa_section_eq_tone">Equalizer &amp; Tone</string>
+</resources>
