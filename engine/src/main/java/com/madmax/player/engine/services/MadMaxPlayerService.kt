@@ -2103,7 +2103,11 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
         val limiterOn = AudioPreferences.isOutputLimiterEnabled() && !bitPerfectNow
         val dvcActive = PlaybackPreferences.isDvcEnabled() && !isDirectUsbPath && !bitPerfectNow
                 && !(bluetoothOut && !PlaybackPreferences.isDvcBluetoothEnabled())
-        val systemFx = AudioPreferences.isSystemEffectsAllowed() && !isDirectUsbPath && !bitPerfectNow
+        // Only the AudioTrack output carries MadMax's effects session; AAudio, Oboe and the USB
+        // driver bypass it, so system effects can't reach them.
+        val audioTrackRoute = !isDirectUsbPath && !MadMaxAudioSink.isAAudioStreamActive
+                && !MadMaxAudioSink.isOboeStreamActive
+        val systemFx = AudioPreferences.isSystemEffectsAllowed() && audioTrackRoute && !bitPerfectNow
         val presetLabel = if (OutputProfilePreferences.isPerOutputProfilesEnabled()) {
             OutputProfilePreferences.getLastCategory()?.let { cat ->
                 val name = cat.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }
@@ -2145,7 +2149,10 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 activeEqName = activeEqName,
                 stereoExpandPercent = stereoExpandPercent,
                 buffers = measuredBuffers ?: buffersStr,
-                latencyMs = sinkStats?.totalBufferMs?.takeIf { it > 0 } ?: latencyEstimateMs,
+                // Measured stream latency first (includes the device part), then the buffered
+                // time, then the old estimate.
+                latencyMs = measuredOutputLatency.takeIf { it > 0 }
+                        ?: sinkStats?.totalBufferMs?.takeIf { it > 0 } ?: latencyEstimateMs,
                 visualizerLatencyMs = latencyEstimateMs,
                 replayGainTrackGain = audio?.replayGainTrackGain,
                 replayGainTrackPeak = audio?.replayGainTrackPeak,
@@ -2208,8 +2215,10 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                         dop = isDirectUsbPath && DopRoute.isWanted(),
                         dsdRemaster = DopRoute.remasterStatus.isNotBlank(),
                         systemEffects = systemFx)),
+                // Android's reported mixer rate is the main (speaker/wired) output's, so it is only
+                // shown as a step for AudioTrack on those outputs.
                 rateChain = AudioInfoLabels.rateChain(outputSampleRate, halNativeSampleRate, deviceSampleRate,
-                        bypassMixer = isDirectUsbPath || bitPerfectNow),
+                        bypassMixer = !audioTrackRoute || bitPerfectNow || bluetoothOut),
                 bitsChain = AudioInfoLabels.bits(deviceBitDepthIn, deviceBitDepthOut),
                 dspScore = dspScoreValue
         )

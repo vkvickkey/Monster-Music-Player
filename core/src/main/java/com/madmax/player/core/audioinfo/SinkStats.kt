@@ -1,5 +1,7 @@
 package com.madmax.player.core.audioinfo
 
+import java.util.Locale
+
 /**
  * What the output that is actually playing reports about its buffers, for Audio Info.
  * [framesPerBuffer] is one buffer (one AAudio/Oboe burst, or the whole AudioTrack buffer);
@@ -14,14 +16,23 @@ data class SinkStats(
 ) {
     private val count get() = bufferCount.coerceAtLeast(1)
 
-    /** Milliseconds held in one buffer, or 0 when unknown. */
-    val bufferMs: Int
-        get() = if (sampleRate > 0 && framesPerBuffer > 0) (framesPerBuffer * 1000L / sampleRate).toInt() else 0
+    private val known get() = sampleRate > 0 && framesPerBuffer > 0
 
-    /** Milliseconds held in all queued buffers. */
-    val totalBufferMs: Int get() = bufferMs * count
+    /** Milliseconds held in one buffer (not rounded), or 0 when unknown. */
+    val bufferMs: Double
+        get() = if (known) framesPerBuffer * 1000.0 / sampleRate else 0.0
 
-    /** `2x (80 ms, 3840 frames)`, or a dash when the output reported nothing usable. */
-    fun buffersLabel(): String =
-        if (bufferMs <= 0) "—" else "${count}x ($bufferMs ms, $framesPerBuffer frames)"
+    /** Milliseconds held in all queued buffers, worked out from all frames at once. */
+    val totalBufferMs: Int
+        get() = if (known) (framesPerBuffer.toLong() * count * 1000L / sampleRate).toInt() else 0
+
+    /**
+     * `2x (80 ms, 3840 frames)`, with one decimal for short bursts (`2x (0.7 ms, 32 frames)`),
+     * or a dash when the output reported nothing usable.
+     */
+    fun buffersLabel(): String {
+        if (!known) return "—"
+        val ms = String.format(Locale.US, "%.1f", bufferMs).removeSuffix(".0")
+        return "${count}x ($ms ms, $framesPerBuffer frames)"
+    }
 }

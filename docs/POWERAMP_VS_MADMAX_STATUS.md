@@ -87,6 +87,10 @@ pass. Latest build: both app versions build, 250 test runs, 0 failures.
 | Poweramp has | MadMax | Mark |
 |---|---|---|
 | Processing chain (file → decoder → resampler → DSP → output) | Yes + fidelity score, meters, spectrogram; now names OpenSL ES | ✅ 🟡 |
+| Poweramp-style rows: EQ mode/bands, tone, preamp, volume control, crossfade, flags, rate chain | Yes (2026-12-23), tap a row to open its setting | 🟡 |
+| Real buffer and latency numbers | Yes for AudioTrack, AAudio, Oboe; USB DAC still an estimate | 🟡 |
+| DSP score | Yes, MadMax's own 0–100 | 🟡 |
+| System effects (MusicFX, Dolby, maker EQ) | Allow switch + panel on MadMax's session; AudioTrack output only | 🟡 |
 
 ## 7. Library
 

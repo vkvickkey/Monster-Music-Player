@@ -209,6 +209,12 @@ Missing are SYLT lyrics in MP3 tags and more theme packs, both listed in `POWERA
 
 ## 6. Build order
 
+**Status 2026-12-23:** steps 1–5 and 7 are built and unit-tested (commits `9d6c671` and the review fixes after it).
+Step 6 (icon column) is not done: the screen keeps MadMax's existing section layout.
+Correction to §4: in this build system effects reach the **AudioTrack output only**. AAudio and Oboe
+streams are not given MadMax's session (that would turn off their low-latency path), so the
+`SYSTEM_FX` flag only shows on AudioTrack. Nothing here is phone-tested yet.
+
 | Step | What | Size | Tests |
 |---|---|---|---|
 | 1 | **Real buffers and latency** (`SinkStats`, native getters for AAudio/Oboe/USB, AudioTrack values) | medium | unit: formatting; phone: numbers change with Output buffer Normal/Low latency |

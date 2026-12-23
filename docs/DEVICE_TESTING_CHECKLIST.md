@@ -315,3 +315,20 @@ Settings > Interface > Player interface: choose Full Art, then Card.
 - [ ] Card: queue position reads e.g. "12/340" and opens the queue
 - [ ] Card: turn on Volume slider on player; the slider moves media volume, and the hardware volume keys move the slider; turn it off and it disappears; on a device with fixed volume it never shows
 - [ ] Star ratings on player off: the stars disappear from the Card player
+
+## 23. Audio Info rows and system effects (2026-12-23)
+
+Open Audio Info (player menu, or Settings > Audio > Audio Info) while a song plays.
+
+- [ ] New rows show: Library (Queue - n / total), Gapless, Equalizer mode, Bands, Effects, Tone, Preamp, RG preamp, Volume control, Crossfade, Flags, Output latency, Preset (with per-output profiles on), Rate, DSP score.
+- [ ] Buffers says **(measured)** on AudioTrack, AAudio and Oboe, and the numbers change when Output buffer is switched between Normal and Low latency. On the USB DAC it says (estimate).
+- [ ] Latency on Bluetooth is clearly higher than on the speaker (it now includes the device part on AAudio/Oboe).
+- [ ] Each underlined row opens the right page: Gapless/Crossfade → Fade, Resampler → Resampler, Tone → Tone, RG preamp → ReplayGain, Volume control → DVC, Buffers/Output/Device → Output, Viz delay → Visualizer, EQ rows and Preamp → Equalizer. The gear opens Audio settings.
+- [ ] Opening Audio Info from the Equalizer and tapping an EQ row just closes it (no second Equalizer).
+- [ ] Rate row: on the speaker with a 44.1 kHz song it can show `44.1 kHz → Android → 48 kHz`; on Bluetooth, USB DAC and bit-perfect it shows no Android step.
+- [ ] Flags: bit-perfect shows BIT_PERFECT NO_EQ NO_DVC; USB DAC shows EXCLUSIVE.
+- [ ] DSP score is 0 with EQ off, tone flat, no resampling; it goes up when EQ is on with boosts.
+- [ ] System effects: Settings > Audio > Focus/Playback > Allow system effects ON, output AudioTrack, then System Equalizer. With Dolby/the maker's EQ/Wavelet, its changes are heard in MadMax. Flags show SYSTEM_FX.
+- [ ] With Allow system effects OFF the same panel no longer changes MadMax's sound.
+- [ ] On AAudio, Oboe or USB DAC, SYSTEM_FX does not show and effects do not apply (expected).
+

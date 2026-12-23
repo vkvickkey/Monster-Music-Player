@@ -22,6 +22,18 @@ class SinkStatsTest {
     }
 
     @Test
+    fun totalTimeIsWorkedOutFromAllFramesNotFromARoundedBuffer() {
+        // 4 x 192 frames at 44.1 kHz = 768 frames = 17.4 ms, not 4 x 4 ms
+        assertEquals(17, SinkStats(4, 192, 44100, 0).totalBufferMs)
+    }
+
+    @Test
+    fun burstsShorterThanAMillisecondStillShowAsMeasured() {
+        assertEquals("2x (0.7 ms, 32 frames)", SinkStats(2, 32, 48000, 0).buffersLabel())
+        assertEquals("2x (4.4 ms, 192 frames)", SinkStats(2, 192, 44100, 0).buffersLabel())
+    }
+
+    @Test
     fun totalBufferedTimeIsCountTimesBufferTime() {
         assertEquals(160, SinkStats(2, 3840, 48000, 0).totalBufferMs)
     }
