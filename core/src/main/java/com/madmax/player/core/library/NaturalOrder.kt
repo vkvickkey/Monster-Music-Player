@@ -1,0 +1,43 @@
+package com.madmax.player.core.library
+
+/**
+ * Compares text the way people read it: runs of digits compare as numbers
+ * ("2" before "10"), letters ignore case, and null sorts after any text.
+ */
+object NaturalOrder {
+
+    val COMPARATOR: Comparator<String?> = Comparator { a, b -> compare(a, b) }
+
+    fun compare(a: String?, b: String?): Int {
+        if (a == null) return if (b == null) 0 else 1
+        if (b == null) return -1
+
+        var i = 0
+        var j = 0
+        var tie = 0
+        while (i < a.length && j < b.length) {
+            val ca = a[i]
+            val cb = b[j]
+            if (ca.isDigit() && cb.isDigit()) {
+                val startA = i
+                val startB = j
+                while (i < a.length && a[i].isDigit()) i++
+                while (j < b.length && b[j].isDigit()) j++
+                val numA = a.substring(startA, i).trimStart('0')
+                val numB = b.substring(startB, j).trimStart('0')
+                if (numA.length != numB.length) return numA.length - numB.length
+                val byDigits = numA.compareTo(numB)
+                if (byDigits != 0) return byDigits
+                if (tie == 0) tie = (i - startA) - (j - startB)
+            } else {
+                val la = ca.lowercaseChar()
+                val lb = cb.lowercaseChar()
+                if (la != lb) return la.compareTo(lb)
+                i++
+                j++
+            }
+        }
+        val rest = (a.length - i) - (b.length - j)
+        return if (rest != 0) rest else tie
+    }
+}
