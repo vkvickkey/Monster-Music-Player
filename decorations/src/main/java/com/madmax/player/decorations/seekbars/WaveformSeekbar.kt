@@ -25,6 +25,7 @@ import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
 import android.view.animation.PathInterpolator
 import android.widget.OverScroller
+import androidx.core.graphics.ColorUtils
 import com.madmax.player.core.ui.FlatBar
 import com.madmax.player.decoration.R
 import com.madmax.player.decorations.seekbars.WaveformSeekbar.Companion.BAR_ANIM_DURATION_MS
@@ -1292,13 +1293,16 @@ class WaveformSeekbar @JvmOverloads constructor(
             progressMs.toFloat().coerceIn(0f, durationMs.toFloat()) / durationMs.toFloat()
         } else 0f
 
+        // Text colour for the fill and the same colour faded for the track: accent pairs are
+        // too close in brightness to tell played from unplayed on a thin bar.
+        val ink = ThemeManager.theme.textViewTheme.primaryTextColor
         barPaint.style = Paint.Style.FILL
-        barPaint.color = unplayedColor
+        barPaint.color = ColorUtils.setAlphaComponent(ink, FLAT_TRACK_ALPHA)
         pillRect.set(inset, top, w - paddingEnd, top + trackHeight)
         canvas.drawRoundRect(pillRect, r, r, barPaint)
 
         if (fraction > 0f) {
-            barPaint.color = playedColor
+            barPaint.color = ink
             val end = FlatBar.fillEnd(fraction, w - paddingEnd + inset, inset).coerceAtLeast(inset + trackHeight)
             pillRect.set(inset, top, end, top + trackHeight)
             canvas.drawRoundRect(pillRect, r, r, barPaint)
@@ -1414,6 +1418,9 @@ class WaveformSeekbar @JvmOverloads constructor(
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (!isEnabled) return false
+        // A flat bar with no known length (radio streams) has nothing to seek; touching it
+        // must not send a seek to 0 that reopens the stream.
+        if (barStyle == BAR_STYLE_FLAT && durationMs <= 0L) return false
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 // Stop any in-flight fling or programmatic animation
@@ -1468,7 +1475,11 @@ class WaveformSeekbar @JvmOverloads constructor(
                         // from where the playhead was at touch-down, so pressing anywhere never
                         // makes the position jump.
                         val deltaMs = if (width > 0) {
-                            ((event.x - dragStartX) / width * durationMs).roundToLong()
+                            if (barStyle == BAR_STYLE_FLAT) {
+                                (FlatBar.dragFraction(event.x - dragStartX, width.toFloat(), paddingStart.toFloat(), paddingEnd.toFloat()) * durationMs).roundToLong()
+                            } else {
+                                ((event.x - dragStartX) / width * durationMs).roundToLong()
+                            }
                         } else 0L
                         dragCurrentProgressMs = (dragStartProgressMs + deltaMs).coerceIn(0L, durationMs)
                     } else {
@@ -1580,6 +1591,10 @@ class WaveformSeekbar @JvmOverloads constructor(
      */
     private fun xToMs(x: Float): Long {
         if (durationMs <= 0L) return animatedProgressMs
+        if (barStyle == BAR_STYLE_FLAT) {
+            val fraction = FlatBar.fractionAt(x - paddingStart, (width - paddingStart - paddingEnd).toFloat(), 0f)
+            return (fraction * durationMs).toLong().coerceIn(0L, durationMs)
+        }
         if (isFullyInFullLayout()) {
             return (x / width * durationMs).toLong().coerceIn(0L, durationMs)
         }
@@ -2263,6 +2278,7 @@ class WaveformSeekbar @JvmOverloads constructor(
         const val BAR_STYLE_FLAT = 1
 
         private const val FLAT_TRACK_HEIGHT_DP = 4f
+        private const val FLAT_TRACK_ALPHA = 64
         private const val FLAT_TOUCH_SLACK_DP = 10f
         private const val FLAT_LABEL_GAP_DP = 8f
         private const val FLAT_LABEL_TEXT_SIZE_SP = 13f

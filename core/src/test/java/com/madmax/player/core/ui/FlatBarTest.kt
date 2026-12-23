@@ -14,6 +14,14 @@ class FlatBarTest {
     }
 
     @Test
+    fun dragAcrossTheWholeTrackMovesTheWholeSong() {
+        assertEquals(1f, FlatBar.dragFraction(80f, 100f, 10f, 10f), 0.001f)
+        assertEquals(-0.5f, FlatBar.dragFraction(-40f, 100f, 10f, 10f), 0.001f)
+        assertEquals(0.5f, FlatBar.dragFraction(40f, 100f, 0f, 20f), 0.001f)
+        assertEquals(0f, FlatBar.dragFraction(40f, 20f, 10f, 10f), 0.001f)
+    }
+
+    @Test
     fun fractionAtMapsTouchToProgress() {
         assertEquals(0.5f, FlatBar.fractionAt(50f, 100f, 10f), 0.001f)
         assertEquals(0f, FlatBar.fractionAt(0f, 100f, 10f), 0.001f)

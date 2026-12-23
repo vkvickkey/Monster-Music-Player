@@ -102,8 +102,6 @@ class PlayerFullArt : BasePlayerFragment() {
     override val backButton: View
         get() = binding.bottomBar.backButton
 
-    override val artworkModeBadge: TextView
-        get() = binding.artworkModeBadge
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         binding = FragmentPlayerFullArtBinding.inflate(inflater, container, false)

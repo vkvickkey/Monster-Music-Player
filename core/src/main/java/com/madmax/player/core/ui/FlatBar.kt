@@ -13,6 +13,16 @@ object FlatBar {
         return inset + track * fraction.coerceIn(0f, 1f)
     }
 
+    /**
+     * Fraction of the song a finger drag of [dx] pixels covers, measured against the track
+     * (the view [width] minus both insets), so dragging the full track moves the whole song.
+     */
+    fun dragFraction(dx: Float, width: Float, insetStart: Float, insetEnd: Float): Float {
+        val track = width - insetStart - insetEnd
+        if (track <= 0f) return 0f
+        return dx / track
+    }
+
     /** Fraction (0..1) of the track under touch position [x]. */
     fun fractionAt(x: Float, width: Float, inset: Float): Float {
         val track = width - 2f * inset

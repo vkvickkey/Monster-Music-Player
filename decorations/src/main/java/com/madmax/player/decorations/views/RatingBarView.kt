@@ -9,9 +9,11 @@ import android.graphics.RectF
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import androidx.core.graphics.ColorUtils
 import com.madmax.player.core.library.Rating
 import com.madmax.player.theme.managers.ThemeManager
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -46,6 +48,9 @@ class RatingBarView @JvmOverloads constructor(
         color = Color.argb(110, 0, 0, 0)
     }
     private val starPath = Path()
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+    private var downX = 0f
+    private var downY = 0f
     private val pill = RectF()
 
     init {
@@ -78,7 +83,19 @@ class RatingBarView @JvmOverloads constructor(
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (!isEnabled) return false
-        if (event.actionMasked == MotionEvent.ACTION_UP) {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            downX = event.x
+            downY = event.y
+            return true
+        }
+        // A swipe that starts on the stars (e.g. to change songs) must not rate the song.
+        val isTap = abs(event.x - downX) < touchSlop && abs(event.y - downY) < touchSlop
+                && event.x in 0f..width.toFloat() && event.y in 0f..height.toFloat()
+        if (event.actionMasked == MotionEvent.ACTION_MOVE && !isTap) {
+            parent?.requestDisallowInterceptTouchEvent(false)
+            return false
+        }
+        if (event.actionMasked == MotionEvent.ACTION_UP && isTap) {
             val left = (width - (starSize * Rating.MAX + gap * (Rating.MAX - 1))) / 2f
             val slot = starSize + gap
             val tapped = (((event.x - left + gap / 2f) / slot).toInt() + 1).coerceIn(1, Rating.MAX)

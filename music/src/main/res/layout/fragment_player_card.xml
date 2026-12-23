@@ -78,13 +78,6 @@
                 android:layout_gravity="bottom|center_horizontal"
                 android:layout_marginBottom="16dp" />
 
-            <com.madmax.player.decorations.highlight.HighlightTextView
-                android:id="@+id/artwork_mode_badge"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/view_artwork"
-                android:visibility="gone" />
-
         </FrameLayout>
 
         <LinearLayout

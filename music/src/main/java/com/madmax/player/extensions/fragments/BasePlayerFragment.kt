@@ -925,6 +925,8 @@ abstract class BasePlayerFragment : MediaFragment() {
      * @param audio the track whose waveform should be decoded
      */
     private fun loadWaveformWhenReady(audio: Audio) {
+        // The flat bar never draws a waveform; skip the decode (it costs a lot of memory).
+        if (waveformSeekbar.barStyle == WaveformSeekbar.BAR_STYLE_FLAT) return
         handler.removeCallbacks(waveformLoadRunnable)
         waveforLoadAudio = audio
 
