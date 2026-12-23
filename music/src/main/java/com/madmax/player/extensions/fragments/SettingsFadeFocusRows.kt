@@ -183,21 +183,20 @@ internal fun BasePreferenceFragment.resumeRows(): List<Preference> = listOf(
                 PlaybackPreferences::isResumeOnMountEnabled, PlaybackPreferences::setResumeOnMount),
         switchRow(R.string.pause_at_zero_volume, R.string.pause_at_zero_volume_summary,
                 PlaybackPreferences::isPauseAtZeroVolumeEnabled, PlaybackPreferences::setPauseAtZeroVolume),
+        switchRow(R.string.allow_system_effects, R.string.allow_system_effects_summary,
+                AudioPreferences::isSystemEffectsAllowed, AudioPreferences::setSystemEffectsAllowed),
         Preference(
                 title = R.string.system_equalizer,
                 summary = R.string.system_equalizer_summary,
                 icon = -1,
                 type = PreferenceType.NORMAL,
                 onPreferenceAction = { _, _ ->
-                    // Opens the device's own effects panel (MusicFX or the maker's equivalent).
-                    val intent = android.content.Intent(android.media.audiofx.AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL)
-                        .putExtra(android.media.audiofx.AudioEffect.EXTRA_PACKAGE_NAME, requireContext().packageName)
-                        .putExtra(android.media.audiofx.AudioEffect.EXTRA_AUDIO_SESSION, 0)
-                        .putExtra(android.media.audiofx.AudioEffect.EXTRA_CONTENT_TYPE,
-                                android.media.audiofx.AudioEffect.CONTENT_TYPE_MUSIC)
-                    try {
-                        startActivity(intent)
-                    } catch (e: android.content.ActivityNotFoundException) {
+                    // Opens the device's own effects panel (MusicFX or the maker's) on MadMax's
+                    // AudioTrack session, so its changes apply to MadMax.
+                    if (!AudioPreferences.isSystemEffectsAllowed()) {
+                        Toast.makeText(requireContext(), R.string.system_effects_turn_on_first, Toast.LENGTH_LONG).show()
+                    }
+                    if (!com.madmax.player.engine.effects.SystemEffectsBridge.openPanel(requireContext())) {
                         Toast.makeText(requireContext(), R.string.system_equalizer_missing, Toast.LENGTH_SHORT).show()
                     }
                 }

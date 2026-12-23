@@ -7,6 +7,15 @@ import android.os.Bundle
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
+import android.text.style.UnderlineSpan
+import android.util.TypedValue
+import android.view.Gravity
+import android.widget.TextView
+import androidx.annotation.StringRes
+import com.madmax.player.extensions.fragments.ScopedFragment
+import com.madmax.player.ui.panels.Equalizer
+import com.madmax.player.ui.preferences.main.AudioEngine
+import com.madmax.player.ui.preferences.sub.AudioSubPanel
 import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
@@ -58,6 +67,7 @@ class AudioPipelineDialog : MediaBottomDialogFragment() {
 
     companion object {
         private const val TAG = "AudioPipelineDialog"
+        private const val LINK_MIN_HEIGHT_DP = 36
 
         fun newInstance(): AudioPipelineDialog {
             val args = Bundle()
@@ -310,12 +320,122 @@ class AudioPipelineDialog : MediaBottomDialogFragment() {
                 getString(R.string.bit_perfect),
                 snapshot.bitPerfectStatus)
 
+        bindAudioInfoRows(snapshot)
         bindDetectionLog()
 
         // Measured levels from the native DSP since the last refresh (peak, headroom, clipping).
         b.valueSignalLevels.text = createSpannedString(
                 getString(R.string.signal_levels),
                 snapshot.signalMeters.ifBlank { "—" })
+    }
+
+    /**
+     * The Poweramp-style rows: EQ, tone, preamp, volume control, crossfade, flags, rate chain,
+     * DSP score. Rows that name a setting are underlined links that open that setting.
+     */
+    private fun bindAudioInfoRows(s: AudioPipelineSnapshot) {
+        val b = binding
+
+        b.audioSettings.setOnClickListener { openFromInfo(AudioEngine.newInstance(), AudioEngine.TAG) }
+
+        plainRow(b.valueLibrary, R.string.ai_library, s.libraryLabel)
+        linkRow(b.valueGapless, R.string.ai_gapless,
+                getString(if (s.gapless) R.string.ai_gapless_on else R.string.ai_gapless_off)) {
+            openSection(AudioSubPanel.SECTION_FADE)
+        }
+
+        b.valueDecoderName.setOnClickListener { openSection(AudioSubPanel.SECTION_DECODER) }
+        linkRow(b.valueResamplerType, getString(R.string.resampler_type), valueOf(b.valueResamplerType)) {
+            openSection(AudioSubPanel.SECTION_RESAMPLER)
+        }
+
+        // Equalizer block: mode, bands, on/off (or preset), effects. All open the equalizer.
+        linkRow(b.valueEqMode, R.string.ai_eq_mode, s.eqMode) { openEqualizer() }
+        linkRow(b.valueEqBands, R.string.ai_eq_bands, s.eqBandsLabel) { openEqualizer() }
+        linkRow(b.valueEqPreset, getString(R.string.eq_preset), s.eqStateLabel) { openEqualizer() }
+        linkRow(b.valueEffects, R.string.ai_effects, s.effectsLabel) { openEqualizer() }
+        b.valueStereoExpand.visibility = if (s.effectsLabel.isBlank()) View.VISIBLE else View.GONE
+        linkRow(b.valueTone, R.string.ai_tone, s.toneLabel) { openSection(AudioSubPanel.SECTION_TONE) }
+        linkRow(b.valuePreamp, R.string.ai_preamp, s.preampLabel) { openEqualizer() }
+        linkRow(b.valueRgPreamp, R.string.ai_rg_preamp, s.rgPreampLabel) { openSection(AudioSubPanel.SECTION_RG) }
+        linkRow(b.valueVolumeControl, R.string.ai_volume_control, s.volumeControlLabel) {
+            openSection(AudioSubPanel.SECTION_DVC)
+        }
+        linkRow(b.valueCrossfade, R.string.ai_crossfade, s.crossfadeLabel) { openSection(AudioSubPanel.SECTION_FADE) }
+
+        // Buffers say whether they were measured by the output or are only an estimate.
+        val how = getString(if (s.buffersMeasured) R.string.ai_measured else R.string.ai_estimate)
+        linkRow(b.valueBuffers, getString(R.string.buffers), "${s.buffers} ($how)") {
+            openSection(AudioSubPanel.SECTION_OUTPUT)
+        }
+        plainRow(b.valueOutputLatency, R.string.ai_output_latency,
+                if (s.outputLatencyMs > 0) getString(R.string.ai_format_ms, s.outputLatencyMs) else "")
+        linkRow(b.valueVizLatency, R.string.ai_viz_delay, getString(R.string.ai_format_ms, s.vizDelayMs)) {
+            openSection(AudioSubPanel.SECTION_VISUALIZER)
+        }
+
+        // Output and device.
+        linkRow(b.valueAudioOutputMode, getString(R.string.audio_output_mode), valueOf(b.valueAudioOutputMode)) {
+            openSection(AudioSubPanel.SECTION_OUTPUT)
+        }
+        plainRow(b.valueOutputFlags, R.string.ai_output_flags, s.outputFlags)
+        plainRow(b.valuePreset, R.string.ai_preset, s.presetLabel)
+        linkRow(b.valueDeviceName, getString(R.string.device_name), valueOf(b.valueDeviceName)) {
+            openSection(AudioSubPanel.SECTION_OUTPUT)
+        }
+        plainRow(b.valueRateChain, R.string.ai_rate_chain, s.rateChain)
+        plainRow(b.valueDspScore, R.string.ai_dsp_score,
+                if (s.dspScore >= 0) getString(R.string.ai_dsp_score_value, s.dspScore) else "")
+    }
+
+    /** The value part of a row already bound as "label: value". */
+    private fun valueOf(view: TextView): String = view.text.toString().substringAfter(": ", "")
+
+    /** "label: value", hidden when [value] is blank. */
+    private fun plainRow(view: TextView, @StringRes label: Int, value: String) {
+        view.visibility = if (value.isBlank()) View.GONE else View.VISIBLE
+        view.text = createSpannedString(getString(label), value)
+    }
+
+    private fun linkRow(view: TextView, @StringRes label: Int, value: String, onTap: () -> Unit) =
+        linkRow(view, getString(label), value, onTap)
+
+    /**
+     * "label: value" with the value underlined in the accent colour, a ripple and a taller
+     * touch area; tapping closes Audio Info and runs [onTap]. Hidden when [value] is blank.
+     */
+    private fun linkRow(view: TextView, label: String, value: String, onTap: () -> Unit) {
+        view.visibility = if (value.isBlank()) View.GONE else View.VISIBLE
+        val text = SpannableString(createSpannedString(label, value))
+        val start = label.length + 2
+        if (start < text.length) {
+            text.setSpan(ForegroundColorSpan(ThemeManager.accent.primaryAccentColor), start, text.length,
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            text.setSpan(UnderlineSpan(), start, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        view.text = text
+        view.minHeight = (LINK_MIN_HEIGHT_DP * resources.displayMetrics.density).toInt()
+        view.gravity = Gravity.CENTER_VERTICAL or Gravity.START
+        if (view.background == null) {
+            val tv = TypedValue()
+            requireContext().theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)
+            view.setBackgroundResource(tv.resourceId)
+        }
+        view.setOnClickListener { onTap() }
+    }
+
+    private fun openSection(section: String) =
+        openFromInfo(AudioSubPanel.newInstance(section), AudioSubPanel.tagFor(section))
+
+    private fun openEqualizer() {
+        if (parentFragment is Equalizer) dismiss() else openFromInfo(Equalizer.newInstance(), Equalizer.TAG)
+    }
+
+    /** Closes Audio Info and opens [fragment] on the screen it was opened from. */
+    private fun openFromInfo(fragment: ScopedFragment, tag: String) {
+        val host = parentFragment as? ScopedFragment
+        dismiss()
+        host?.openFragment(fragment, tag)
     }
 
     /** Whether the Output Detection Log row is expanded. Kept across snapshot refreshes. */

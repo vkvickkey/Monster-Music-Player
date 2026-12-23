@@ -138,6 +138,15 @@ class AAudioOutputProcessor(
     /**
      * Returns the estimated output latency in milliseconds, or -1 if unavailable.
      */
+    /**
+     * {bufferSizeFrames, framesPerBurst, capacityFrames, sampleRate} from the open stream,
+     * or null when no stream is open. Used by Audio Info.
+     */
+    fun getBufferInfo(): IntArray? {
+        if (nativeHandle == 0L) return null
+        return nativeAaudioGetBufferInfo(nativeHandle)
+    }
+
     fun getLatencyMs(): Int {
         if (nativeHandle == 0L) return -1
         return nativeAaudioGetLatencyMs(nativeHandle)
@@ -216,6 +225,7 @@ class AAudioOutputProcessor(
      */
     private external fun nativeAaudioWrite(handle: Long, pcmBuffer: FloatArray): Int
     private external fun nativeAaudioGetLatencyMs(handle: Long): Int
+    private external fun nativeAaudioGetBufferInfo(handle: Long): IntArray?
     private external fun nativeAaudioGetPlaybackPositionUs(handle: Long, sourceEnded: Boolean): Long
 
     /**

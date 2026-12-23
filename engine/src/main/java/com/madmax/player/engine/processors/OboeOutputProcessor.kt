@@ -102,6 +102,15 @@ class OboeOutputProcessor(
      * Returns the estimated output latency in milliseconds,
      * or -1 if the stream is not open or the value is unavailable.
      */
+    /**
+     * {bufferSizeFrames, framesPerBurst, capacityFrames, sampleRate} from the open stream,
+     * or null when no stream is open. Used by Audio Info.
+     */
+    fun getBufferInfo(): IntArray? {
+        if (nativeHandle == 0L) return null
+        return nativeOboeGetBufferInfo(nativeHandle)
+    }
+
     fun getLatencyMs(): Int {
         if (nativeHandle == 0L) return -1
         return nativeOboeGetLatencyMs(nativeHandle)
@@ -159,6 +168,7 @@ class OboeOutputProcessor(
      */
     private external fun nativeOboeWrite(handle: Long, pcmBuffer: FloatArray): Int
     private external fun nativeOboeGetLatencyMs(handle: Long): Int
+    private external fun nativeOboeGetBufferInfo(handle: Long): IntArray?
     private external fun nativeOboeGetPlaybackPositionUs(handle: Long, sourceEnded: Boolean): Long
     private external fun nativeOboeGetApiName(handle: Long): String
 

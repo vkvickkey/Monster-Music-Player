@@ -551,6 +551,31 @@ Java_com_madmax_player_engine_processors_AAudioOutputProcessor_nativeAaudioGetLa
 }
 
 /**
+ * Buffer layout for Audio Info: {bufferSizeFrames, framesPerBurst, capacityFrames, sampleRate},
+ * or null when the stream is not open.
+ */
+JNIEXPORT jintArray JNICALL
+Java_com_madmax_player_engine_processors_AAudioOutputProcessor_nativeAaudioGetBufferInfo(
+        JNIEnv *env, jobject /*thiz*/, jlong handle) {
+
+    auto *ctx = reinterpret_cast<AaudioContext *>(handle);
+    if (!ctx) return nullptr;
+
+    std::unique_lock<std::timed_mutex> lock(ctx->streamMutex, kLockTimeout);
+    if (!lock.owns_lock() || !ctx->stream) return nullptr;
+
+    const jint values[4] = {
+            AAudioStream_getBufferSizeInFrames(ctx->stream),
+            AAudioStream_getFramesPerBurst(ctx->stream),
+            AAudioStream_getBufferCapacityInFrames(ctx->stream),
+            AAudioStream_getSampleRate(ctx->stream)
+    };
+    jintArray out = env->NewIntArray(4);
+    if (out) env->SetIntArrayRegion(out, 0, 4, values);
+    return out;
+}
+
+/**
  * Returns the estimated playback position in microseconds by asking AAudio for the
  * most recently presented frame and its wall-clock timestamp, then extrapolating
  * forward to the current moment. This gives a smooth, low-jitter position that

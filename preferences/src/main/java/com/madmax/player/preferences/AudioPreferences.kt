@@ -108,6 +108,12 @@ object AudioPreferences {
      */
     const val OUTPUT_SINK = "output_sink"
 
+    /**
+     * Let Android's system effects (MusicFX, Dolby, the maker's EQ, apps like Wavelet) attach to
+     * MadMax's audio. Off by default: they change the sound and can force 48 kHz/16-bit.
+     */
+    const val ALLOW_SYSTEM_EFFECTS = "allow_system_effects"
+
     private const val FALLBACK_TO_SW_DECODER = "fallback_to_sw_decoder"
 
     const val FFT_RESOLUTION = "fft_resolution"
@@ -305,6 +311,14 @@ object AudioPreferences {
 
     fun isOutputLimiterEnabled(): Boolean {
         return SharedPreferences.getSharedPreferences().getBoolean(OUTPUT_LIMITER, false)
+    }
+
+    fun setSystemEffectsAllowed(allowed: Boolean) {
+        SharedPreferences.getSharedPreferences().edit { putBoolean(ALLOW_SYSTEM_EFFECTS, allowed) }
+    }
+
+    fun isSystemEffectsAllowed(): Boolean {
+        return SharedPreferences.getSharedPreferences().getBoolean(ALLOW_SYSTEM_EFFECTS, false)
     }
 
     /** TPDF dither when the output is 16-bit or 24-bit integer PCM. */

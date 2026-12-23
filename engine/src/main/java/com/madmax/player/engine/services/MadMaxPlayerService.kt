@@ -77,6 +77,13 @@ import com.madmax.player.manager.SharedPreferences.unregisterSharedPreferenceCha
 import com.madmax.player.preferences.AppearancePreferences
 import com.madmax.player.preferences.AudioPreferences
 import com.madmax.player.preferences.EqualizerPreferences
+import com.madmax.player.core.audioinfo.AudioInfoLabels
+import com.madmax.player.core.audioinfo.DspScore
+import com.madmax.player.core.audioinfo.OutputFlags
+import com.madmax.player.shared.models.GraphicEqLayout
+import kotlin.math.abs
+import com.madmax.player.engine.effects.SessionAnnouncer
+import com.madmax.player.engine.effects.SystemEffectsBridge
 import com.madmax.player.preferences.OutputProfilePreferences
 import com.madmax.player.preferences.PlaybackPreferences
 import com.madmax.player.preferences.PlayerPreferences
@@ -498,6 +505,7 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
      * If a player already exists, it is released before creating the new one.
      */
     private fun buildPlayer() {
+        updateSystemEffects()
         // Configure extension mode based on preferences
         // Automatic → ON (platform first, FFmpeg for the rest); FFmpeg → PREFER; Android → OFF.
         val extensionMode = DecoderPolicy.extensionMode(AudioPreferences.getAudioDecoder())
@@ -523,6 +531,8 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
             // Apply Post-Mix Processors here so AudioTrack gets EQ/Visualizer if it falls back
             .setAudioProcessors(audioProcessorManager.getPostMixProcessors(AudioPreferences.isStereoDownmixForced()))
             .build()
+        // One fixed session for the real AudioTrack, so system effects can find MadMax's audio.
+        defaultAudioSink.setAudioSessionId(effectsSessionId)
 
         val sharedMixer = SharedAudioMixer(MadMaxAudioSink(
                 defaultSinkProvider = { defaultAudioSink },
@@ -840,6 +850,7 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
      * shared-preference read. Used for transient fallback / restore operations.
      */
     private fun buildPlayerWithExtensionMode(extensionMode: Int) {
+        updateSystemEffects()
         val hiresEnabled = AudioPreferences.isHiresOutputEnabled()
         val loadControl = run {
             val d = BufferPolicy.durations(AudioPreferences.getDecodeBufferSeconds(), hiresEnabled)
@@ -854,6 +865,8 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
             .setAudioCapabilities(AudioCapabilities.getCapabilities(this))
             .setAudioProcessors(audioProcessorManager.getPostMixProcessors(AudioPreferences.isStereoDownmixForced()))
             .build()
+        // One fixed session for the real AudioTrack, so system effects can find MadMax's audio.
+        defaultAudioSink.setAudioSessionId(effectsSessionId)
 
         val sharedMixer = SharedAudioMixer(MadMaxAudioSink(
                 defaultSinkProvider = { defaultAudioSink },
@@ -1486,7 +1499,26 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = mediaSession
 
+    /**
+     * The AudioTrack output's audio session. Generated once so Android's system effects
+     * (MusicFX, Dolby…) can attach to it; the players themselves write to a virtual sink,
+     * so their own session ids are not the one Android hears.
+     */
+    private val effectsSessionId: Int by lazy {
+        (getSystemService(Context.AUDIO_SERVICE) as AudioManager).generateAudioSessionId()
+            .also { SystemEffectsBridge.sessionId = it }
+    }
+
+    private val effectsAnnouncer by lazy {
+        SessionAnnouncer { open, id -> SystemEffectsBridge.announce(this, open, id) }
+    }
+
+    private fun updateSystemEffects() {
+        effectsAnnouncer.update(AudioPreferences.isSystemEffectsAllowed(), effectsSessionId)
+    }
+
     override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
+        if (key == AudioPreferences.ALLOW_SYSTEM_EFFECTS) updateSystemEffects()
         // DVC, fades and ducking; and the switch between Media3's and the app's own focus handling.
         PlaybackVolumeManager.onPreferenceChanged(key)
         if (PlaybackPreferences.isAudioFocusKey(key) && this::playerManager.isInitialized) {
@@ -1702,6 +1734,7 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
     }
 
     override fun onDestroy() {
+        effectsAnnouncer.release()
         savePlaybackStateToDatabase()
         unregisterSharedPreferenceChangeListener()
 
@@ -2050,6 +2083,49 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 bitPerfect = bitPerfectNow,
                 outputLatencyMs = latencyEstimateMs.toInt()))
 
+        // ---- Poweramp-style Audio Info rows ----
+        // Real buffer numbers come from the output that is playing (cached on the mixer
+        // thread); the AudioTrack-minimum guess is only a fallback.
+        val sinkStats = playerManager.sharedMixer.hardwareSink.latestStats
+        val measuredBuffers = sinkStats?.buffersLabel()?.takeIf { it != "—" }
+        val measuredOutputLatency = sinkStats?.outputLatencyMs?.takeIf { it > 0 } ?: -1
+        val bluetoothOut = outputDevice?.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
+                || outputDevice?.type == AudioDeviceInfo.TYPE_BLE_HEADSET
+                || outputDevice?.type == AudioDeviceInfo.TYPE_BLE_SPEAKER
+        val eqOn = EqualizerPreferences.isEqEnabled() && !bitPerfectNow
+        val parametric = EqualizerPreferences.isParametricEqMode()
+        val graphicCount = EqualizerPreferences.getGraphicBandCount()
+        val graphicFreqs = GraphicEqLayout.frequenciesFor(graphicCount)
+        val eqMaxDb = EqualizerPreferences.getActiveGraphicBandGains().maxOfOrNull { abs(it) } ?: 0f
+        val bassDb = EqualizerPreferences.getBassDb()
+        val trebleDb = EqualizerPreferences.getTrebleDb()
+        val preampDb = EqualizerPreferences.getPreampDb()
+        val limiterOn = AudioPreferences.isOutputLimiterEnabled() && !bitPerfectNow
+        val dvcActive = PlaybackPreferences.isDvcEnabled() && !isDirectUsbPath && !bitPerfectNow
+                && !(bluetoothOut && !PlaybackPreferences.isDvcBluetoothEnabled())
+        val systemFx = AudioPreferences.isSystemEffectsAllowed() && !isDirectUsbPath && !bitPerfectNow
+        val presetLabel = if (OutputProfilePreferences.isPerOutputProfilesEnabled()) {
+            OutputProfilePreferences.getLastCategory()?.let { cat ->
+                val name = cat.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }
+                    .replace("Usb dac", "USB DAC")
+                if (cat == OutputProfilePreferences.CATEGORY_SPEAKER) name else "$name · $deviceName"
+            }.orEmpty()
+        } else ""
+        val queueTotal = player.mediaItemCount
+        val queuePos = if (queueTotal > 0) player.currentMediaItemIndex + 1 else 0
+        val dspScoreValue = DspScore.evaluate(DspScore.Input(
+                eqActive = eqOn,
+                eqMaxAbsDb = eqMaxDb,
+                toneMaxAbsDb = if (bitPerfectNow) 0f else maxOf(abs(bassDb), abs(trebleDb)),
+                preampDb = if (bitPerfectNow) 0f else preampDb,
+                stereoWidthPercent = if (bitPerfectNow) 100 else stereoExpandPercent,
+                balance = if (bitPerfectNow) 0f else EqualizerPreferences.getBalance(),
+                limiter = limiterOn,
+                resampling = swResampling,
+                replayGainDb = appliedRgDb,
+                dvcActive = dvcActive,
+                systemEffects = systemFx))
+
         val snapshot = AudioPipelineSnapshot(
                 trackFormat = trackFormat,
                 bitDepth = bitDepth,
@@ -2068,8 +2144,8 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 dspSampleRate = dspSampleRateHz,
                 activeEqName = activeEqName,
                 stereoExpandPercent = stereoExpandPercent,
-                buffers = buffersStr,
-                latencyMs = latencyEstimateMs,
+                buffers = measuredBuffers ?: buffersStr,
+                latencyMs = sinkStats?.totalBufferMs?.takeIf { it > 0 } ?: latencyEstimateMs,
                 visualizerLatencyMs = latencyEstimateMs,
                 replayGainTrackGain = audio?.replayGainTrackGain,
                 replayGainTrackPeak = audio?.replayGainTrackPeak,
@@ -2097,9 +2173,45 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 chainSummary = fidelity.chain,
                 fidelityScore = fidelity.score,
                 fidelityGrade = fidelity.grade,
-                fidelityReasons = (listOf("DSP score ${fidelity.dspScore} · Output score ${fidelity.outputScore}") +
+                fidelityReasons = (listOf("Processing kept ${fidelity.dspScore}% · Output kept ${fidelity.outputScore}%") +
                         listOf(fidelity.latency).filter { it.isNotBlank() } +
-                        fidelity.reasons).joinToString("\n")
+                        fidelity.reasons).joinToString("\n"),
+                buffersMeasured = measuredBuffers != null,
+                outputLatencyMs = measuredOutputLatency,
+                vizDelayMs = VisualizerPreferences.getLatencyOffsetMs(),
+                libraryLabel = AudioInfoLabels.library("Queue", queuePos, queueTotal),
+                gapless = AudioPreferences.isGaplessPlaybackEnabled(),
+                eqMode = if (parametric) "parametric" else "graphic",
+                eqBandsLabel = if (parametric) "" else AudioInfoLabels.eqBands(
+                        graphicCount, graphicFreqs.first(), graphicFreqs.last(), GraphicEqLayout.qFor(graphicCount)),
+                eqStateLabel = AudioInfoLabels.eqState(eqOn, activeEqName),
+                effectsLabel = AudioInfoLabels.effects(limiterOn, stereoExpandPercent, EqualizerPreferences.getBalance()),
+                toneLabel = AudioInfoLabels.tone(
+                        bassDb, EqualizerPreferences.getBassFreqHz(), EqualizerPreferences.getBassQ(),
+                        trebleDb, EqualizerPreferences.getTrebleFreqHz(), EqualizerPreferences.getTrebleQ()),
+                preampLabel = AudioInfoLabels.db(preampDb),
+                rgPreampLabel = AudioInfoLabels.db(EqualizerPreferences.getReplayGainPreamp()),
+                volumeControlLabel = AudioInfoLabels.volumeControl(
+                        dvc = PlaybackPreferences.isDvcEnabled(), bluetooth = bluetoothOut,
+                        dvcOnBluetooth = PlaybackPreferences.isDvcBluetoothEnabled(), usbDirect = isDirectUsbPath),
+                crossfadeLabel = AudioInfoLabels.crossfade(
+                        AudioPreferences.isCrossfadeEnabled(), AudioPreferences.getCrossfadeDuration(),
+                        AudioPreferences.isCrossfadeManualSkipEnabled()),
+                presetLabel = presetLabel,
+                outputFlags = OutputFlags.label(OutputFlags.State(
+                        bitPerfect = bitPerfectNow,
+                        floatOutput = playerManager.sharedMixer.floatOutput,
+                        eqActive = eqOn,
+                        dvcActive = dvcActive,
+                        headroomGain = !PlaybackPreferences.isNoDvcHeadroomBypass(),
+                        exclusive = isDirectUsbPath,
+                        dop = isDirectUsbPath && DopRoute.isWanted(),
+                        dsdRemaster = DopRoute.remasterStatus.isNotBlank(),
+                        systemEffects = systemFx)),
+                rateChain = AudioInfoLabels.rateChain(outputSampleRate, halNativeSampleRate, deviceSampleRate,
+                        bypassMixer = isDirectUsbPath || bitPerfectNow),
+                bitsChain = AudioInfoLabels.bits(deviceBitDepthIn, deviceBitDepthOut),
+                dspScore = dspScoreValue
         )
 
         AudioPipelineManager.updateSnapshot(snapshot)

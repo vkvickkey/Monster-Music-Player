@@ -79,7 +79,33 @@ data class AudioPipelineSnapshot(
         val chainSummary: String = "",
         val fidelityScore: Int = -1,
         val fidelityGrade: String = "",
-        val fidelityReasons: String = ""
+        val fidelityReasons: String = "",
+
+        // Poweramp-style Audio Info rows (labels built by core AudioInfoLabels)
+        /** True when [buffers] and [outputLatencyMs] come from the running output, not a guess. */
+        val buffersMeasured: Boolean = false,
+        /** Output latency measured by the output itself, or -1 when it can't say. */
+        val outputLatencyMs: Int = -1,
+        /** Visualizer and lyrics delay setting, in ms. */
+        val vizDelayMs: Int = 0,
+        val libraryLabel: String = "",
+        val gapless: Boolean = false,
+        val eqMode: String = "",
+        val eqBandsLabel: String = "",
+        val eqStateLabel: String = "",
+        val effectsLabel: String = "",
+        val toneLabel: String = "",
+        val preampLabel: String = "",
+        val rgPreampLabel: String = "",
+        val volumeControlLabel: String = "",
+        val crossfadeLabel: String = "",
+        /** Per-output settings profile in use (Speaker, Wired, Bluetooth, USB DAC), or blank. */
+        val presetLabel: String = "",
+        val outputFlags: String = "",
+        val rateChain: String = "",
+        val bitsChain: String = "",
+        /** How much processing changes the sound, 0-100 (see core DspScore), or -1. */
+        val dspScore: Int = -1
 ) {
     override fun toString(): String {
         return "AudioPipelineSnapshot(trackFormat='$trackFormat'," +

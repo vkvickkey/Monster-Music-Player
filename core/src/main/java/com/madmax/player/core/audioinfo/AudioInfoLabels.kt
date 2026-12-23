@@ -1,0 +1,104 @@
+package com.madmax.player.core.audioinfo
+
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/**
+ * Text for the rows of the Audio Info screen. Pure functions so every row can be unit-tested
+ * without a phone. Numbers always use a dot (Locale.US) so the rows read the same everywhere.
+ */
+object AudioInfoLabels {
+
+    private const val DASH = "—"
+    private const val FLAT_DB = 0.05f
+
+    private fun fmt(pattern: String, vararg args: Any): String = String.format(Locale.US, pattern, *args)
+
+    /** 44100 → `44.1 kHz`, 48000 → `48 kHz`. */
+    fun khz(hz: Int): String {
+        if (hz <= 0) return DASH
+        val k = hz / 1000.0
+        return if (hz % 1000 == 0) "${hz / 1000} kHz" else fmt("%.1f kHz", k)
+    }
+
+    /** 31 → `31`, 16000 → `16K`, 1250 → `1.2K`. */
+    fun hzShort(hz: Float): String {
+        if (hz < 1000f) return hz.roundToInt().toString()
+        val k = hz / 1000f
+        return if (abs(k - k.roundToInt()) < 0.001f) "${k.roundToInt()}K" else fmt("%.1fK", k)
+    }
+
+    /** `10 (31 - 16K, Q 1.50)`. */
+    fun eqBands(count: Int, firstHz: Float, lastHz: Float, q: Float): String =
+        "$count (${hzShort(firstHz)} - ${hzShort(lastHz)}, Q ${fmt("%.2f", q)})"
+
+    fun eqState(enabled: Boolean, presetName: String?): String = when {
+        !enabled -> "Equ Off"
+        presetName.isNullOrBlank() -> "Equ On"
+        else -> presetName
+    }
+
+    /** `Limiter, Stereo Expand (40%), Balance (0%)`; balance is -1..1. */
+    fun effects(limiter: Boolean, stereoWidthPercent: Int, balance: Float): String {
+        val parts = mutableListOf<String>()
+        if (limiter) parts += "Limiter"
+        if (stereoWidthPercent != 100) parts += "Stereo Expand ($stereoWidthPercent%)"
+        parts += "Balance (${(balance * 100).roundToInt()}%)"
+        return parts.joinToString(", ")
+    }
+
+    fun db(value: Float): String =
+        if (abs(value) < FLAT_DB) "0.0 dB" else fmt("%+.1f dB", value)
+
+    /** `Tone Off`, or each shelf that is not flat: `Bass +3.0 dB, 90 Hz, Q 0.80`. */
+    fun tone(bassDb: Float, bassHz: Int, bassQ: Float, trebleDb: Float, trebleHz: Int, trebleQ: Float): String {
+        val parts = mutableListOf<String>()
+        if (abs(bassDb) >= FLAT_DB) parts += shelf("Bass", bassDb, bassHz, bassQ)
+        if (abs(trebleDb) >= FLAT_DB) parts += shelf("Treble", trebleDb, trebleHz, trebleQ)
+        return if (parts.isEmpty()) "Tone Off" else parts.joinToString(" · ")
+    }
+
+    private fun shelf(name: String, db: Float, hz: Int, q: Float): String {
+        val freq = if (hz >= 1000) hzShort(hz.toFloat()) else "$hz Hz"
+        return "$name ${db(db)}, $freq, Q ${fmt("%.2f", q)}"
+    }
+
+    fun crossfade(enabled: Boolean, durationMs: Long, manualSkip: Boolean): String {
+        if (!enabled || durationMs <= 0) return "No fading"
+        val secs = durationMs / 1000.0
+        val text = if (durationMs % 1000 == 0L) "${durationMs / 1000} s" else fmt("%.1f s", secs)
+        return "Crossfade $text" + if (manualSkip) ", manual skips too" else ""
+    }
+
+    fun volumeControl(dvc: Boolean, bluetooth: Boolean, dvcOnBluetooth: Boolean, usbDirect: Boolean): String = when {
+        usbDirect -> "USB DAC volume"
+        !dvc -> "No DVC"
+        bluetooth && !dvcOnBluetooth -> "No DVC (Bluetooth absolute volume)"
+        else -> "DVC"
+    }
+
+    /**
+     * How the rate changes on the way out: MadMax's output rate, then Android's mixer when it
+     * changes the rate (and is not bypassed), then the device.
+     * `44.1 kHz → Android → 48 kHz → 44.1 kHz`.
+     */
+    fun rateChain(appRate: Int, mixerRate: Int, deviceRate: Int, bypassMixer: Boolean): String {
+        val parts = mutableListOf(khz(appRate))
+        var last = appRate
+        if (!bypassMixer && mixerRate > 0 && mixerRate != appRate) {
+            parts += "Android"
+            parts += khz(mixerRate)
+            last = mixerRate
+        }
+        if (deviceRate > 0 && deviceRate != last) parts += khz(deviceRate)
+        return parts.joinToString(" → ")
+    }
+
+    fun bits(inBits: Int, outBits: Int): String =
+        if (outBits <= 0 || outBits == inBits) "$inBits bit" else "$inBits bit → $outBits bit"
+
+    /** `All Songs - 1 / 111`. */
+    fun library(source: String, position: Int, total: Int): String =
+        if (total <= 0 || position <= 0) source else "$source - $position / $total"
+}

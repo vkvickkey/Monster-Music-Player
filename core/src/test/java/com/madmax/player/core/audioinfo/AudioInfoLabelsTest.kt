@@ -1,0 +1,93 @@
+package com.madmax.player.core.audioinfo
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class AudioInfoLabelsTest {
+
+    private val L = AudioInfoLabels
+
+    @Test
+    fun kilohertzDropsATrailingZero() {
+        assertEquals("44.1 kHz", L.khz(44100))
+        assertEquals("48 kHz", L.khz(48000))
+        assertEquals("192 kHz", L.khz(192000))
+        assertEquals("—", L.khz(0))
+    }
+
+    @Test
+    fun eqBandsReadCountRangeAndQ() {
+        assertEquals("10 (31 - 16K, Q 1.50)", L.eqBands(10, 31f, 16000f, 1.5f))
+        assertEquals("5 (60 - 14K, Q 0.90)", L.eqBands(5, 60f, 14000f, 0.9f))
+        assertEquals("15 (25 - 1.3K, Q 2.00)", L.eqBands(15, 25f, 1250f, 2f))
+    }
+
+    @Test
+    fun eqStateIsOffOrThePresetName() {
+        assertEquals("Equ Off", L.eqState(false, "Rock"))
+        assertEquals("Rock", L.eqState(true, "Rock"))
+        assertEquals("Equ On", L.eqState(true, null))
+    }
+
+    @Test
+    fun effectsListLimiterStereoAndAlwaysBalance() {
+        assertEquals("Limiter, Stereo Expand (40%), Balance (0%)", L.effects(true, 40, 0f))
+        assertEquals("Balance (-92%)", L.effects(false, 100, -0.92f))
+    }
+
+    @Test
+    fun toneIsOffWhenBothShelvesAreFlat() {
+        assertEquals("Tone Off", L.tone(0f, 90, 0.8f, 0.01f, 10000, 0.6f))
+    }
+
+    @Test
+    fun toneShowsEachShelfThatIsNotFlat() {
+        assertEquals("Bass +3.0 dB, 90 Hz, Q 0.80 · Treble -2.5 dB, 10K, Q 0.60",
+                L.tone(3f, 90, 0.8f, -2.5f, 10000, 0.6f))
+        assertEquals("Treble +1.0 dB, 12K, Q 0.70", L.tone(0f, 90, 0.8f, 1f, 12000, 0.7f))
+    }
+
+    @Test
+    fun decibelsCarryASignExceptZero() {
+        assertEquals("0.0 dB", L.db(0f))
+        assertEquals("+2.5 dB", L.db(2.5f))
+        assertEquals("-6.0 dB", L.db(-6f))
+    }
+
+    @Test
+    fun crossfadeIsNoFadingOrItsLength() {
+        assertEquals("No fading", L.crossfade(false, 5000, true))
+        assertEquals("Crossfade 5 s", L.crossfade(true, 5000, false))
+        assertEquals("Crossfade 2.5 s, manual skips too", L.crossfade(true, 2500, true))
+    }
+
+    @Test
+    fun volumeControlNamesWhoControlsTheVolume() {
+        assertEquals("USB DAC volume", L.volumeControl(dvc = true, bluetooth = false, dvcOnBluetooth = false, usbDirect = true))
+        assertEquals("No DVC", L.volumeControl(dvc = false, bluetooth = false, dvcOnBluetooth = false, usbDirect = false))
+        assertEquals("No DVC (Bluetooth absolute volume)",
+                L.volumeControl(dvc = true, bluetooth = true, dvcOnBluetooth = false, usbDirect = false))
+        assertEquals("DVC", L.volumeControl(dvc = true, bluetooth = true, dvcOnBluetooth = true, usbDirect = false))
+    }
+
+    @Test
+    fun rateChainShowsAndroidOnlyWhenItChangesTheRate() {
+        assertEquals("44.1 kHz → Android → 48 kHz → 44.1 kHz", L.rateChain(44100, 48000, 44100, bypassMixer = false))
+        assertEquals("96 kHz", L.rateChain(96000, 96000, 96000, bypassMixer = false))
+        assertEquals("192 kHz → 48 kHz", L.rateChain(192000, 0, 48000, bypassMixer = false))
+        assertEquals("96 kHz", L.rateChain(96000, 48000, 96000, bypassMixer = true))
+    }
+
+    @Test
+    fun bitsShowAnArrowOnlyWhenTheyChange() {
+        assertEquals("24 bit", L.bits(24, 24))
+        assertEquals("32 bit → 16 bit", L.bits(32, 16))
+        assertEquals("16 bit", L.bits(16, 0))
+    }
+
+    @Test
+    fun libraryShowsSourceAndPosition() {
+        assertEquals("All Songs - 1 / 111", L.library("All Songs", 1, 111))
+        assertEquals("Queue", L.library("Queue", 0, 0))
+    }
+}

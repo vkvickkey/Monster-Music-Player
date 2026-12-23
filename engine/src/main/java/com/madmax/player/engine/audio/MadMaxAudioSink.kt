@@ -1,5 +1,6 @@
 package com.madmax.player.engine.audio
 
+import com.madmax.player.core.audioinfo.SinkStats
 import android.annotation.SuppressLint
 import com.madmax.player.core.output.OutputBuffer
 import android.content.Context
@@ -918,6 +919,7 @@ class MadMaxAudioSink(
             presentationTimeUs: Long,
             encodedAccessUnitCount: Int
     ): Boolean {
+        refreshStatsIfDue()
         // Pick up any pending Bluetooth reroute before writing audio, so the
         // stream objects are always in the right state before we touch them.
         if (rerouteNeeded.compareAndSet(true, false)) {
@@ -1079,6 +1081,57 @@ class MadMaxAudioSink(
 
     override fun setAuxEffectInfo(auxEffectInfo: AuxEffectInfo) {
         defaultSink.setAuxEffectInfo(auxEffectInfo)
+    }
+
+    /**
+     * The last [sinkStats] read on the mixer thread (the only thread allowed to touch the
+     * output), refreshed about twice a second while audio is written. Safe to read anywhere.
+     */
+    @Volatile
+    var latestStats: SinkStats? = null
+        private set
+
+    private var lastStatsReadMs = 0L
+
+    private fun refreshStatsIfDue() {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - lastStatsReadMs < 500L) return
+        lastStatsReadMs = now
+        latestStats = try {
+            sinkStats()
+        } catch (e: RuntimeException) {
+            null
+        }
+    }
+
+    /**
+     * Real buffer numbers from the output that is playing, for Audio Info, or null when the
+     * output can't report them (the USB driver, or nothing open yet). Mixer thread only.
+     */
+    private fun sinkStats(): SinkStats? = when (activeSinkType) {
+        SinkType.DEFAULT -> {
+            val us = defaultSink.getAudioTrackBufferSizeUs()
+            val rate = currentSampleRate
+            if (us > 0 && rate > 0) SinkStats(1, (us * rate / 1_000_000L).toInt(), rate, -1) else null
+        }
+        SinkType.AAUDIO -> (activeSink as? AaudioNativeSink)?.stream?.let { s ->
+            statsFrom(s.getBufferInfo(), s.getLatencyMs())
+        }
+        SinkType.OBOE -> (activeSink as? OboeNativeSink)?.stream?.let { s ->
+            statsFrom(s.getBufferInfo(), s.getLatencyMs())
+        }
+        SinkType.USB -> null
+    }
+
+    /** {bufferSizeFrames, framesPerBurst, capacityFrames, sampleRate} → stats, or null. */
+    private fun statsFrom(info: IntArray?, latencyMs: Int): SinkStats? {
+        if (info == null || info.size < 4) return null
+        val size = info[0]
+        val burst = info[1]
+        val rate = info[3]
+        if (size <= 0 || rate <= 0) return null
+        return if (burst > 0) SinkStats((size + burst - 1) / burst, burst, rate, latencyMs)
+        else SinkStats(1, size, rate, latencyMs)
     }
 
     override fun getAudioTrackBufferSizeUs(): Long {

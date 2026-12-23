@@ -497,6 +497,31 @@ Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeGetLatenc
 }
 
 /**
+ * Buffer layout for Audio Info: {bufferSizeFrames, framesPerBurst, capacityFrames, sampleRate},
+ * or null when the stream is not open.
+ */
+JNIEXPORT jintArray JNICALL
+Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeGetBufferInfo(
+        JNIEnv *env, jobject /*thiz*/, jlong handle) {
+
+    auto *ctx = reinterpret_cast<OboeContext *>(handle);
+    if (!ctx) return nullptr;
+
+    std::unique_lock<std::timed_mutex> lock(ctx->streamMutex, kLockTimeout);
+    if (!lock.owns_lock() || !ctx->stream) return nullptr;
+
+    const jint values[4] = {
+            ctx->stream->getBufferSizeInFrames(),
+            ctx->stream->getFramesPerBurst(),
+            ctx->stream->getBufferCapacityInFrames(),
+            ctx->stream->getSampleRate()
+    };
+    jintArray out = env->NewIntArray(4);
+    if (out) env->SetIntArrayRegion(out, 0, 4, values);
+    return out;
+}
+
+/**
  * Returns the name of the audio API Oboe chose at runtime ("AAudio" or "OpenSL ES").
  * The returned string is valid for the lifetime of the JNI call.
  *
