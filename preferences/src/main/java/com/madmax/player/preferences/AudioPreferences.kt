@@ -115,6 +115,12 @@ object AudioPreferences {
     // --------------------------------------------------------------------------------------------- //
 
     const val LOCAL_DECODER = 0
+
+    /** Android's decoder for everything it can play, FFmpeg only for the rest (the default). */
+    const val AUTOMATIC_DECODER = 2
+
+    /** Set once the decoder setting has been moved to [AUTOMATIC_DECODER]. */
+    private const val DECODER_AUTO_MIGRATED = "decoder_auto_migrated"
     const val FFMPEG = 1
 
     /** Standard Android AudioTrack pipeline — the safest and most compatible option. */
@@ -131,6 +137,9 @@ object AudioPreferences {
      * AAudio on supported devices and falls back to OpenSL ES on older ones.
      */
     const val SINK_OBOE = 2
+
+    /** Oboe forced onto its OpenSL ES backend (Android's older audio path). */
+    const val SINK_OPENSL = 3
 
     const val FFT_RESOLUTION_VERY_LOW = 256
     const val FFT_RESOLUTION_LOW = 512
@@ -149,8 +158,21 @@ object AudioPreferences {
         SharedPreferences.getSharedPreferences().edit { putInt(AUDIO_DECODER, decoder) }
     }
 
+    /**
+     * One-time move to [AUTOMATIC_DECODER]: the old list had no Automatic choice, so a saved
+     * Android or FFmpeg pick was never a choice between all three. Runs once per install.
+     */
+    fun migrateDecoderToAutomaticOnce() {
+        val prefs = SharedPreferences.getSharedPreferences()
+        if (prefs.getBoolean(DECODER_AUTO_MIGRATED, false)) return
+        prefs.edit {
+            putInt(AUDIO_DECODER, AUTOMATIC_DECODER)
+            putBoolean(DECODER_AUTO_MIGRATED, true)
+        }
+    }
+
     fun getAudioDecoder(): Int {
-        return SharedPreferences.getSharedPreferences().getInt(AUDIO_DECODER, LOCAL_DECODER)
+        return SharedPreferences.getSharedPreferences().getInt(AUDIO_DECODER, AUTOMATIC_DECODER)
     }
 
     // --------------------------------------------------------------------------------------------- //
@@ -382,6 +404,9 @@ object AudioPreferences {
 
     /** Convenience check — true when the user chose the Oboe output path. */
     fun isOboeEnabled(): Boolean = getOutputSink() == SINK_OBOE
+
+    /** Convenience check — true when the user chose OpenSL ES (Oboe on its OpenSL ES backend). */
+    fun isOpenSlEnabled(): Boolean = getOutputSink() == SINK_OPENSL
 
     /** Output buffer mode for Oboe, AAudio and OpenSL ES: `OutputBuffer.MODE_*` (core.output). */
     const val OUTPUT_BUFFER = "output_buffer_mode"

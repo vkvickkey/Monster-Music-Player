@@ -46,7 +46,7 @@ internal fun BasePreferenceFragment.buildEnginePanel(): List<Preference> {
                 when (AudioPreferences.getAudioDecoder()) {
                     AudioPreferences.LOCAL_DECODER -> getString(R.string.system_hardware)
                     AudioPreferences.FFMPEG -> getString(R.string.ffmpeg)
-                    else -> getString(R.string.system_hardware)
+                    else -> getString(R.string.automatic)
                 }
             },
             onPreferenceAction = { view, callback ->
@@ -54,11 +54,16 @@ internal fun BasePreferenceFragment.buildEnginePanel(): List<Preference> {
                         container = panelContainerView(),
                         anchorView = view,
                         menuItems = listOf(
+                                PopupMenuItem(title = R.string.automatic, summary = getString(R.string.decoder_automatic_desc)),
                                 PopupMenuItem(title = R.string.system_hardware),
                                 PopupMenuItem(title = R.string.ffmpeg)
                         ),
                         onMenuItemClick = {
                             when (it) {
+                                R.string.automatic -> {
+                                    AudioPreferences.setAudioDecoder(AudioPreferences.AUTOMATIC_DECODER)
+                                    (view as TextView).text = getString(R.string.automatic)
+                                }
                                 R.string.system_hardware -> {
                                     AudioPreferences.setAudioDecoder(AudioPreferences.LOCAL_DECODER)
                                     (view as TextView).text = getString(R.string.system_hardware)
@@ -105,6 +110,7 @@ internal fun BasePreferenceFragment.buildEnginePanel(): List<Preference> {
                 when (AudioPreferences.getOutputSink()) {
                     AudioPreferences.SINK_AAUDIO -> getString(R.string.aaudio_enabled)
                     AudioPreferences.SINK_OBOE -> getString(R.string.oboe)
+                    AudioPreferences.SINK_OPENSL -> getString(R.string.opensl_es)
                     else -> getString(R.string.audiotrack)
                 }
             },
@@ -115,7 +121,8 @@ internal fun BasePreferenceFragment.buildEnginePanel(): List<Preference> {
                         menuItems = listOf(
                                 PopupMenuItem(title = R.string.audiotrack, summary = getString(R.string.audiotrack_desc)),
                                 PopupMenuItem(title = R.string.aaudio_enabled, summary = getString(R.string.aaudio_desc)),
-                                PopupMenuItem(title = R.string.oboe, summary = getString(R.string.oboe_desc))
+                                PopupMenuItem(title = R.string.oboe, summary = getString(R.string.oboe_desc)),
+                                PopupMenuItem(title = R.string.opensl_es, summary = getString(R.string.opensl_es_desc))
                         ),
                         onMenuItemClick = {
                             when (it) {
@@ -126,6 +133,10 @@ internal fun BasePreferenceFragment.buildEnginePanel(): List<Preference> {
                                 R.string.oboe -> {
                                     AudioPreferences.setOutputSink(AudioPreferences.SINK_OBOE)
                                     (view as TextView).text = getString(R.string.oboe)
+                                }
+                                R.string.opensl_es -> {
+                                    AudioPreferences.setOutputSink(AudioPreferences.SINK_OPENSL)
+                                    (view as TextView).text = getString(R.string.opensl_es)
                                 }
                                 else -> {
                                     AudioPreferences.setOutputSink(AudioPreferences.SINK_AUDIO_TRACK)

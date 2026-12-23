@@ -50,7 +50,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * **Routing priority (exclusive):**
  *   1. USB DAC direct (when [UsbDacManager.isActive] — bypasses Android mixer)
  *   2. AAudio direct-to-HAL (when [AudioPreferences.SINK_AAUDIO])
- *   3. Oboe (when [AudioPreferences.SINK_OBOE])
+ *   3. Oboe (when [AudioPreferences.SINK_OBOE], or [AudioPreferences.SINK_OPENSL] forced onto OpenSL ES)
  *   4. [DefaultAudioSink] / AudioTrack (fallback)
  *
  * **DSP model:** For native routes (AAudio, Oboe, USB) the DSP is applied directly
@@ -1119,6 +1119,7 @@ class MadMaxAudioSink(
         UsbDacManager.isActive -> SinkType.USB
         AudioPreferences.getOutputSink() == AudioPreferences.SINK_AAUDIO -> SinkType.AAUDIO
         AudioPreferences.getOutputSink() == AudioPreferences.SINK_OBOE -> SinkType.OBOE
+        AudioPreferences.getOutputSink() == AudioPreferences.SINK_OPENSL -> SinkType.OBOE
         else -> SinkType.DEFAULT
     }
 
@@ -1157,7 +1158,7 @@ class MadMaxAudioSink(
             val stream = OboeOutputProcessor(sr, ch,
                     OutputBuffer.useSharedMode(bufferMode, useSafeBuffers),
                     OutputBuffer.targetMs(bufferMode, useSafeBuffers),
-                    forceOpenSl = false)
+                    forceOpenSl = AudioPreferences.isOpenSlEnabled())
             if (stream.isReady) {
                 currentStreamSafeBufferMode = useSafeBuffers
                 isOboeStreamActive = true
@@ -1194,7 +1195,8 @@ class MadMaxAudioSink(
         if (UsbDacManager.isActive) return
 
         val sink = AudioPreferences.getOutputSink()
-        if (sink != AudioPreferences.SINK_AAUDIO && sink != AudioPreferences.SINK_OBOE) return
+        if (sink != AudioPreferences.SINK_AAUDIO && sink != AudioPreferences.SINK_OBOE
+                && sink != AudioPreferences.SINK_OPENSL) return
 
         val needSafeBuffers = isBluetoothOutputActive()
         if (needSafeBuffers == currentStreamSafeBufferMode && activeSink.isReady) {

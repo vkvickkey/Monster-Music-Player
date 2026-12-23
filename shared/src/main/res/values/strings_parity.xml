@@ -100,4 +100,11 @@
     <string name="output_buffer_summary">Normal keeps about 0.2 s of sound ready, so a busy moment in the app can\'t make it crackle. Low latency reacts faster but can crackle on some phones. Used by AAudio, Oboe and OpenSL ES.</string>
     <string name="output_buffer_normal">Normal (recommended)</string>
     <string name="output_buffer_low_latency">Low latency</string>
+
+    <!-- Decoder -->
+    <string name="decoder_automatic_desc">Android\'s decoder for everything it can play; FFmpeg only for the rest.</string>
+
+    <!-- OpenSL ES output -->
+    <string name="opensl_es" translatable="false">OpenSL ES</string>
+    <string name="opensl_es_desc">Android\'s older audio path, through Oboe. Try it if the other outputs crackle or are silent on your phone.</string>
 </resources>

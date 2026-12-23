@@ -45,6 +45,7 @@ import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
 import com.madmax.player.core.playback.PlayCountPolicy
 import com.madmax.player.core.playback.BufferPolicy
+import com.madmax.player.core.playback.DecoderPolicy
 import com.madmax.player.core.playback.MediaButtonLog
 import com.madmax.player.core.playback.NotificationButtons
 import android.os.SystemClock
@@ -298,6 +299,7 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
 
     override fun onCreate() {
         super.onCreate()
+        AudioPreferences.migrateDecoderToAutomaticOnce()
         initRegisterSharedPreferenceChangeListener(applicationContext)
         playbackErrorNotifier = PlaybackErrorNotifier(applicationContext)
 
@@ -497,11 +499,8 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
      */
     private fun buildPlayer() {
         // Configure extension mode based on preferences
-        val extensionMode = if (AudioPreferences.getAudioDecoder() == AudioPreferences.FFMPEG) {
-            DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
-        } else {
-            DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF
-        }
+        // Automatic → ON (platform first, FFmpeg for the rest); FFmpeg → PREFER; Android → OFF.
+        val extensionMode = DecoderPolicy.extensionMode(AudioPreferences.getAudioDecoder())
 
         // Configure LoadControl with optimized buffer settings based on hi-res mode
         val hiresEnabled = AudioPreferences.isHiresOutputEnabled()
@@ -799,11 +798,7 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
      * Called after a failed FFmpeg fallback so the user sees no change in settings.
      */
     private fun restoreDecoderMode(decoderMode: Int) {
-        val extensionMode = if (decoderMode == AudioPreferences.FFMPEG) {
-            DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
-        } else {
-            DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF
-        }
+        val extensionMode = DecoderPolicy.extensionMode(decoderMode)
 
         val mediaItems = (0 until player.mediaItemCount).map { player.getMediaItemAt(it) }
         val currentIndex = player.currentMediaItemIndex
@@ -2025,7 +2020,8 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
         val audioOutputMode = when {
             UsbDacManager.isActive -> "USB DAC (Direct)"
             MadMaxAudioSink.isAAudioStreamActive -> "AAudio"
-            MadMaxAudioSink.isOboeStreamActive -> "Oboe"
+            MadMaxAudioSink.isOboeStreamActive ->
+                if (AudioPreferences.isOpenSlEnabled()) "OpenSL ES (Oboe)" else "Oboe"
             else -> "AudioTrack"
         }
 
