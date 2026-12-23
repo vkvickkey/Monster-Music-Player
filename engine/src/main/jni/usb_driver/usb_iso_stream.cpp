@@ -90,6 +90,47 @@ void UsbIsoStream::convertAndPack(const float *src, uint8_t *dst, int frames) co
 }
 
 // ------------------------------------------------------------------ //
+//  DoP gap filling
+// ------------------------------------------------------------------ //
+
+namespace {
+constexpr int DOP_MARKER_A = 0x05;
+constexpr int DOP_MARKER_B = 0xFA;
+constexpr int DOP_IDLE_BYTES = 0x6969; // DSD silence: equal ones and zeros
+constexpr int DOP_MIN_RUN = 16;        // same as DopDetector.MIN_FRAMES
+constexpr double SCALE_24 = 8388608.0;
+}
+
+void UsbIsoStream::trackDopMarkers(const float *buf, int frames) {
+    for (int f = 0; f < frames; f++) {
+        const auto s24 = static_cast<int32_t>(std::lround((double) buf[f * channels_] * SCALE_24));
+        const int top = (s24 >> 16) & 0xFF;
+        const bool isMarker = top == DOP_MARKER_A || top == DOP_MARKER_B;
+        if (isMarker && dopLastMarker_ != 0 && top != dopLastMarker_) {
+            if (dopRun_ < DOP_MIN_RUN) dopRun_++;
+        } else {
+            dopRun_ = isMarker ? 1 : 0;
+        }
+        dopLastMarker_ = isMarker ? top : 0;
+    }
+}
+
+bool UsbIsoStream::fillDopSilence(float *buf, int frames) {
+    if (subslotSize_ < 3 || dopRun_ < DOP_MIN_RUN || dopLastMarker_ == 0) return false;
+    for (int f = 0; f < frames; f++) {
+        const int marker = (dopLastMarker_ == DOP_MARKER_A) ? DOP_MARKER_B : DOP_MARKER_A;
+        dopLastMarker_ = marker;
+        int32_t word = (marker << 16) | DOP_IDLE_BYTES;
+        word = (word << 8) >> 8; // sign-extend 24 -> 32 bits
+        const auto value = static_cast<float>(word / SCALE_24);
+        for (int c = 0; c < channels_; c++) {
+            buf[f * channels_ + c] = value;
+        }
+    }
+    return true;
+}
+
+// ------------------------------------------------------------------ //
 //  Transfer buffer fill
 // ------------------------------------------------------------------ //
 
@@ -171,7 +212,14 @@ void UsbIsoStream::fillTransferBuffer(libusb_transfer *transfer) {
             }
 
             const uint32_t got = ringBuffer_.read(scratch, static_cast<uint32_t>(samplesNeeded));
-            (void) got; // silence is already padded by UsbRingBuffer::read when got < samplesNeeded
+            // UsbRingBuffer::read pads with zeros when got < samplesNeeded. While the stream
+            // carries DoP, replace that padding with DoP silence so the DAC stays in DSD mode.
+            const int realFrames = static_cast<int>(got) / channels_;
+            trackDopMarkers(scratch, realFrames);
+            const int padFrames = samplesNeeded / channels_ - realFrames;
+            if (padFrames > 0) {
+                fillDopSilence(scratch + realFrames * channels_, padFrames);
+            }
 
             // Convert float → packed PCM
             convertAndPack(scratch, bufferPtr, samplesNeeded / channels_);
@@ -359,6 +407,8 @@ UsbIsoStream::start(libusb_context *ctx, libusb_device_handle *handle, const Uac
 
     // Reset the accumulator
     packetFraction_ = 0;
+    dopLastMarker_ = 0;
+    dopRun_ = 0;
 
     // Cache the packet rate based on physical bus speed
     // Full Speed = 1000 frames/sec | High Speed = 8000 microframes/sec

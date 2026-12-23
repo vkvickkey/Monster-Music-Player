@@ -93,7 +93,7 @@ import com.madmax.player.repository.models.WaveformData
             AlbumArtColors::class,
             WaveformData::class
         ],
-        version = 25,
+        version = 26,
         exportSchema = true
 )
 abstract class AudioDatabase : RoomDatabase() {
@@ -447,6 +447,28 @@ abstract class AudioDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Playlist entries get their own row id so a playlist can hold the same song more
+         * than once. The table is rebuilt (SQLite cannot change a primary key) and every
+         * entry is copied over in its old order.
+         */
+        private val MIGRATION_25_26 = object : Migration(25, 26) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `playlist_song_cross_ref_new` (" +
+                        "`playlist_id` INTEGER NOT NULL, `audio_hash` INTEGER NOT NULL, " +
+                        "`position` INTEGER NOT NULL DEFAULT 0, " +
+                        "`entry_id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "FOREIGN KEY(`playlist_id`) REFERENCES `playlists`(`id`) ON UPDATE CASCADE ON DELETE CASCADE)")
+                db.execSQL("INSERT INTO `playlist_song_cross_ref_new` (`playlist_id`, `audio_hash`, `position`) " +
+                        "SELECT `playlist_id`, `audio_hash`, `position` FROM `playlist_song_cross_ref` " +
+                        "ORDER BY `playlist_id`, `position`")
+                db.execSQL("DROP TABLE `playlist_song_cross_ref`")
+                db.execSQL("ALTER TABLE `playlist_song_cross_ref_new` RENAME TO `playlist_song_cross_ref`")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_playlist_song_cross_ref_playlist_id` ON `playlist_song_cross_ref` (`playlist_id`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_playlist_song_cross_ref_audio_hash` ON `playlist_song_cross_ref` (`audio_hash`)")
+            }
+        }
+
         private fun buildDatabase(context: Context): AudioDatabase {
             expandCursorWindowSize()
             return Room.databaseBuilder(context, AudioDatabase::class.java, DB_NAME)
@@ -464,7 +486,8 @@ abstract class AudioDatabase : RoomDatabase() {
                         MIGRATION_21_22,
                         MIGRATION_22_23,
                         MIGRATION_23_24,
-                        MIGRATION_24_25)
+                        MIGRATION_24_25,
+                        MIGRATION_25_26)
                 .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
         }

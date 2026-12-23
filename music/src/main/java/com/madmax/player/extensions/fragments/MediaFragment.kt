@@ -55,6 +55,7 @@ import com.madmax.player.glide.util.AudioCoverUtils.loadArtCoverWithPayload
 import com.madmax.player.interfaces.MiniPlayerPolicy
 import com.madmax.player.preferences.LibraryPreferences
 import com.madmax.player.preferences.ShufflePreferences
+import com.madmax.player.core.playback.ShuffleRandomness
 import com.madmax.player.preferences.UserInterfacePreferences
 import com.madmax.player.repository.covers.ArtistCover
 import com.madmax.player.repository.database.instances.AudioDatabase
@@ -403,7 +404,8 @@ open class MediaFragment : KeyboardScopedFragment(), MiniPlayerPolicy {
      * position 0. The shuffled queue replaces the current queue entirely.
      */
     protected fun shuffleMediaItems(songs: List<Audio>) {
-        val shuffled = smartShuffle(songs, { it.artist ?: "" }).toMutableList()
+        val shuffled = ShuffleRandomness.mix(smartShuffle(songs, { it.artist ?: "" }),
+                ShufflePreferences.getShuffleRandomness()).toMutableList()
         MediaPlaybackManager.setSongs(shuffled, 0, autoPlay = true)
         createSongHistoryDatabase(shuffled)
     }

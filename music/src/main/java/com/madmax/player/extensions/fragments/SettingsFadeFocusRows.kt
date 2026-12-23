@@ -10,10 +10,12 @@ import com.madmax.player.core.playback.BufferPolicy
 import com.madmax.player.core.playback.MediaButtonLog
 import java.text.DateFormat
 import java.util.Date
+import com.madmax.player.engine.utils.BluetoothCodecReader
 import com.madmax.player.preferences.AudioPreferences
 import com.madmax.player.preferences.EqualizerPreferences
 import com.madmax.player.preferences.PlaybackPreferences
 import com.madmax.player.preferences.ScrobblePreferences
+import com.madmax.player.preferences.VisualizerPreferences
 import com.madmax.player.repository.database.instances.EqualizerDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -86,6 +88,8 @@ internal fun BasePreferenceFragment.dvcRows(): List<Preference> = listOf(
                 PlaybackPreferences::isDvcEnabled, PlaybackPreferences::setDvcEnabled),
         switchRow(R.string.dvc_bluetooth, R.string.dvc_bluetooth_summary,
                 PlaybackPreferences::isDvcBluetoothEnabled, PlaybackPreferences::setDvcBluetooth),
+        switchRow(R.string.dvc_smooth_eq, R.string.dvc_smooth_eq_summary,
+                PlaybackPreferences::isDvcSmoothEq, PlaybackPreferences::setDvcSmoothEq),
         choicePopup(R.string.dvc_max_boost, R.string.dvc_max_boost_summary,
                 IntArray(PlaybackPreferences.MAX_DVC_BOOST_DB.toInt() + 1) { it },
                 { if (it == 0) getString(R.string.off) else getString(R.string.db_plus_value, it) },
@@ -93,8 +97,49 @@ internal fun BasePreferenceFragment.dvcRows(): List<Preference> = listOf(
                 { PlaybackPreferences.setDvcMaxBoostDb(it.toFloat()) }),
         choicePopup(R.string.dvc_key_step, R.string.dvc_key_step_summary, PlaybackPreferences.DVC_KEY_STEP_CHOICES,
                 { getString(R.string.dvc_key_step_value, it) },
-                PlaybackPreferences::getDvcKeyStep, PlaybackPreferences::setDvcKeyStep)
+                PlaybackPreferences::getDvcKeyStep, PlaybackPreferences::setDvcKeyStep),
+        choicePopup(R.string.no_dvc_headroom_gain, R.string.no_dvc_headroom_gain_summary,
+                PlaybackPreferences.NO_DVC_HEADROOM_CHOICES_X10,
+                { if (it == 0) getString(R.string.off) else getString(R.string.no_dvc_headroom_value, it / 10f) },
+                { (PlaybackPreferences.getNoDvcHeadroomDb() * 10f).toInt() },
+                { PlaybackPreferences.setNoDvcHeadroomDb(it / 10f) }),
+        switchRow(R.string.no_headroom_gain, R.string.no_headroom_gain_summary,
+                PlaybackPreferences::isNoDvcHeadroomBypass, PlaybackPreferences::setNoDvcHeadroomBypass),
+        Preference(
+                title = R.string.bt_disable_absvol_title,
+                summary = R.string.bt_disable_absvol_summary,
+                icon = -1,
+                type = PreferenceType.NORMAL,
+                valueProvider = Supplier {
+                    val info = runCatching { BluetoothCodecReader.readCodec(requireContext()) }.getOrNull()
+                    if (info != null) {
+                        buildString {
+                            append(info.codec)
+                            if (info.sampleRateHz > 0) append(" ${info.sampleRateHz / 1000f} kHz")
+                            if (info.bitsPerSample > 0) append(" ${info.bitsPerSample}-bit")
+                        }
+                    } else {
+                        getString(R.string.bt_codec_disconnected)
+                    }
+                },
+                onPreferenceAction = { _, _ ->
+                    val intent = android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
+                    try {
+                        startActivity(intent)
+                    } catch (e: android.content.ActivityNotFoundException) {
+                        Toast.makeText(requireContext(), R.string.dev_options_missing, Toast.LENGTH_SHORT).show()
+                    }
+                }
+        )
 )
+
+private val VIZ_DELAY_CHOICES = intArrayOf(-200, -100, -50, 0, 50, 100, 150, 200, 300, 400, 500)
+
+/** Visualizer sync delay (saved per output when Per-Output Profiles is enabled). */
+internal fun BasePreferenceFragment.visualizerDelayRow(): Preference = choicePopup(
+        R.string.viz_delay_setting, R.string.viz_delay_setting_summary, VIZ_DELAY_CHOICES,
+        { getString(R.string.viz_delay_value, it) },
+        VisualizerPreferences::getLatencyOffsetMs, VisualizerPreferences::setLatencyOffsetMs)
 
 /** Length of crossfades on manual skips, shown under the crossfade switches. */
 internal fun BasePreferenceFragment.manualCrossfadeRow(): Preference = choicePopup(

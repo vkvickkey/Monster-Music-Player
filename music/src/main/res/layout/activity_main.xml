@@ -1,12 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 
 <!--
-    Coordinator layout is used as fragment container to support
-    Overscroll effect on NestedScrollViews.
-
-    @See app.simple.inure.decorations.behaviour.OverScrollBehaviour
-    to understand the use case of coordinator layout in place of
-    FragmentContainerView.
+    Coordinator layout is used as the fragment container (in place of
+    FragmentContainerView) so nested scrolling views can use coordinator
+    behaviours such as the overscroll effect.
 -->
 
 <com.madmax.player.decorations.theme.ThemeCoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"

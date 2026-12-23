@@ -9,6 +9,15 @@ object ConfigurationPreferences {
 
     const val LANGUAGE = "language_of_app"
 
+    /** Interface size in percent (`UiScale.CHOICES`, core.ui); 100 = the system size. */
+    const val UI_SCALE = "ui_scale_percent"
+
+    fun getUiScale(): Int = SharedPreferences.getSharedPreferences().getInt(UI_SCALE, 100)
+
+    fun setUiScale(percent: Int) {
+        SharedPreferences.getSharedPreferences().edit { putInt(UI_SCALE, percent) }
+    }
+
     fun setKeepScreenOn(value: Boolean) {
         SharedPreferences.getSharedPreferences().edit { putBoolean(KEEP_SCREEN_ON, value) }
     }

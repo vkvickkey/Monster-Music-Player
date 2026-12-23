@@ -19,7 +19,7 @@ import java.security.MessageDigest;
  * @version 1.0.0
  */
 public class Greyscale extends BitmapTransformation {
-    private static final String ID = "app.simple.inure.glide.transformation.Greyscale";
+    private static final String ID = "com.madmax.player.glide.transformation.Greyscale";
     private static final byte[] ID_BYTES = ID.getBytes();
     
     /**

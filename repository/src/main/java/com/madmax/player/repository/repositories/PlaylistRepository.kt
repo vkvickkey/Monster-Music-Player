@@ -234,7 +234,8 @@ class PlaylistRepository @Inject constructor(
      * Adds a batch of [Audio] tracks to the playlist in the order provided, at the end or
      * at the start (Settings > Library > Add To Playlists At Start), then stamps
      * {@code date_modified}. Songs already in the playlist keep their place, and a song
-     * repeated in [audioHashes] is added once (a playlist holds each song once).
+     * repeated in [audioHashes] is added once, unless Settings > Library > Allow Duplicates
+     * In Playlists is on: then every song is added, repeats included.
      *
      * @param playlistId  The target playlist.
      * @param audioHashes Ordered list of XXHash64 fingerprints to add.
@@ -247,7 +248,8 @@ class PlaylistRepository @Inject constructor(
                         existing = dao.getSongHashes(playlistId).toHashSet(),
                         maxPosition = dao.getMaxPosition(playlistId),
                         newHashes = audioHashes,
-                        atStart = LibraryPreferences.isPlaylistAddAtStart()
+                        atStart = LibraryPreferences.isPlaylistAddAtStart(),
+                        allowDuplicates = LibraryPreferences.isPlaylistAllowDuplicates()
                 )
                 if (plan.entries.isNotEmpty()) {
                     if (plan.shiftExistingBy > 0) dao.shiftPositions(playlistId, plan.shiftExistingBy)

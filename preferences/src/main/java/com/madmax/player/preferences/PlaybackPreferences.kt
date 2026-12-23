@@ -469,6 +469,67 @@ object PlaybackPreferences {
 
     /** True for every key that changes the DVC state or gain. */
     fun isDvcKey(key: String?): Boolean {
-        return key == DVC_ENABLED || key == DVC_BLUETOOTH || key == DVC_VOLUME || key == DVC_MAX_BOOST_DB
+        return key == DVC_ENABLED || key == DVC_BLUETOOTH || key == DVC_VOLUME || key == DVC_MAX_BOOST_DB ||
+                key == DVC_SMOOTH_EQ || key == NO_DVC_HEADROOM_DB || key == NO_DVC_HEADROOM_BYPASS
+    }
+
+    /** The two extra media-notification buttons, `NotificationButtons.*` (core.playback). */
+    const val NOTIFICATION_BUTTON_LEFT = "notification_button_left"
+    const val NOTIFICATION_BUTTON_RIGHT = "notification_button_right"
+
+    fun getNotificationButtonLeft(): Int =
+        SharedPreferences.getSharedPreferences().getInt(NOTIFICATION_BUTTON_LEFT, 1).coerceIn(0, 5)
+
+    fun setNotificationButtonLeft(button: Int) {
+        SharedPreferences.getSharedPreferences().edit { putInt(NOTIFICATION_BUTTON_LEFT, button.coerceIn(0, 5)) }
+    }
+
+    fun getNotificationButtonRight(): Int =
+        SharedPreferences.getSharedPreferences().getInt(NOTIFICATION_BUTTON_RIGHT, 2).coerceIn(0, 5)
+
+    fun setNotificationButtonRight(button: Int) {
+        SharedPreferences.getSharedPreferences().edit { putInt(NOTIFICATION_BUTTON_RIGHT, button.coerceIn(0, 5)) }
+    }
+
+    /** Lower the DVC volume near the top so EQ boosts do not clip (EqHeadroom). Needs DVC. */
+    const val DVC_SMOOTH_EQ = "dvc_smooth_eq"
+
+    fun isDvcSmoothEq(): Boolean {
+        return SharedPreferences.getSharedPreferences().getBoolean(DVC_SMOOTH_EQ, false)
+    }
+
+    fun setDvcSmoothEq(enabled: Boolean) {
+        SharedPreferences.getSharedPreferences().edit { putBoolean(DVC_SMOOTH_EQ, enabled) }
+    }
+
+    /**
+     * Float -12..0 dB, default 0 (off). Preamp headroom reduction applied when DVC is off and EQ
+     * is active, matching Poweramp's "No DVC Headroom Gain" (-6.0 dB typical).
+     */
+    const val NO_DVC_HEADROOM_DB = "no_dvc_headroom_db"
+
+    /** Tenths-of-a-dB choices for the UI selector (0.0 .. -12.0 dB). */
+    val NO_DVC_HEADROOM_CHOICES_X10 = intArrayOf(0, -15, -30, -45, -60, -90, -120)
+
+    fun getNoDvcHeadroomDb(): Float {
+        return SharedPreferences.getSharedPreferences().getFloat(NO_DVC_HEADROOM_DB, 0f).coerceIn(-12f, 0f)
+    }
+
+    fun setNoDvcHeadroomDb(db: Float) {
+        SharedPreferences.getSharedPreferences().edit { putFloat(NO_DVC_HEADROOM_DB, db.coerceIn(-12f, 0f)) }
+    }
+
+    /**
+     * Boolean, default false. Disables [NO_DVC_HEADROOM_DB] attenuation for the active output,
+     * matching Poweramp's per-output "No Headroom Gain" switch.
+     */
+    const val NO_DVC_HEADROOM_BYPASS = "no_dvc_headroom_bypass"
+
+    fun isNoDvcHeadroomBypass(): Boolean {
+        return SharedPreferences.getSharedPreferences().getBoolean(NO_DVC_HEADROOM_BYPASS, false)
+    }
+
+    fun setNoDvcHeadroomBypass(bypass: Boolean) {
+        SharedPreferences.getSharedPreferences().edit { putBoolean(NO_DVC_HEADROOM_BYPASS, bypass) }
     }
 }

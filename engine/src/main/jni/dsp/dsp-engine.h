@@ -448,12 +448,13 @@ struct DspContext {
 
     /**
      * Dither type (same numbers as Kotlin `core.dsp.Dither.TYPE_*`): 0 rectangular,
-     * 1 triangular, 2 high-pass triangular, 3 Lipshitz noise shaping, 4 F-weighted noise shaping.
+     * 1 triangular, 2 high-pass triangular, 3 Lipshitz, 4 F-weighted, 5 improved E-weighted,
+     * 6 Shibata, 7 low Shibata, 8 high Shibata noise shaping.
      */
     int ditherType;
 
     /** Per-channel quantization error history for noise shaping, newest first (in LSBs). */
-    float ditherHist[8][9];
+    float ditherHist[8][20];
 
     /** Per-channel previous random value for high-pass triangular dither. */
     unsigned int ditherLastRandom[8];

@@ -5,7 +5,9 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.util.Log
 import android.webkit.MimeTypeMap
+import com.madmax.player.core.library.TagEncoding
 import com.madmax.player.core.utils.StringUtils.normalizeForSearch
+import com.madmax.player.preferences.LibraryPreferences
 import com.madmax.player.repository.constants.FileConstants.getAudioMimeType
 import com.madmax.player.repository.models.Audio
 
@@ -207,6 +209,15 @@ object TagLibLoader {
             dateModified: Long,
             mimeType: String?
     ): Audio {
+        // Settings > Library > Tag Encoding: decode old local-code-page tags again.
+        val charset = LibraryPreferences.getTagEncoding()
+        fun fix(text: String?): String? = TagEncoding.redecode(text, charset)
+        val title = fix(title)
+        val artist = fix(artist)
+        val album = fix(album)
+        val genre = fix(genre)
+        val composer = fix(composer)
+
         val audio = Audio()
         audio.name = name
         audio.uri = path
@@ -221,8 +232,8 @@ object TagLibLoader {
         audio.year = year
         audio.composer = composer
         audio.composerNormalized = composer?.normalizeForSearch()
-        audio.albumArtist = albumArtist
-        audio.writer = lyricist
+        audio.albumArtist = fix(albumArtist)
+        audio.writer = fix(lyricist)
         audio.compilation = compilation
         audio.date = year        // mirror year into the date field for display purposes
         audio.discNumber = discNumber

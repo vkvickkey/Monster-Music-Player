@@ -1,12 +1,28 @@
 package com.madmax.player.ui.preferences.sub
 
+import android.Manifest
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.provider.DocumentsContract
+import android.provider.MediaStore
+import android.util.Log
 import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
+import com.madmax.player.R
+import com.madmax.player.core.library.MusicFolderFinder
+import com.madmax.player.decorations.popups.PopupMenuItem
+import com.madmax.player.decorations.popups.SharedScrollViewPopup
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.core.net.toUri
 import com.madmax.player.adapters.ui.lists.AdapterFolderList
 import com.madmax.player.databinding.FragmentGenericRecyclerViewBinding
@@ -48,6 +64,21 @@ class MusicFolders : MediaFragment() {
         }
     }
 
+    /** Asks for the audio permission MediaStore needs before folders can be found. */
+    private val audioPermissionLauncher = registerForActivityResult(
+            ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val anchor = pendingAddAnchor
+        pendingAddAnchor = null
+        if (granted && anchor != null) {
+            showAddChoices(anchor)
+        } else {
+            folderPickerLauncher.launch(null)
+        }
+    }
+
+    private var pendingAddAnchor: View? = null
+
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         binding = FragmentGenericRecyclerViewBinding.inflate(inflater, container, false)
         return binding.root
@@ -68,15 +99,87 @@ class MusicFolders : MediaFragment() {
     private fun buildAdapter(): AdapterFolderList {
         return AdapterFolderList(
                 uris = SAFPreferences.getTreeUris().toList(),
-                onAdd = {
-                    // Launch the system directory picker — the result comes back
-                    // to folderPickerLauncher.
-                    folderPickerLauncher.launch(null)
-                },
+                onAdd = { anchor -> onAddTapped(anchor) },
                 onRemove = { uriString ->
                     removeFolder(uriString)
                 }
         )
+    }
+
+    /**
+     * The + button: offers the music folders MediaStore knows about (auto-find), plus the
+     * plain folder picker. Asks for the audio permission first when it is missing.
+     */
+    private fun onAddTapped(anchor: View) {
+        val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.READ_MEDIA_AUDIO
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+        if (ContextCompat.checkSelfPermission(requireContext(), permission) == PackageManager.PERMISSION_GRANTED) {
+            showAddChoices(anchor)
+        } else {
+            pendingAddAnchor = anchor
+            audioPermissionLauncher.launch(permission)
+        }
+    }
+
+    private fun showAddChoices(anchor: View) {
+        val appContext = requireContext().applicationContext
+        viewLifecycleOwner.lifecycleScope.launch {
+            val granted = SAFPreferences.getTreeUris().mapNotNull { uri ->
+                runCatching { DocumentsContract.getTreeDocumentId(uri.toUri()) }.getOrNull()
+            }
+            val found = withContext(Dispatchers.IO) { findMusicFolders(appContext) }
+                .filterNot { MusicFolderFinder.isCovered(it, granted) }
+            if (found.isEmpty()) {
+                folderPickerLauncher.launch(null)
+                return@launch
+            }
+            val items = buildList {
+                add(PopupMenuItem(title = getString(R.string.choose_folder)))
+                found.forEach { f ->
+                    add(PopupMenuItem(
+                            title = f.folder,
+                            summary = resources.getQuantityString(R.plurals.found_folder_songs, f.songs, f.songs)))
+                }
+            }
+            SharedScrollViewPopup(
+                    container = requireContainerView(),
+                    anchorView = anchor,
+                    menuItems = items,
+                    onMenuItemClick = { index ->
+                        val pick = found.getOrNull(index - 1)
+                        folderPickerLauncher.launch(pick?.let {
+                            DocumentsContract.buildDocumentUri(EXTERNAL_STORAGE_AUTHORITY, it.documentId)
+                        })
+                    },
+                    onDismiss = {}
+            ).show()
+        }
+    }
+
+    /** Where MediaStore says audio files are, grouped into top-level folders. */
+    private fun findMusicFolders(context: Context): List<MusicFolderFinder.Found> {
+        val files = ArrayList<Pair<String, String?>>()
+        val projection = arrayOf(MediaStore.Audio.Media.VOLUME_NAME, MediaStore.Audio.Media.RELATIVE_PATH)
+        try {
+            context.contentResolver.query(
+                    MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL),
+                    projection, null, null, null
+            )?.use { cursor ->
+                val volume = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.VOLUME_NAME)
+                val path = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.RELATIVE_PATH)
+                while (cursor.moveToNext()) {
+                    files.add((cursor.getString(volume) ?: "external_primary") to cursor.getString(path))
+                }
+            }
+        } catch (e: SecurityException) {
+            Log.w(TAG, "No access to MediaStore audio", e)
+        } catch (e: IllegalArgumentException) {
+            Log.w(TAG, "MediaStore audio query failed", e)
+        }
+        return MusicFolderFinder.group(files)
     }
 
     /**
@@ -124,6 +227,7 @@ class MusicFolders : MediaFragment() {
         }
 
         const val TAG = "MusicFolders"
+        private const val EXTERNAL_STORAGE_AUTHORITY = "com.android.externalstorage.documents"
     }
 }
 

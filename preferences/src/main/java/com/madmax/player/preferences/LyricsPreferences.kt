@@ -9,6 +9,24 @@ object LyricsPreferences {
     const val LRC_TEXT_SIZE = "lyrics_lrc_text_size"
     const val AUTO_DOWNLOAD_LYRICS = "lyrics_auto_download"
     const val ALBUM_ART_BACKGROUND = "lyrics_album_art_background"
+    /** LRCLIB-compatible server for lyrics downloads; empty = lrclib.net. */
+    const val LYRICS_SERVER = "lyrics_server"
+    /** Download lyrics automatically only on unmetered networks (Wi-Fi). */
+    const val LYRICS_WIFI_ONLY = "lyrics_wifi_only"
+
+    fun getLyricsServer(): String =
+        SharedPreferences.getSharedPreferences().getString(LYRICS_SERVER, "").orEmpty()
+
+    fun setLyricsServer(url: String) {
+        SharedPreferences.getSharedPreferences().edit { putString(LYRICS_SERVER, url) }
+    }
+
+    fun isLyricsWifiOnly(): Boolean =
+        SharedPreferences.getSharedPreferences().getBoolean(LYRICS_WIFI_ONLY, false)
+
+    fun setLyricsWifiOnly(enabled: Boolean) {
+        SharedPreferences.getSharedPreferences().edit { putBoolean(LYRICS_WIFI_ONLY, enabled) }
+    }
 
     const val LEFT = 0
     const val CENTER = 1

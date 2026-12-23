@@ -130,7 +130,7 @@ class Padding : BitmapTransformation {
     }
 
     companion object {
-        private const val ID = "app.simple.inure.glide.transformations.Padding"
+        private const val ID = "com.madmax.player.glide.transformations.Padding"
         private val ID_BYTES = ID.toByteArray()
     }
 }

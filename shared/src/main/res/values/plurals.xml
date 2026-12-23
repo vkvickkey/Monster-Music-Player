@@ -39,4 +39,8 @@
         <item quantity="one">%d Hour</item>
         <item quantity="other">%d Hours</item>
     </plurals>
+    <plurals name="found_folder_songs">
+        <item quantity="one">%d song found here. Tap to add this folder.</item>
+        <item quantity="other">%d songs found here. Tap to add this folder.</item>
+    </plurals>
 </resources>

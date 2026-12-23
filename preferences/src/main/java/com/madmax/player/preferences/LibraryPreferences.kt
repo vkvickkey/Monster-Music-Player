@@ -161,6 +161,32 @@ object LibraryPreferences {
         }
     }
 
+    /** Code page for old tags read as Latin-1 (TagEncoding.CHARSETS); "" = off. Applies on the next scan. */
+    const val TAG_ENCODING = "tag_encoding"
+
+    fun getTagEncoding(): String {
+        return SharedPreferences.getSharedPreferences().getString(TAG_ENCODING, "") ?: ""
+    }
+
+    fun setTagEncoding(charset: String) {
+        SharedPreferences.getSharedPreferences().edit {
+            putString(TAG_ENCODING, charset)
+        }
+    }
+
+    /** Let a playlist hold the same song more than once. Off: adding a song already in it does nothing. */
+    const val PLAYLIST_ALLOW_DUPLICATES = "playlist_allow_duplicates"
+
+    fun isPlaylistAllowDuplicates(): Boolean {
+        return SharedPreferences.getSharedPreferences().getBoolean(PLAYLIST_ALLOW_DUPLICATES, false)
+    }
+
+    fun setPlaylistAllowDuplicates(allow: Boolean) {
+        SharedPreferences.getSharedPreferences().edit {
+            putBoolean(PLAYLIST_ALLOW_DUPLICATES, allow)
+        }
+    }
+
     fun isCueSheetsEnabled(): Boolean {
         return SharedPreferences.getSharedPreferences().getBoolean(CUE_SHEETS, true)
     }

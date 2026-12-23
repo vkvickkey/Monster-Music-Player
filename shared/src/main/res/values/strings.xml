@@ -592,8 +592,6 @@
     <string name="crossfade_manual_skips_summary">Apply crossfade when manually skipping to next or previous tracks.</string>
     <string name="crossfade_duration">Crossfade Duration</string>
     <string name="crossfade_duration_summary">Duration to fade between tracks during playback transitions.</string>
-    <string name="madmax_inure_bundle">MadMax &amp; Inure Bundle</string>
-    <string name="madmax_inure_bundle_summary">Get 20% discount on purchasing MadMax &amp; Inure together.</string>
     <string name="drag_lock">Drag Lock</string>
     <!-- Audio quality -->
     <string name="audio_quality">Audio Quality</string>

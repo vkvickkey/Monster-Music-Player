@@ -84,8 +84,8 @@ abstract class SharedImageDialogMenu<VB : ViewBinding> @JvmOverloads constructor
         private const val DURATION = 400L
         private const val SCRIM_COLOR = "#66000000" // Reduced from 99 to 66 for subtler dim
         const val DEFAULT_WIDTH_RATIO = 0.80f // 80% of screen width
-        private const val CONTENT_SCALE_X_START = 0.9f // Scale in from 90% X (like Inure)
-        private const val CONTENT_SCALE_Y_START = 0.8f // Scale in from 80% Y (like Inure)
+        private const val CONTENT_SCALE_X_START = 0.9f // Scale in from 90% X
+        private const val CONTENT_SCALE_Y_START = 0.8f // Scale in from 80% Y
 
         // Material 3 emphasized easing for enter/exit
         private val EMPHASIZED_INTERPOLATOR = PathInterpolator(0.2f, 0f, 0f, 1f)
@@ -254,7 +254,7 @@ abstract class SharedImageDialogMenu<VB : ViewBinding> @JvmOverloads constructor
         animatingImageView.adjustViewBounds = targetImageView.adjustViewBounds
         animatingImageView.cropToPadding = targetImageView.cropToPadding
 
-        // Set initial scale on the binding root (like Inure's popup_in animation)
+        // Set initial scale on the binding root (popup-in animation)
         binding.root.scaleX = CONTENT_SCALE_X_START
         binding.root.scaleY = CONTENT_SCALE_Y_START
         binding.root.alpha = 0f
@@ -316,7 +316,7 @@ abstract class SharedImageDialogMenu<VB : ViewBinding> @JvmOverloads constructor
             interpolator = DECELERATE_CUBIC
         }
 
-        // Content (binding.root) fade and scale in (like Inure's popup_in)
+        // Content (binding.root) fade and scale in (popup-in)
         val contentAlphaAnimator = ObjectAnimator.ofFloat(binding.root, View.ALPHA, 0f, 1f).apply {
             duration = DURATION
             interpolator = DECELERATE_CUBIC

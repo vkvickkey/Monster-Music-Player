@@ -10,8 +10,13 @@ import android.hardware.usb.UsbConstants
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbDeviceConnection
 import android.hardware.usb.UsbManager
+import android.database.ContentObserver
 import android.media.AudioManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import com.madmax.player.core.output.UsbQuirks
 import android.util.Log
 import com.madmax.player.engine.usb.UsbDacDriver.Companion.MAX_ATTENUATION_DB
 import com.madmax.player.preferences.AudioPreferences
@@ -39,6 +44,37 @@ class UsbDacDriver private constructor(private val context: Context) {
 
     /** Guards against double-registration of [permissionReceiver]. */
     private var isAttached = false
+
+    /** Last phone volume pushed to the DAC; -1 forces the next sync. */
+    private var lastSyncedVolume = -1
+
+    /**
+     * MadMax holds the DAC directly, so Android's own volume no longer reaches it. This
+     * watches the phone volume (volume keys, the volume panel) and passes changes on.
+     */
+    private val volumeObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) {
+            if (connection == null) return
+            val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+            val now = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+            if (now != lastSyncedVolume) syncSystemVolumeToDac()
+        }
+    }
+    private var volumeObserverRegistered = false
+
+    private fun registerVolumeObserver() {
+        if (volumeObserverRegistered) return
+        runCatching {
+            context.contentResolver.registerContentObserver(Settings.System.CONTENT_URI, true, volumeObserver)
+            volumeObserverRegistered = true
+        }.onFailure { Log.w(TAG, "Could not watch the phone volume", it) }
+    }
+
+    private fun unregisterVolumeObserver() {
+        if (!volumeObserverRegistered) return
+        runCatching { context.contentResolver.unregisterContentObserver(volumeObserver) }
+        volumeObserverRegistered = false
+    }
 
     /**
      * Receives the result of [UsbManager.requestPermission]. Android delivers this
@@ -106,6 +142,7 @@ class UsbDacDriver private constructor(private val context: Context) {
         runCatching { context.unregisterReceiver(permissionReceiver) }
         UsbDacManager.notifyDetached()
         nativeStopStream()
+        resetDacVolumeIfWanted()
         releaseConnection()
         Log.d(TAG, "UsbDacDriver detached")
     }
@@ -235,6 +272,7 @@ class UsbDacDriver private constructor(private val context: Context) {
 
         connection = conn
         activeDevice = device
+        registerVolumeObserver()
 
         // The raw file descriptor is the bridge between the Android framework and libusb.
         // libusb_wrap_sys_device() will use this FD to control the USB device in user-space.
@@ -257,15 +295,27 @@ class UsbDacDriver private constructor(private val context: Context) {
         // the best available alt-setting if the device does not support that exactly.
         // negotiateFormat() also syncs the DAC hardware volume to the current system
         // volume so the user does not get blasted at 100% when plugging in a DAC.
-        negotiateFormat(sampleRate = 96_000, bitDepth = 24, channels = 2)
+        negotiateFormat(requestedRate = 96_000, requestedBits = 24, channels = 2)
 
         // Notify the audio sink and service that the DAC is live. They will
         // re-negotiate the format to match whatever ExoPlayer is currently playing.
         UsbDacManager.notifyAttached(96_000, 2)
     }
 
+    /**
+     * Leaves the DAC at 0 dB when MadMax lets go of it (Settings > USB DAC > Reset DAC
+     * volume), so the next app or Android itself does not start from MadMax's attenuation.
+     */
+    private fun resetDacVolumeIfWanted() {
+        if (connection != null && AudioPreferences.isUsbResetVolumeOnRelease()) {
+            runCatching { nativeSetVolume(0) }
+        }
+    }
+
     /** Closes and clears the current [UsbDeviceConnection]. */
     private fun releaseConnection() {
+        unregisterVolumeObserver()
+        lastSyncedVolume = -1
         connection?.close()
         connection = null
         activeDevice = null
@@ -282,10 +332,19 @@ class UsbDacDriver private constructor(private val context: Context) {
      * @param bitDepth   Desired bit depth (e.g. 16, 24, 32).
      * @param channels   Number of output channels.
      */
-    fun negotiateFormat(sampleRate: Int, bitDepth: Int, channels: Int) {
+    fun negotiateFormat(requestedRate: Int, requestedBits: Int, channels: Int) {
         if (connection == null) {
             Log.d(TAG, "negotiateFormat skipped — no DAC connected")
             return
+        }
+        // USB 1.1 compatibility caps the word length at 24 bits here. The rate is capped where
+        // it is chosen (OutputPolicy.resolveRate), so the audio is resampled to match; capping
+        // it only here would play the track at the wrong speed.
+        val sampleRate = requestedRate
+        val bitDepth = if (AudioPreferences.isUsbFullSpeedCompat()) {
+            minOf(requestedBits, UsbQuirks.FULL_SPEED_MAX_BITS)
+        } else {
+            requestedBits
         }
         Log.i(TAG, "Negotiating format: $sampleRate Hz / ${bitDepth}-bit / $channels ch")
 
@@ -313,6 +372,24 @@ class UsbDacDriver private constructor(private val context: Context) {
     fun startStream() {
         if (connection != null) {
             nativeStartStream()
+        }
+    }
+
+    /**
+     * Queues [UsbQuirks.warmupSamples] of silence ahead of the audio (Settings > USB DAC >
+     * Warm-up), for DACs that lose the start of a stream while they lock on. Call right
+     * after [startStream], before the first audio of a new start.
+     */
+    fun pushWarmupSilence(sampleRate: Int, channels: Int) {
+        if (connection == null) return
+        var left = UsbQuirks.warmupSamples(AudioPreferences.getUsbWarmupMs(), sampleRate, channels)
+        if (left <= 0) return
+        val zeros = FloatArray(minOf(left, 4096 * channels))
+        while (left > 0) {
+            val n = minOf(left, zeros.size)
+            val took = nativePushPcm(zeros, 0, n)
+            if (took <= 0) break
+            left -= took
         }
     }
 
@@ -442,15 +519,14 @@ class UsbDacDriver private constructor(private val context: Context) {
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
         val currentVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
         val maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-        val volumeDb256 = mapSystemVolumeToDacVolume(currentVolume, maxVolume)
+        lastSyncedVolume = currentVolume
+        // The volume goes to exactly one place, picked in Settings > USB DAC > Volume.
+        val mode = AudioPreferences.getUsbVolumeMode()
+        val volumeDb256 = UsbQuirks.dacVolumeDb256(mode, mapSystemVolumeToDacVolume(currentVolume, maxVolume))
         val approxDb = volumeDb256.toFloat() / 256f
-        Log.d(TAG, "Syncing system volume ($currentVolume/$maxVolume) → DAC ${volumeDb256}/256 dB (≈ ${"%.1f".format(approxDb)} dB)")
+        Log.d(TAG, "Syncing system volume ($currentVolume/$maxVolume, mode $mode) → DAC ${volumeDb256}/256 dB (≈ ${"%.1f".format(approxDb)} dB)")
         setHardwareVolume(volumeDb256)
-
-        // Always update the software gain as well. For DACs that support hardware
-        // volume this is harmless (gain stays at 1.0). For DACs without hardware
-        // volume control, this is the fallback that actually makes volume work.
-        softwareVolumeGain = mapSystemVolumeToLinearGain(currentVolume, maxVolume)
+        softwareVolumeGain = UsbQuirks.softwareGain(mode, mapSystemVolumeToLinearGain(currentVolume, maxVolume))
     }
 
     /**

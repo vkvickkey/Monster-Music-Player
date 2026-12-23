@@ -2,6 +2,7 @@ package com.madmax.player.preferences
 
 import androidx.core.content.edit
 import com.madmax.player.core.playback.AlbumShuffle
+import com.madmax.player.core.playback.ShuffleRandomness
 import com.madmax.player.manager.SharedPreferences
 
 object ShufflePreferences {
@@ -55,4 +56,19 @@ object ShufflePreferences {
     }
 
     fun isAlbumShuffle(): Boolean = getShuffleMode() == AlbumShuffle.MODE_ALBUMS
+
+    /** 0 = spread each artist out (default), 100 = plain random. See ShuffleRandomness. */
+    const val SHUFFLE_RANDOMNESS = "shuffle_randomness"
+
+    fun getShuffleRandomness(): Int {
+        return SharedPreferences.getSharedPreferences()
+            .getInt(SHUFFLE_RANDOMNESS, ShuffleRandomness.DEFAULT)
+            .coerceIn(ShuffleRandomness.MIN, ShuffleRandomness.MAX)
+    }
+
+    fun setShuffleRandomness(value: Int) {
+        SharedPreferences.getSharedPreferences().edit {
+            putInt(SHUFFLE_RANDOMNESS, value.coerceIn(ShuffleRandomness.MIN, ShuffleRandomness.MAX))
+        }
+    }
 }

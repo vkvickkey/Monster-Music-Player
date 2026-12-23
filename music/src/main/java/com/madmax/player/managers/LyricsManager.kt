@@ -252,7 +252,7 @@ class LyricsManager @Inject constructor(
         // Step 4: Nothing local — try the internet if the user opted in.
         // Audiobooks are excluded: LrcLib would happily match a book title against a
         // song that happens to share the name and then save those lyrics as a sidecar.
-        if (LyricsPreferences.isAutoDownloadLyrics() && !song.uri.isAudiobook()) {
+        if (LyricsPreferences.isAutoDownloadLyrics() && !song.uri.isAudiobook() && lrcRepository.isAutoDownloadAllowedNow()) {
             Log.d(TAG, "No local lyrics for '${song.title}', fetching online.")
 
             // post an empty data first

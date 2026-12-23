@@ -142,6 +142,19 @@ private:
 
     void convertAndPack(const float *src, uint8_t *dst, int frames) const;
 
+    /**
+     * Follows the DoP marker sequence in the frames just read ([frames] interleaved
+     * frames in [buf]) so a gap can be filled with DoP silence instead of PCM zeros.
+     */
+    void trackDopMarkers(const float *buf, int frames);
+
+    /**
+     * Fills [frames] frames of [buf] with DoP idle frames (DSD silence 0x69 with the
+     * marker sequence continued), when the stream was carrying DoP. Returns false and
+     * leaves [buf] alone otherwise.
+     */
+    bool fillDopSilence(float *buf, int frames);
+
     static void *eventThreadEntry(void *arg);
 
     void eventThreadLoop();
@@ -165,6 +178,15 @@ private:
     // Cache the physical bus speed divisor for the accumulator
     int packetsPerSecond_ = 8000; // Default to High Speed (UAC 2.0)
     int packetFraction_ = 0;      // Replaces uframeFraction_
+
+    /**
+     * DoP tracking for gap filling (USB callback thread only). A flush, seek or underrun
+     * used to pad with PCM zeros, which makes a DSD DAC drop out of DSD mode and click.
+     * dopLastMarker_ is the marker of the last frame read (0 for none); dopRun_ counts
+     * consecutive frames whose markers alternated.
+     */
+    int dopLastMarker_ = 0;
+    int dopRun_ = 0;
 
     /**
      * The sample rate negotiated with the DAC, used to calculate the exact number

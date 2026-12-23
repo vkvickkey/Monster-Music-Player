@@ -23,7 +23,11 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.LoadControl
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import com.madmax.player.core.net.NetSettings
 import com.madmax.player.engine.audio.SharedAudioMixer
 import com.madmax.player.engine.audio.VirtualAudioSink
 import com.madmax.player.engine.factories.AppExtractorsFactory
@@ -223,6 +227,22 @@ class CrossfadePlayerManager(
     // Construction
     // ---------------------------------------------------------------------------------------------
 
+    /**
+     * Data sources for the player. Local files work as before; streams (internet radio) send
+     * the User-Agent from Settings > Streams and follow http/https redirects, which many
+     * radio servers use.
+     */
+    private fun streamDataSourceFactory(): DefaultDataSource.Factory {
+        // Built per stream, so a changed User-Agent applies to the next stream that opens.
+        val http = DataSource.Factory {
+            DefaultHttpDataSource.Factory()
+                .setUserAgent(NetSettings.cleanUserAgent(AudioPreferences.getStreamUserAgent()))
+                .setAllowCrossProtocolRedirects(true)
+                .createDataSource()
+        }
+        return DefaultDataSource.Factory(context, http)
+    }
+
     private fun buildSlot(handleAudioFocus: Boolean): Slot {
         val sink = VirtualAudioSink(sharedMixer)
         sink.setAudioProcessors(audioProcessorManager.getPreMixProcessors())
@@ -238,7 +258,7 @@ class CrossfadePlayerManager(
         renderersFactory.setEnableDecoderFallback(true)
 
         val player = ExoPlayer.Builder(context, renderersFactory)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(context, extractorsFactory))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(streamDataSourceFactory(), extractorsFactory))
             .setAudioAttributes(audioAttributes, handleAudioFocus)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)

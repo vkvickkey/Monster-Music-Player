@@ -1,6 +1,7 @@
 package com.madmax.player.adapters.ui.lists
 
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
@@ -23,14 +24,14 @@ import com.madmax.player.decorations.utils.RecyclerViewUtils
  * @param titleText The title shown in the header.
  * @param summaryText A short description shown below the title.
  * @param uris The current list of SAF tree URI strings to display.
- * @param onAdd Called when the user taps the + button in the header.
+ * @param onAdd Called with the + button when the user taps it in the header.
  * @param onRemove Called with the URI string when the user taps the remove button on a row.
  *
  * @author Hamza417
  */
 class AdapterFolderList(
         private var uris: List<String> = emptyList(),
-        private val onAdd: () -> Unit,
+        private val onAdd: (View) -> Unit,
         private val onRemove: (String) -> Unit
 ) : RecyclerView.Adapter<VerticalListViewHolder>() {
 
@@ -56,7 +57,7 @@ class AdapterFolderList(
             is Header -> {
                 holder.binding.title.text = holder.getString(R.string.manage_music_folders)
                 holder.binding.summary.text = holder.getString(R.string.manage_music_folders_desc)
-                holder.binding.add.setOnClickListener { onAdd() }
+                holder.binding.add.setOnClickListener { onAdd(it) }
             }
             is Holder -> {
                 // Position 0 is the header, so real data starts at index (position - 1).

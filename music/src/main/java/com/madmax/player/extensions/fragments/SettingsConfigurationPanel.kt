@@ -1,6 +1,7 @@
 package com.madmax.player.extensions.fragments
 
 import com.madmax.player.R
+import com.madmax.player.core.ui.UiScale
 import com.madmax.player.decorations.toggles.MadMaxSwitch
 import com.madmax.player.enums.PreferenceType
 import com.madmax.player.models.Preference
@@ -41,9 +42,21 @@ internal fun BasePreferenceFragment.buildConfigurationPreferences(): List<Prefer
             },
     )
 
+    val uiScale = choicePopup(R.string.ui_scale, R.string.ui_scale_summary, UiScale.CHOICES,
+            { getString(R.string.percent_value, it) },
+            ConfigurationPreferences::getUiScale,
+            {
+                if (it != ConfigurationPreferences.getUiScale()) {
+                    ConfigurationPreferences.setUiScale(it)
+                    // The new density applies when the screen is rebuilt.
+                    requireActivity().recreate()
+                }
+            })
+
     preferences.add(applicationHeader)
     preferences.add(keepScreenOn)
     preferences.add(language)
+    preferences.add(uiScale)
 
     return preferences
 }

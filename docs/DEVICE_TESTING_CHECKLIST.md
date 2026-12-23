@@ -252,3 +252,34 @@ Library (Settings > Library):
 - [ ] Delete a song that is in a playlist: it leaves the playlist
 - [ ] Rescan on storage change: insert an SD card, the new songs appear after a few seconds
 - [ ] Artist split = Never: "A & B" stays one artist; default splits as before
+
+## 20. Live audit worked through (16th pass)
+
+See `docs/MATRIX_16TH_PASS.md`. Built and unit-tested only; check each on a phone.
+
+Bugs:
+- [ ] Shuffle on, add songs with Play next / Add to queue, remove one, move one; turn shuffle off: the added songs are still there, the removed one is gone
+- [ ] DSD file over a USB DAC in DoP mode: pause, seek and the end of the track make no click or burst
+
+Library:
+- [ ] Allow duplicates on: the same song can be added twice to a playlist and both rows play; off: the second add is skipped
+- [ ] Update from an older install keeps every playlist and its order (database 25 → 26)
+- [ ] Shuffle randomness 0% vs 100%: 0% spreads artists apart, 100% does not
+- [ ] Tag encoding = Windows-1251 on a file with garbled Cyrillic tags shows readable text after a rescan
+- [ ] Music folders "+" lists folders that hold music; picking one opens the folder picker inside it
+
+Audio:
+- [ ] MadMax volume on, EQ boosting +6 dB, Smooth EQ on: at full volume no clipping (limiter light off), at low volume the level is unchanged
+- [ ] Dither Shibata at 44.1 and 48 kHz plays without hiss bursts; at 96 kHz Audio Info shows it working as triangular
+- [ ] Separate settings per output: change dither, Hi-Res and MadMax volume on the speaker, plug headphones, change them, unplug: the speaker's values come back. "Saved output settings" lists both and forgets one
+- [ ] USB DAC volume = DAC volume control: volume keys change the DAC level; Software: DAC stays at 0 dB and the level still follows the keys; Fixed: keys do nothing to the level
+- [ ] USB warm-up 500 ms on a DAC that clips the start: the first notes are no longer cut
+- [ ] USB 1.1 compatibility on with a 192 kHz file: Audio Info shows 96 kHz and it plays at the right speed
+- [ ] Reset DAC volume on exit: after closing MadMax the DAC plays at full level in another app
+
+General:
+- [ ] UI scale 80% / 120% makes the whole app smaller / larger after the screen reloads
+- [ ] Notification extra buttons: try shuffle, back 10 s, forward 10 s and None; the lock-screen controls show the same
+- [ ] Lyrics server set to another LRCLIB-compatible address downloads from there; an invalid address is refused
+- [ ] Lyrics on Wi-Fi only: on mobile data no lyrics download; on Wi-Fi they do
+- [ ] A radio stream that refuses unknown players plays after setting its accepted User-Agent

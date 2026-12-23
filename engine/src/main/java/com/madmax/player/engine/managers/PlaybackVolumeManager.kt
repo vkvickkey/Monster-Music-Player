@@ -9,9 +9,12 @@ import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.DeviceInfo
 import androidx.media3.common.util.UnstableApi
+import com.madmax.player.core.dsp.EqHeadroom
 import com.madmax.player.engine.processors.VolumeFadeProcessor
+import com.madmax.player.preferences.EqualizerPreferences
 import com.madmax.player.preferences.OutputProfilePreferences
 import com.madmax.player.preferences.PlaybackPreferences
+import kotlin.math.log10
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
@@ -135,6 +138,10 @@ object PlaybackVolumeManager {
                 applyVolumeGain()
                 notifyStateChanged()
             }
+            PlaybackPreferences.DVC_SMOOTH_EQ,
+            PlaybackPreferences.NO_DVC_HEADROOM_DB,
+            PlaybackPreferences.NO_DVC_HEADROOM_BYPASS -> applyVolumeGain()
+            else -> if (isEqGainKey(key)) applyVolumeGain()
         }
     }
 
@@ -214,7 +221,38 @@ object PlaybackVolumeManager {
     }
 
     private fun applyVolumeGain(step: Int = getVolumeStep()) {
-        processor.setVolumeGain(if (isDvcActive) stepToLinear(step) else 1.0)
+        if (!isDvcActive) {
+            processor.setVolumeGain(
+                EqHeadroom.noDvcHeadroomLinear(
+                    dvcActive = false,
+                    eqEnabled = EqualizerPreferences.isEqEnabled(),
+                    bypass = PlaybackPreferences.isNoDvcHeadroomBypass(),
+                    headroomDb = PlaybackPreferences.getNoDvcHeadroomDb()
+                )
+            )
+            return
+        }
+        var gain = stepToLinear(step)
+        if (gain > 0.0 && PlaybackPreferences.isDvcSmoothEq()) {
+            // Smooth EQ At High Volume: give EQ boosts their headroom back near the top.
+            val boostDb = EqHeadroom.maxBoostDb(
+                    EqualizerPreferences.isEqEnabled(),
+                    EqualizerPreferences.getPreampDb(),
+                    EqualizerPreferences.getAllBandGains(),
+                    EqualizerPreferences.getBassDb(),
+                    EqualizerPreferences.getTrebleDb())
+            val reduction = EqHeadroom.reductionDb(20.0 * log10(gain), boostDb)
+            if (reduction > 0.0) gain *= 10.0.pow(-reduction / 20.0)
+        }
+        processor.setVolumeGain(gain)
+    }
+
+    /** EQ settings that change how much the EQ can boost (see [applyVolumeGain]). */
+    private fun isEqGainKey(key: String?): Boolean {
+        if (key == null) return false
+        return key == EqualizerPreferences.EQ_ENABLED || key == EqualizerPreferences.PREAMP_DB ||
+                key == EqualizerPreferences.BASS_DB || key == EqualizerPreferences.TREBLE_DB ||
+                key.startsWith(EqualizerPreferences.EQ_BAND_KEY_PREFIX)
     }
 
     private fun restoreSystemVolume() {

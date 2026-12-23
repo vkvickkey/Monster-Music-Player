@@ -27,4 +27,18 @@ class PlaylistAddPlanTest {
         assertEquals(0, none.shiftExistingBy)
         assertTrue(none.entries.isEmpty())
     }
+
+    @Test
+    fun duplicatesAllowedAddsEverySong() {
+        val plan = PlaylistAddPlan.plan(setOf(1L, 2L), 1, listOf(2L, 3L, 3L), atStart = false, allowDuplicates = true)
+        assertEquals(0, plan.shiftExistingBy)
+        assertEquals(listOf(2L to 2, 3L to 3, 3L to 4), plan.entries)
+    }
+
+    @Test
+    fun duplicatesAllowedAtStart() {
+        val plan = PlaylistAddPlan.plan(setOf(1L), 0, listOf(1L, 1L), atStart = true, allowDuplicates = true)
+        assertEquals(2, plan.shiftExistingBy)
+        assertEquals(listOf(1L to 0, 1L to 1), plan.entries)
+    }
 }

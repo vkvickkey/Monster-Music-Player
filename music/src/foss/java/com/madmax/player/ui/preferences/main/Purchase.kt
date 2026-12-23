@@ -70,17 +70,6 @@ class Purchase : BasePreferenceFragment() {
                 }
         )
 
-        val bundleHeader = Preference(
-                title = R.string.madmax_inure_bundle,
-                summary = R.string.madmax_inure_bundle_summary,
-                icon = R.drawable.ic_gumroad,
-                type = PreferenceType.LINK,
-                onPreferenceAction = { view, callback ->
-                    val intent = Intent(Intent.ACTION_VIEW, "https://github.com/vkvickkey/Monster-Music-Player".toUri())
-                    startActivity(intent)
-                }
-        )
-
         val purchase = Preference(
                 title = R.string.enter_license_key,
                 summary = R.string.enter_license_key_summary,
@@ -116,7 +105,6 @@ class Purchase : BasePreferenceFragment() {
         preferences.add(trialPeriod)
         preferences.add(gumroadHeader)
         preferences.add(purchaseHeader)
-        preferences.add(bundleHeader)
         preferences.add(purchase)
         preferences.add(playstoreHeader)
         preferences.add(playStoreInfo)

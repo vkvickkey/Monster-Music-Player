@@ -142,7 +142,7 @@
 
     <!-- Dither types -->
     <string name="dither_type">Dither Type</string>
-    <string name="dither_type_summary">How the noise is shaped when audio is reduced to 16 or 24 bits. Noise-shaped types move it to where hearing is least sensitive; above 48 kHz they work as Triangular.</string>
+    <string name="dither_type_summary">How the noise is shaped when audio is reduced to 16 or 24 bits. Noise-shaped types move it to where hearing is least sensitive. Each is made for 44.1/48 kHz (high Shibata for 44.1 kHz only); at other rates they work as Triangular.</string>
     <string name="dither_rectangular">Rectangular</string>
     <string name="dither_triangular">Triangular</string>
     <string name="dither_triangular_high_pass">Triangular (high-pass)</string>

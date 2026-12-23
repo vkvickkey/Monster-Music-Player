@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Playlists -->
+    <string name="playlist_allow_duplicates">Allow Duplicates In Playlists</string>
+    <string name="playlist_allow_duplicates_summary">Adding a song that is already in a playlist adds it again. Off: the song stays where it is and is not added twice.</string>
+
+    <!-- Library: tag encoding -->
+    <string name="tag_encoding">Tag Encoding</string>
+    <string name="tag_encoding_summary">For old tags written in a local code page that show up as garbage. Text read as Latin-1 is decoded again in the code page picked here. Only pick one if you need it: accented Latin letters in other tags would change too. Rescan the library to apply.</string>
+    <string name="tag_encoding_off">Off (use tags as read)</string>
+    <string name="tag_encoding_1250">Central European (Windows-1250)</string>
+    <string name="tag_encoding_1251">Cyrillic (Windows-1251)</string>
+    <string name="tag_encoding_koi8r">Russian (KOI8-R)</string>
+    <string name="tag_encoding_1253">Greek (Windows-1253)</string>
+    <string name="tag_encoding_1254">Turkish (Windows-1254)</string>
+    <string name="tag_encoding_1255">Hebrew (Windows-1255)</string>
+    <string name="tag_encoding_1256">Arabic (Windows-1256)</string>
+    <string name="tag_encoding_1257">Baltic (Windows-1257)</string>
+    <string name="tag_encoding_1258">Vietnamese (Windows-1258)</string>
+    <string name="tag_encoding_tis620">Thai (TIS-620)</string>
+    <string name="tag_encoding_sjis">Japanese (Shift_JIS)</string>
+    <string name="tag_encoding_euckr">Korean (EUC-KR)</string>
+    <string name="tag_encoding_gbk">Chinese Simplified (GBK)</string>
+    <string name="tag_encoding_big5">Chinese Traditional (Big5)</string>
+
+    <!-- Library: find music folders -->
+    <string name="choose_folder">Choose a folder…</string>
+
+    <!-- Volume: smooth EQ near max volume -->
+    <string name="dvc_smooth_eq">Smooth EQ At High Volume</string>
+    <string name="dvc_smooth_eq_summary">When the equalizer boosts some bands, lower the volume smoothly near the top so those bands do not clip. Needs MadMax volume control. Below the point where clipping starts the volume is unchanged.</string>
+
+    <!-- Dither: SoX noise shaping -->
+    <string name="dither_shaped_e_weighted">Noise shaped (improved E-weighted)</string>
+    <string name="dither_shaped_shibata">Noise shaped (Shibata)</string>
+    <string name="dither_shaped_shibata_low">Noise shaped (low Shibata)</string>
+    <string name="dither_shaped_shibata_high">Noise shaped (high Shibata, 44.1 kHz)</string>
+
+    <!-- Per-output settings -->
+    <string name="per_output_saved">Saved output settings</string>
+    <string name="per_output_saved_summary">Outputs that have their own saved settings. Pick one to forget it; that output then starts from the current settings the next time it is used.</string>
+    <string name="per_output_forget_one">Forget %1$s</string>
+    <string name="per_output_forget_all">Forget all outputs</string>
+    <string name="per_output_none">None yet</string>
+    <string name="output_speaker">Speaker</string>
+    <string name="output_wired">Wired</string>
+    <string name="output_bluetooth">Bluetooth</string>
+    <string name="output_usb_dac">USB DAC</string>
+
+    <!-- Shuffle randomness -->
+    <string name="shuffle_randomness">Shuffle randomness</string>
+    <string name="shuffle_randomness_summary">0% keeps the spread-out shuffle, which avoids the same artist or album twice in a row. Higher values mix in plain random order; 100% is fully random.</string>
+
+    <!-- USB DAC options -->
+    <string name="usb_volume_mode">USB DAC volume</string>
+    <string name="usb_volume_mode_summary">Where the phone volume is applied while MadMax drives the DAC. Only one place is used, so the volume is never lowered twice.</string>
+    <string name="usb_volume_hardware">DAC volume control</string>
+    <string name="usb_volume_software">Software (DAC at 0 dB)</string>
+    <string name="usb_volume_fixed">Fixed (DAC knob or MadMax volume)</string>
+    <string name="usb_warmup">Warm-up</string>
+    <string name="usb_warmup_summary">Silence sent ahead of the audio when playback starts, for DACs that cut off the first moment while they lock on.</string>
+    <string name="usb_warmup_value">%1$d ms</string>
+    <string name="usb_full_speed">USB 1.1 compatibility</string>
+    <string name="usb_full_speed_summary">Limit output to 96 kHz / 24-bit for DACs, hubs or adapters on a USB 1.1 (full-speed) link. Higher rates are resampled down, and DSD remastering is skipped.</string>
+    <string name="usb_reset_volume">Reset DAC volume on exit</string>
+    <string name="usb_reset_volume_summary">Set the DAC\'s own volume back to 0 dB when MadMax stops using it, so other apps do not start from MadMax\'s level.</string>
+
+    <!-- Lyrics downloads and streams -->
+    <string name="net_default_value">Default</string>
+    <string name="net_reset">Reset</string>
+    <string name="lyrics_downloads">Lyrics downloads</string>
+    <string name="lyrics_wifi_only">Download on Wi-Fi only</string>
+    <string name="lyrics_wifi_only_summary">Look up lyrics automatically only on Wi-Fi or another unmetered network, never on mobile data.</string>
+    <string name="lyrics_server">Lyrics server</string>
+    <string name="lyrics_server_summary">An LRCLIB-compatible server to download lyrics from, such as a mirror or your own copy. Leave empty for lrclib.net.</string>
+    <string name="lyrics_server_invalid">Enter an http:// or https:// address, for example https://lrclib.net</string>
+    <string name="streams">Streams</string>
+    <string name="stream_user_agent">Stream User-Agent</string>
+    <string name="stream_user_agent_summary">The name MadMax gives when it opens internet radio and other streams. Some servers only accept certain players. Applies to the next stream that starts.</string>
+    <string name="stream_user_agent_invalid">Use plain text without line breaks.</string>
+
+    <!-- Notification buttons -->
+    <string name="notification_buttons">Notification</string>
+    <string name="notification_buttons_summary">Extra button in the media notification and lock-screen controls, next to play/pause, previous and next.</string>
+    <string name="notification_button_left">First extra button</string>
+    <string name="notification_button_right">Second extra button</string>
+    <string name="notification_button_none">None</string>
+    <string name="notification_button_repeat">Repeat</string>
+    <string name="notification_button_favorite">Favorite</string>
+    <string name="notification_button_shuffle">Shuffle</string>
+    <string name="notification_button_rewind">Back 10 seconds</string>
+    <string name="notification_button_forward">Forward 10 seconds</string>
+
+    <!-- UI scale -->
+    <string name="ui_scale">UI scale</string>
+    <string name="ui_scale_summary">Makes everything in MadMax larger or smaller, without changing other apps. 100% follows the system display size.</string>
+</resources>

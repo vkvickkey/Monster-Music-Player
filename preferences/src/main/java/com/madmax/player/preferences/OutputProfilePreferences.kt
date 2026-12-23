@@ -44,6 +44,35 @@ object OutputProfilePreferences {
     private const val JSON_OUT_BIT_PERFECT = "out_bit_perfect"
     private const val JSON_OUT_RATE_SWITCH = "out_gapless_rate_switch"
     private const val JSON_OUT_USB_BITS = "out_usb_bit_depth"
+    // Sample format, dither, limiter and volume (DVC) per output, as Poweramp keeps them.
+    private const val JSON_OUT_HIRES = "out_hires_float"
+    private const val JSON_OUT_DITHER = "out_dither"
+    private const val JSON_OUT_DITHER_TYPE = "out_dither_type"
+    private const val JSON_OUT_LIMITER = "out_limiter"
+    private const val JSON_DVC = "dvc_enabled"
+    private const val JSON_DVC_VOLUME = "dvc_volume"
+    private const val JSON_DVC_BOOST = "dvc_max_boost"
+    private const val JSON_DVC_SMOOTH_EQ = "dvc_smooth_eq"
+    private const val JSON_NO_DVC_HEADROOM_DB = "no_dvc_headroom_db"
+    private const val JSON_NO_DVC_HEADROOM_BYPASS = "no_dvc_headroom_bypass"
+    private const val JSON_PAUSE_ON_DUCK = "pause_on_duck"
+    private const val JSON_VIZ_DELAY_MS = "viz_delay_ms"
+
+    val CATEGORIES = listOf(CATEGORY_SPEAKER, CATEGORY_WIRED, CATEGORY_BLUETOOTH, CATEGORY_USB_DAC)
+
+    /** Categories that have saved settings. */
+    fun savedCategories(): List<String> = CATEGORIES.filter { getProfile(it) != null }
+
+    /** Forgets [category]'s saved settings; the output starts from the current ones next time. */
+    fun forgetProfile(category: String) {
+        SharedPreferences.getSharedPreferences().edit { remove(PROFILE_KEY_PREFIX + category) }
+    }
+
+    fun forgetAllProfiles() {
+        SharedPreferences.getSharedPreferences().edit {
+            CATEGORIES.forEach { remove(PROFILE_KEY_PREFIX + it) }
+        }
+    }
 
     fun setPerOutputProfilesEnabled(enabled: Boolean) {
         SharedPreferences.getSharedPreferences().edit {
@@ -92,6 +121,18 @@ object OutputProfilePreferences {
         json.put(JSON_OUT_BIT_PERFECT, AudioPreferences.isBitPerfectEnabled())
         json.put(JSON_OUT_RATE_SWITCH, AudioPreferences.isGaplessRateSwitchEnabled())
         json.put(JSON_OUT_USB_BITS, AudioPreferences.getUsbBitDepth())
+        json.put(JSON_OUT_HIRES, AudioPreferences.isHiresOutputEnabled())
+        json.put(JSON_OUT_DITHER, AudioPreferences.isDitherEnabled())
+        json.put(JSON_OUT_DITHER_TYPE, AudioPreferences.getDitherType())
+        json.put(JSON_OUT_LIMITER, AudioPreferences.isOutputLimiterEnabled())
+        json.put(JSON_DVC, PlaybackPreferences.isDvcEnabled())
+        json.put(JSON_DVC_VOLUME, PlaybackPreferences.getDvcVolume())
+        json.put(JSON_DVC_BOOST, PlaybackPreferences.getDvcMaxBoostDb().toDouble())
+        json.put(JSON_DVC_SMOOTH_EQ, PlaybackPreferences.isDvcSmoothEq())
+        json.put(JSON_NO_DVC_HEADROOM_DB, PlaybackPreferences.getNoDvcHeadroomDb().toDouble())
+        json.put(JSON_NO_DVC_HEADROOM_BYPASS, PlaybackPreferences.isNoDvcHeadroomBypass())
+        json.put(JSON_PAUSE_ON_DUCK, PlaybackPreferences.isPauseOnDuckEnabled())
+        json.put(JSON_VIZ_DELAY_MS, VisualizerPreferences.getLatencyOffsetMs())
         setProfile(category, json.toString())
     }
 
@@ -148,6 +189,47 @@ object OutputProfilePreferences {
                 val bits = json.optInt(JSON_OUT_USB_BITS, AudioPreferences.USB_BIT_DEPTH_AUTO)
                 putInt(AudioPreferences.USB_BIT_DEPTH,
                        if (bits == 16 || bits == 24 || bits == 32) bits else AudioPreferences.USB_BIT_DEPTH_AUTO)
+            }
+            if (json.has(JSON_OUT_HIRES)) {
+                putBoolean(AudioPreferences.HIRES_OUTPUT, json.optBoolean(JSON_OUT_HIRES, false))
+            }
+            if (json.has(JSON_OUT_DITHER)) {
+                putBoolean(AudioPreferences.DITHER, json.optBoolean(JSON_OUT_DITHER, false))
+            }
+            if (json.has(JSON_OUT_DITHER_TYPE)) {
+                putInt(AudioPreferences.DITHER_TYPE, json.optInt(JSON_OUT_DITHER_TYPE, 1).coerceIn(0, 8))
+            }
+            if (json.has(JSON_OUT_LIMITER)) {
+                putBoolean(AudioPreferences.OUTPUT_LIMITER, json.optBoolean(JSON_OUT_LIMITER, false))
+            }
+            if (json.has(JSON_DVC_VOLUME)) {
+                putInt(PlaybackPreferences.DVC_VOLUME, json.optInt(JSON_DVC_VOLUME, PlaybackPreferences.DEFAULT_DVC_VOLUME).coerceIn(0, 100))
+            }
+            if (json.has(JSON_DVC_BOOST)) {
+                putFloat(PlaybackPreferences.DVC_MAX_BOOST_DB,
+                         json.optDouble(JSON_DVC_BOOST, 0.0).toFloat().coerceIn(0f, PlaybackPreferences.MAX_DVC_BOOST_DB))
+            }
+            if (json.has(JSON_DVC_SMOOTH_EQ)) {
+                putBoolean(PlaybackPreferences.DVC_SMOOTH_EQ, json.optBoolean(JSON_DVC_SMOOTH_EQ, false))
+            }
+            if (json.has(JSON_NO_DVC_HEADROOM_DB)) {
+                putFloat(PlaybackPreferences.NO_DVC_HEADROOM_DB,
+                         json.optDouble(JSON_NO_DVC_HEADROOM_DB, 0.0).toFloat().coerceIn(-12f, 0f))
+            }
+            if (json.has(JSON_NO_DVC_HEADROOM_BYPASS)) {
+                putBoolean(PlaybackPreferences.NO_DVC_HEADROOM_BYPASS,
+                           json.optBoolean(JSON_NO_DVC_HEADROOM_BYPASS, false))
+            }
+            if (json.has(JSON_PAUSE_ON_DUCK)) {
+                putBoolean(PlaybackPreferences.PAUSE_ON_DUCK, json.optBoolean(JSON_PAUSE_ON_DUCK, false))
+            }
+            if (json.has(JSON_VIZ_DELAY_MS)) {
+                putInt(VisualizerPreferences.LATENCY_OFFSET_MS,
+                       json.optInt(JSON_VIZ_DELAY_MS, 0)
+                           .coerceIn(VisualizerPreferences.LATENCY_OFFSET_MIN_MS, VisualizerPreferences.LATENCY_OFFSET_MAX_MS))
+            }
+            if (json.has(JSON_DVC)) {
+                putBoolean(PlaybackPreferences.DVC_ENABLED, json.optBoolean(JSON_DVC, false))
             }
         }
         return true

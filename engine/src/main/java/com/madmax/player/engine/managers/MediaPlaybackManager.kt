@@ -17,6 +17,8 @@ import com.madmax.player.engine.managers.MediaPlaybackManager.originalQueue
 import com.madmax.player.engine.managers.MediaPlaybackManager.pendingSeekPositions
 import com.madmax.player.core.playback.AlbumShuffle
 import com.madmax.player.core.playback.QueuePolicy
+import com.madmax.player.core.playback.QueueSync
+import com.madmax.player.core.playback.ShuffleRandomness
 import com.madmax.player.preferences.PlaybackPreferences
 import com.madmax.player.preferences.PlayerPreferences
 import com.madmax.player.preferences.ShufflePreferences
@@ -411,6 +413,23 @@ object MediaPlaybackManager {
      */
     fun getOriginalQueue(): List<Audio> = originalQueue.ifEmpty { songs }
 
+    /**
+     * Applies a queue edit (add, remove, move, clear, replace) to [originalQueue] too, after
+     * [songs] has been changed from [before]. With shuffle off the playing queue is the
+     * original order, so it is copied. With shuffle on, added songs are kept (after [anchor]
+     * when given, else at the end) and removed songs are dropped, so turning shuffle off no
+     * longer loses songs added while it was on; reordering the shuffled queue leaves the
+     * original order alone.
+     */
+    private fun syncOriginalQueue(before: List<Audio>, anchor: Audio?) {
+        if (shuffledQueue.isEmpty()) {
+            originalQueue = songs
+        } else {
+            originalQueue = QueueSync.reconcile(originalQueue, before, songs, anchor?.id) { it.id }
+            shuffledQueue = songs
+        }
+    }
+
     fun getCurrentSong(): Audio? = songs.getOrNull(currentSongPosition)
 
     /**
@@ -428,7 +447,9 @@ object MediaPlaybackManager {
      * updated surgically without any decoder reset.
      */
     fun updateQueueSilently(audios: List<Audio>, newPosition: Int) {
+        val before = songs
         this.songs = audios
+        syncOriginalQueue(before, anchor = null)
         val clampedPosition = if (audios.isEmpty()) 0 else newPosition.coerceIn(0, audios.size - 1)
         currentSongPosition = clampedPosition
         scope.launch {
@@ -481,7 +502,9 @@ object MediaPlaybackManager {
         val newList = songs.toMutableList()
         val moved = newList.removeAt(fromIndex)
         newList.add(toIndex, moved)
+        val before = songs
         this.songs = newList
+        syncOriginalQueue(before, anchor = null)
 
         // Re-derive where the playing song ended up, suppressing the position flow emission —
         // the song itself hasn't changed, only its index in the queue.
@@ -517,7 +540,9 @@ object MediaPlaybackManager {
         val wasPlayingRemovedSong = currentSong?.id == removedSong.id
         val newList = songs.toMutableList()
         newList.removeAt(index)
+        val before = songs
         this.songs = newList
+        syncOriginalQueue(before, anchor = null)
 
         // Figure out where the currently playing song lands after removal
         val newCurrentPosition = if (wasPlayingRemovedSong) {
@@ -579,7 +604,9 @@ object MediaPlaybackManager {
         val current = getCurrentSong() ?: return
         val currentIndex = currentSongPosition.coerceIn(0, songs.size - 1)
 
+        val before = songs
         this.songs = listOf(current)
+        syncOriginalQueue(before, anchor = null)
         currentSongPosition = 0
 
         // Surgically remove every item except the current one from ExoPlayer's queue —
@@ -1181,7 +1208,9 @@ object MediaPlaybackManager {
      */
     private fun shuffleForMode(audios: List<Audio>, first: Audio?): List<Audio> {
         if (!ShufflePreferences.isAlbumShuffle()) {
-            return smartShuffle(audios, { it.artist ?: "" }, first)
+            val spread = smartShuffle(audios, { it.artist ?: "" }, first)
+            return ShuffleRandomness.mix(spread, ShufflePreferences.getShuffleRandomness(),
+                    keepFirst = if (first != null) 1 else 0)
         }
         val inAlbumOrder = compareBy<Audio>(
                 { AlbumShuffle.leadingNumber(it.discNumber, 1) },
@@ -1243,7 +1272,9 @@ object MediaPlaybackManager {
             newList.add(index, audio)
             inserts.add(index to audio)
         }
+        val before = songs
         songs = newList
+        syncOriginalQueue(before, anchor = null)
         scope.launch {
             for ((index, audio) in inserts) {
                 mediaController?.addMediaItem(index, audio.toMediaItem())
@@ -1266,7 +1297,9 @@ object MediaPlaybackManager {
             // Queue was empty — start fresh
             setSongs(newList, 0)
         } else {
+            val before = songs
             songs = newList
+            syncOriginalQueue(before, anchor = null)
             // Guard the appended position against spurious ExoPlayer transition callbacks
             // that fire when addMediaItem triggers a state change (e.g. from STATE_ENDED).
             val addedAt = newList.size - 1
@@ -1337,7 +1370,11 @@ object MediaPlaybackManager {
         } else {
             lastPlayNextId = audio.id
             newList.add(insertAt, audio)
+            val before = songs
             songs = newList
+            // Keep it after the song it follows now (the playing song, or the previous
+            // "Play next" song) when shuffle is turned off.
+            syncOriginalQueue(before, anchor = newList.getOrNull(insertAt - 1))
             // Guard the inserted position against spurious ExoPlayer transition callbacks
             // that fire when addMediaItem triggers a state change (e.g. from STATE_ENDED).
             pendingSeekPositions.add(insertAt)
@@ -1401,7 +1438,9 @@ object MediaPlaybackManager {
         } else {
             // New song — insert, seek, and play.
             newList.add(insertAt, audio)
+            val before = songs
             songs = newList
+            syncOriginalQueue(before, anchor = newList.getOrNull(insertAt - 1))
             lastNavigationDirection = true
             currentSongPosition = insertAt
             pendingSeekPositions.add(insertAt)
@@ -1550,7 +1589,9 @@ object MediaPlaybackManager {
         if (currentSongPosition in songs.indices) {
             val newList = songs.toMutableList()
             newList[currentSongPosition] = audio
+            val before = songs
             songs = newList
+            syncOriginalQueue(before, anchor = null)
             scope.launch { _songListFlow.emit(songs) }
         } else {
             Log.w(

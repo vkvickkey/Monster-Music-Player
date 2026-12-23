@@ -3,6 +3,7 @@ package com.madmax.player.engine.output
 import android.content.Context
 import android.media.AudioFormat
 import android.util.Log
+import com.madmax.player.core.output.UsbQuirks
 import com.madmax.player.engine.dsd.DopRoute
 import com.madmax.player.engine.usb.UsbDacManager
 import com.madmax.player.preferences.AudioPreferences
@@ -49,14 +50,23 @@ class OutputPolicy(
         if (trackRate <= 0) return trackRate
         if (UsbDacManager.isActive) {
             // DSD remastering needs the DAC at a DoP rate; the mixer resamples every track to it.
+            // USB 1.1 compatibility: the link carries at most 96 kHz, so PCM is resampled down
+            // (within its rate family) and DSD remastering, which needs higher DoP rates, is skipped.
+            val fullSpeed = AudioPreferences.isUsbFullSpeedCompat()
             val remasterRate = DopRoute.remasterOutputRate(trackRate)
-            if (remasterRate > 0) {
+            if (remasterRate > 0 && (!fullSpeed || remasterRate <= UsbQuirks.FULL_SPEED_MAX_RATE)) {
                 lastDecision = "USB exclusive, DSD remastering: ${AudioCapabilityProbe.formatRate(trackRate)} → " +
                         AudioCapabilityProbe.formatRate(remasterRate)
                 return remasterRate
             }
-            lastDecision = "USB exclusive: ${AudioCapabilityProbe.formatRate(trackRate)} (negotiated by driver)"
-            return trackRate
+            val usbRate = UsbQuirks.capFormat(trackRate, UsbQuirks.FULL_SPEED_MAX_BITS, fullSpeed).first
+            lastDecision = if (usbRate == trackRate) {
+                "USB exclusive: ${AudioCapabilityProbe.formatRate(trackRate)} (negotiated by driver)"
+            } else {
+                "USB exclusive, USB 1.1 cap: ${AudioCapabilityProbe.formatRate(trackRate)} → " +
+                        AudioCapabilityProbe.formatRate(usbRate)
+            }
+            return usbRate
         }
 
         val output = try {

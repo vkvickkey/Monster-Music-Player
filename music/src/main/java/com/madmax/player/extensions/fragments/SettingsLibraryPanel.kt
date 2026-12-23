@@ -169,6 +169,17 @@ internal fun BasePreferenceFragment.buildLibraryPanel(): List<Preference> {
             valueProvider = Supplier { LibraryPreferences.isPlaylistAddAtStart() }
     )
 
+    val playlistAllowDuplicatesToggle = Preference(
+            title = R.string.playlist_allow_duplicates,
+            summary = R.string.playlist_allow_duplicates_summary,
+            icon = -1,
+            type = PreferenceType.SWITCH,
+            onPreferenceAction = { view, _ ->
+                LibraryPreferences.setPlaylistAllowDuplicates((view as MadMaxSwitch).isChecked)
+            },
+            valueProvider = Supplier { LibraryPreferences.isPlaylistAllowDuplicates() }
+    )
+
     val removeMissingFromPlaylists = Preference(
             title = R.string.remove_missing_from_playlists,
             summary = R.string.remove_missing_from_playlists_summary,
@@ -420,6 +431,7 @@ internal fun BasePreferenceFragment.buildLibraryPanel(): List<Preference> {
     preferences.addAll(libraryQueueExtraRows())
     preferences.add(playlistsHeader)
     preferences.add(playlistAddAtStartToggle)
+    preferences.add(playlistAllowDuplicatesToggle)
     preferences.add(removeMissingFromPlaylists)
     preferences.addAll(libraryPlaylistExtraRows())
     preferences.add(metadataHeader)
@@ -427,6 +439,7 @@ internal fun BasePreferenceFragment.buildLibraryPanel(): List<Preference> {
     preferences.add(ignoreArticlesToggle)
     preferences.add(artistWhitelist)
     preferences.addAll(libraryMetadataExtraRows())
+    preferences.addAll(lyricsNetworkRows())
     preferences.add(musicBrainz)
     preferences.add(albumArtHeader)
     preferences.add(mediaStoreArt)

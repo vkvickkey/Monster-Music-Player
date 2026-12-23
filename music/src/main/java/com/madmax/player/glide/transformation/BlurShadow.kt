@@ -246,7 +246,7 @@ class BlurShadow(private val context: Context) : BitmapTransformation() {
     }
 
     companion object {
-        private const val ID = "app.simple.inure.glide.transformations.Shadow"
+        private const val ID = "com.madmax.player.glide.transformations.Shadow"
         private val ID_BYTES = ID.toByteArray()
         const val MAX_BLUR_RADIUS = 25.0f
         const val DEFAULT_SHADOW_SIZE = 20.0F

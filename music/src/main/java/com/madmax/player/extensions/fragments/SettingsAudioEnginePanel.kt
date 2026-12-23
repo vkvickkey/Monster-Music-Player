@@ -4,6 +4,7 @@ import android.util.Log
 import android.widget.TextView
 import com.madmax.player.R
 import com.madmax.player.core.dsp.Dither
+import com.madmax.player.core.output.UsbQuirks
 import com.madmax.player.core.playback.HeadsetButtonPolicy
 import com.madmax.player.core.playback.TrackResumePolicy
 import com.madmax.player.decorations.popups.PopupMenuItem
@@ -550,6 +551,10 @@ internal fun BasePreferenceFragment.buildEnginePanel(): List<Preference> {
                     Dither.TYPE_TRIANGULAR_HIGH_PASS -> R.string.dither_triangular_high_pass
                     Dither.TYPE_SHAPED_LIPSHITZ -> R.string.dither_shaped_lipshitz
                     Dither.TYPE_SHAPED_F_WEIGHTED -> R.string.dither_shaped_f_weighted
+                    Dither.TYPE_SHAPED_E_WEIGHTED -> R.string.dither_shaped_e_weighted
+                    Dither.TYPE_SHAPED_SHIBATA -> R.string.dither_shaped_shibata
+                    Dither.TYPE_SHAPED_SHIBATA_LOW -> R.string.dither_shaped_shibata_low
+                    Dither.TYPE_SHAPED_SHIBATA_HIGH -> R.string.dither_shaped_shibata_high
                     else -> R.string.dither_triangular
                 })
             },
@@ -606,6 +611,32 @@ internal fun BasePreferenceFragment.buildEnginePanel(): List<Preference> {
                 OutputProfilePreferences.isPerOutputProfilesEnabled()
             }
     )
+
+    // 0 shows how many outputs have saved settings; 1..4 forget one output; 5 forgets all.
+    val perOutputCategoryNames = intArrayOf(R.string.output_speaker, R.string.output_wired,
+            R.string.output_bluetooth, R.string.output_usb_dac)
+    val perOutputForgetPopup = choicePopup(
+            R.string.per_output_saved, R.string.per_output_saved_summary, intArrayOf(0, 1, 2, 3, 4, 5),
+            {
+                when (it) {
+                    0 -> {
+                        val saved = OutputProfilePreferences.savedCategories()
+                        if (saved.isEmpty()) getString(R.string.per_output_none)
+                        else saved.joinToString(", ") { c ->
+                            getString(perOutputCategoryNames[OutputProfilePreferences.CATEGORIES.indexOf(c)])
+                        }
+                    }
+                    5 -> getString(R.string.per_output_forget_all)
+                    else -> getString(R.string.per_output_forget_one, getString(perOutputCategoryNames[it - 1]))
+                }
+            },
+            { 0 },
+            {
+                when (it) {
+                    5 -> OutputProfilePreferences.forgetAllProfiles()
+                    in 1..4 -> OutputProfilePreferences.forgetProfile(OutputProfilePreferences.CATEGORIES[it - 1])
+                }
+            })
 
     val playbackHeader = Preference(type = PreferenceType.SUB_HEADER, title = R.string.playback)
 
@@ -912,6 +943,22 @@ internal fun BasePreferenceFragment.buildEnginePanel(): List<Preference> {
     // MadMax's own USB DAC driver: shown in every build (was debug-only), labelled experimental.
     preferences.add(usbDacControl)
     preferences.add(usbBitDepthPopup)
+    preferences.add(choicePopup(R.string.usb_volume_mode, R.string.usb_volume_mode_summary, UsbQuirks.VOLUME_MODES,
+            {
+                getString(when (it) {
+                    UsbQuirks.VOLUME_SOFTWARE -> R.string.usb_volume_software
+                    UsbQuirks.VOLUME_FIXED -> R.string.usb_volume_fixed
+                    else -> R.string.usb_volume_hardware
+                })
+            },
+            AudioPreferences::getUsbVolumeMode, AudioPreferences::setUsbVolumeMode))
+    preferences.add(choicePopup(R.string.usb_warmup, R.string.usb_warmup_summary, UsbQuirks.WARMUP_CHOICES_MS,
+            { if (it == 0) getString(R.string.off) else getString(R.string.usb_warmup_value, it) },
+            AudioPreferences::getUsbWarmupMs, AudioPreferences::setUsbWarmupMs))
+    preferences.add(toggleRow(R.string.usb_full_speed, R.string.usb_full_speed_summary,
+            AudioPreferences::isUsbFullSpeedCompat, AudioPreferences::setUsbFullSpeedCompat))
+    preferences.add(toggleRow(R.string.usb_reset_volume, R.string.usb_reset_volume_summary,
+            AudioPreferences::isUsbResetVolumeOnRelease, AudioPreferences::setUsbResetVolumeOnRelease))
     preferences.add(dsdOutputPopup)
     preferences.add(dsdPcmRatePopup)
     preferences.add(dsdRemasterPopup)
@@ -935,6 +982,7 @@ internal fun BasePreferenceFragment.buildEnginePanel(): List<Preference> {
     preferences.add(crossfeedToggle)
     preferences.add(monoToggle)
     preferences.add(perOutputProfilesToggle)
+    preferences.add(perOutputForgetPopup)
     preferences.add(toneHeader)
     preferences.add(bassFrequencyPopup)
     preferences.add(trebleFrequencyPopup)
@@ -948,6 +996,7 @@ internal fun BasePreferenceFragment.buildEnginePanel(): List<Preference> {
     preferences.addAll(fadeRows())
     preferences.add(visualizerHeader)
     preferences.add(fftResolutionPopup)
+    preferences.add(visualizerDelayRow())
     preferences.add(playbackHeader)
     preferences.add(stereoDownmixing)
     preferences.add(gaplessToggle)
@@ -961,6 +1010,8 @@ internal fun BasePreferenceFragment.buildEnginePanel(): List<Preference> {
     preferences.add(pauseOnUsbConnectionToggle)
     preferences.addAll(resumeRows())
     preferences.addAll(scrobbleRows())
+    preferences.addAll(streamRows())
+    preferences.addAll(notificationRows())
     preferences.addAll(audioFocusRows())
     preferences.addAll(dvcRows())
     preferences.add(headsetButtonsHeader)

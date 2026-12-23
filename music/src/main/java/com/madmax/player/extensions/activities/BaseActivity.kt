@@ -5,6 +5,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.res.Configuration
+import android.content.res.Resources
+import com.madmax.player.core.ui.UiScale
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Build
@@ -100,7 +102,10 @@ open class BaseActivity : AppCompatActivity(), SharedPreferences.OnSharedPrefere
 
         super.attachBaseContext(
                 /* newBase = */ ContextUtils.updateLocale(baseContext = newBase,
-                                                          languageCode = ConfigurationPreferences.getAppLanguage())
+                                                          languageCode = ConfigurationPreferences.getAppLanguage(),
+                                                          densityDpi = UiScale.scaledDpi(
+                                                                  Resources.getSystem().configuration.densityDpi,
+                                                                  ConfigurationPreferences.getUiScale()))
         )
     }
 

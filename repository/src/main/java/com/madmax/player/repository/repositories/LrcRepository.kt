@@ -15,7 +15,12 @@ import com.google.gson.reflect.TypeToken
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import android.net.ConnectivityManager
+import com.madmax.player.core.net.NetSettings
+import com.madmax.player.preferences.LyricsPreferences
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
@@ -54,6 +59,26 @@ class LrcRepository @Inject constructor(
         .build()
 
     private val gson = Gson()
+
+    /**
+     * Base URL of the lyrics server: lrclib.net, or the LRCLIB-compatible server set in
+     * Settings > Lyrics > Lyrics server (a mirror or a self-hosted copy).
+     */
+    private fun lyricsServer(): HttpUrl.Builder {
+        val base = NetSettings.normalizeServer(LyricsPreferences.getLyricsServer())
+            ?: NetSettings.DEFAULT_LYRICS_SERVER
+        return (base.toHttpUrlOrNull() ?: NetSettings.DEFAULT_LYRICS_SERVER.toHttpUrl()).newBuilder()
+    }
+
+    /**
+     * Whether automatic lyrics downloads may run now: always, or only on an unmetered
+     * network (Wi-Fi) when Settings > Lyrics > Wi-Fi only is on.
+     */
+    fun isAutoDownloadAllowedNow(): Boolean {
+        if (!LyricsPreferences.isLyricsWifiOnly()) return true
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+        return !cm.isActiveNetworkMetered
+    }
 
     /**
      * Derives the URI of a sidecar file in O(1) — no directory listing, no cursor,
@@ -255,9 +280,7 @@ class LrcRepository @Inject constructor(
     suspend fun searchAllLyrics(trackName: String, artistName: String): Result<List<LrcLibResponse>> {
         return withContext(Dispatchers.IO) {
             try {
-                val urlBuilder = HttpUrl.Builder()
-                    .scheme("https")
-                    .host("lrclib.net")
+                val urlBuilder = lyricsServer()
                     .addPathSegment("api")
                     .addPathSegment("search")
                     .addQueryParameter("track_name", trackName)
@@ -296,9 +319,7 @@ class LrcRepository @Inject constructor(
     suspend fun searchLyrics(trackName: String, artistName: String): Result<List<LrcLibResponse>> {
         return withContext(Dispatchers.IO) {
             try {
-                val urlBuilder = HttpUrl.Builder()
-                    .scheme("https")
-                    .host("lrclib.net")
+                val urlBuilder = lyricsServer()
                     .addPathSegment("api")
                     .addPathSegment("search")
                     .addQueryParameter("track_name", trackName)
@@ -342,9 +363,7 @@ class LrcRepository @Inject constructor(
     suspend fun fetchLyricsById(lrcId: Int): Result<LrcLibResponse?> {
         return withContext(Dispatchers.IO) {
             try {
-                val urlBuilder = HttpUrl.Builder()
-                    .scheme("https")
-                    .host("lrclib.net")
+                val urlBuilder = lyricsServer()
                     .addPathSegment("api")
                     .addPathSegment("get")
                     .addPathSegment(lrcId.toString())

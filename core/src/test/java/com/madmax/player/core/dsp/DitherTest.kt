@@ -69,6 +69,34 @@ class DitherTest {
     }
 
     @Test
+    fun soxShapesMoveNoiseOutOfTheMidBandAndStayStable() {
+        val flat = bandPower(errorOf(Dither.TYPE_TRIANGULAR), 1500.0, 5000.0)
+        for (type in intArrayOf(Dither.TYPE_SHAPED_E_WEIGHTED, Dither.TYPE_SHAPED_SHIBATA,
+                Dither.TYPE_SHAPED_SHIBATA_LOW, Dither.TYPE_SHAPED_SHIBATA_HIGH)) {
+            val shaped = errorOf(type)
+            val mid = bandPower(shaped, 1500.0, 5000.0)
+            assertTrue("type $type: $mid vs flat $flat", mid < flat * 0.5)
+            assertTrue("type $type runaway", shaped.all { abs(it) < 200f })
+        }
+    }
+
+    @Test
+    fun soxShapesPickTheirTableByRate() {
+        assertEquals(20, Dither.coefficientsFor(Dither.TYPE_SHAPED_SHIBATA, 44_100)!!.size)
+        assertEquals(16, Dither.coefficientsFor(Dither.TYPE_SHAPED_SHIBATA, 48_000)!!.size)
+        assertEquals(15, Dither.coefficientsFor(Dither.TYPE_SHAPED_SHIBATA_LOW, 44_100)!!.size)
+        assertEquals(9, Dither.coefficientsFor(Dither.TYPE_SHAPED_E_WEIGHTED, 48_000)!!.size)
+        // High Shibata exists only for 44.1 kHz; other rates fall back to triangular.
+        assertEquals(Dither.TYPE_SHAPED_SHIBATA_HIGH, Dither.effectiveType(Dither.TYPE_SHAPED_SHIBATA_HIGH, 44_100))
+        assertEquals(Dither.TYPE_TRIANGULAR, Dither.effectiveType(Dither.TYPE_SHAPED_SHIBATA_HIGH, 48_000))
+        assertEquals(Dither.TYPE_TRIANGULAR, Dither.effectiveType(Dither.TYPE_SHAPED_SHIBATA, 96_000))
+        assertEquals(Dither.TYPE_TRIANGULAR, Dither.effectiveType(Dither.TYPE_SHAPED_SHIBATA, 32_000))
+        for (type in Dither.TYPES) {
+            assertTrue((Dither.coefficientsFor(type, 44_100)?.size ?: 0) <= Dither.MAX_TAPS)
+        }
+    }
+
+    @Test
     fun shapingFallsBackAtHighRates() {
         assertEquals(Dither.TYPE_TRIANGULAR, Dither.effectiveType(Dither.TYPE_SHAPED_F_WEIGHTED, 96_000))
         assertEquals(Dither.TYPE_SHAPED_LIPSHITZ, Dither.effectiveType(Dither.TYPE_SHAPED_LIPSHITZ, 48_000))

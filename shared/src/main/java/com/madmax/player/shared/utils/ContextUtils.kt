@@ -19,7 +19,8 @@ open class ContextUtils(context: Context) : ContextWrapper(context) {
          * @param baseContext is base context
          * @param languageCode is code of the language e.g. en for English
          */
-        fun updateLocale(baseContext: Context, languageCode: String): ContextWrapper {
+        @JvmOverloads
+        fun updateLocale(baseContext: Context, languageCode: String, densityDpi: Int = 0): ContextWrapper {
             val localeToSwitchTo = if (languageCode == "default") {
                 if (LocaleUtils.isOneOfTraditionalChinese()) {
                     Locale.forLanguageTag("zh-TW")
@@ -32,7 +33,9 @@ open class ContextUtils(context: Context) : ContextWrapper(context) {
 
             var context = baseContext
             val resources: Resources = context.resources
-            val configuration: Configuration = resources.configuration
+            val configuration = Configuration(resources.configuration)
+            // UI scale: a density other than the system's makes the whole app larger or smaller.
+            if (densityDpi > 0) configuration.densityDpi = densityDpi
 
             val localeList = LocaleList(localeToSwitchTo)
             LocaleList.setDefault(localeList)

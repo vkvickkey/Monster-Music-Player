@@ -455,6 +455,55 @@ object AudioPreferences {
         return if (value == 16 || value == 24 || value == 32) value else USB_BIT_DEPTH_AUTO
     }
 
+    /** User-Agent sent with internet radio and other streams; empty = the default. */
+    const val STREAM_USER_AGENT = "stream_user_agent"
+
+    fun getStreamUserAgent(): String =
+        SharedPreferences.getSharedPreferences().getString(STREAM_USER_AGENT, "").orEmpty()
+
+    fun setStreamUserAgent(ua: String) {
+        SharedPreferences.getSharedPreferences().edit { putString(STREAM_USER_AGENT, ua) }
+    }
+
+    /** Where USB DAC volume is applied: `UsbQuirks.VOLUME_*` (core.output); 0 = the DAC's own control. */
+    const val USB_VOLUME_MODE = "usb_volume_mode"
+    /** Milliseconds of silence sent ahead of the audio when the USB stream starts. */
+    const val USB_WARMUP_MS = "usb_warmup_ms"
+    /** Cap USB DAC output at 96 kHz / 24-bit for USB 1.1 (full-speed) links. */
+    const val USB_FULL_SPEED = "usb_full_speed_compat"
+    /** Set the DAC's own volume back to 0 dB when MadMax lets go of it. */
+    const val USB_RESET_VOLUME = "usb_reset_volume_on_release"
+
+    fun getUsbVolumeMode(): Int {
+        val v = SharedPreferences.getSharedPreferences().getInt(USB_VOLUME_MODE, 0)
+        return if (v in 0..2) v else 0
+    }
+
+    fun setUsbVolumeMode(mode: Int) {
+        SharedPreferences.getSharedPreferences().edit { putInt(USB_VOLUME_MODE, if (mode in 0..2) mode else 0) }
+    }
+
+    fun getUsbWarmupMs(): Int =
+        SharedPreferences.getSharedPreferences().getInt(USB_WARMUP_MS, 0).coerceIn(0, 2000)
+
+    fun setUsbWarmupMs(ms: Int) {
+        SharedPreferences.getSharedPreferences().edit { putInt(USB_WARMUP_MS, ms.coerceIn(0, 2000)) }
+    }
+
+    fun isUsbFullSpeedCompat(): Boolean =
+        SharedPreferences.getSharedPreferences().getBoolean(USB_FULL_SPEED, false)
+
+    fun setUsbFullSpeedCompat(enabled: Boolean) {
+        SharedPreferences.getSharedPreferences().edit { putBoolean(USB_FULL_SPEED, enabled) }
+    }
+
+    fun isUsbResetVolumeOnRelease(): Boolean =
+        SharedPreferences.getSharedPreferences().getBoolean(USB_RESET_VOLUME, true)
+
+    fun setUsbResetVolumeOnRelease(enabled: Boolean) {
+        SharedPreferences.getSharedPreferences().edit { putBoolean(USB_RESET_VOLUME, enabled) }
+    }
+
     // --------------------------------------------------------------------------------------------- //
 
     fun setFftResolution(resolution: Int) {

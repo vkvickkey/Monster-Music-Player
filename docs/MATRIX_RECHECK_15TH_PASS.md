@@ -6,6 +6,8 @@ written.
 
 Legend: ✅ done before this pass · 🟡 written in this pass, built and unit-tested, not yet played on a phone · ⏳ still open.
 
+**Update (16th pass):** many ⏳ rows below were worked through in the 16th pass: playlist duplicates, shuffle randomness, tag encoding, smooth EQ near max volume, Shibata / E-weighted dither, per-output settings, USB DAC options, UI scale, notification buttons, lyrics server and streams. See `docs/MATRIX_16TH_PASS.md` for what changed and what is still open.
+
 **Honest status:** Built and unit-tested on 2026-12-23 with Gradle 9.8.1, JDK 21, SDK 37 and NDK 28.2: all modules compile, the foss and play debug APKs build (with the native libraries), and 159 JUnit tests pass (core 62, engine 68, music 22, repository 7). Nothing has been installed or played on a phone yet. Check it with
 `docs/DEVICE_TESTING_CHECKLIST.md` section 19.
 
@@ -120,8 +122,8 @@ update checker.
 
 | Plan item | State |
 | --- | --- |
-| 0.1–0.3 Install JDK 21 / SDK / NDK, Gradle build and tests, phone checklist | ⏳ needs your machine: nothing is installed here, and downloading the SDK needs your OK. Run the build command from the plan, then `DEVICE_TESTING_CHECKLIST.md` |
-| 0.4 Commit the rename | ⏳ this folder is not a git repository here (no `.git`); commit from your own clone |
+| 0.1–0.3 Install JDK 21 / SDK / NDK, Gradle build and tests, phone checklist | 🟡 toolchain installed and the build and tests run (see the status line at the top). The phone checklist still needs a device |
+| 0.4 Commit the rename | 🟡 committed locally (`21aa9c6`), not pushed |
 | 0.5 Orphan `nativeComputeMagnitudes` JNI | ✅ already gone (no match anywhere) |
 | 1.1 FFmpeg demuxer | 🟡 earlier pass (`ffmpeg_demux.cpp`, `FfmpegExtractor.kt`) |
 | 1.2 CUE virtual tracks | 🟡 6th pass |

@@ -100,4 +100,16 @@
     <string name="dvc_max_boost">Volume boost</string>
     <string name="dvc_max_boost_summary">Extra gain above 100 % with MadMax volume. Can clip loud tracks; turn on the output limiter to catch peaks.</string>
     <string name="db_plus_value">+%1$d dB</string>
+    <string name="no_dvc_headroom_gain">No DVC headroom gain</string>
+    <string name="no_dvc_headroom_gain_summary">Volume reduction applied when MadMax volume (DVC) is off and the equalizer is on, to prevent clipping (Poweramp typical: -6.0 dB).</string>
+    <string name="no_dvc_headroom_value">%1$.1f dB</string>
+    <string name="no_headroom_gain">No headroom gain (this output)</string>
+    <string name="no_headroom_gain_summary">Skip No DVC headroom reduction on this output. May distort with high EQ or tone boosts. Saved per output when Per-Output Profiles is on.</string>
+    <string name="bt_disable_absvol_title">Bluetooth Absolute Volume</string>
+    <string name="bt_disable_absvol_summary">Open Developer options to toggle Disable Absolute Volume for Bluetooth DVC.</string>
+    <string name="bt_codec_disconnected">No active Bluetooth codec</string>
+    <string name="dev_options_missing">Developer options are not available on this device</string>
+    <string name="viz_delay_setting">Visualizer delay</string>
+    <string name="viz_delay_setting_summary">Extra delay applied to visualizer timing for audio/video sync (e.g. 300 ms on Bluetooth). Saved per output when Per-Output Profiles is on.</string>
+    <string name="viz_delay_value">%1$d ms</string>
 </resources>

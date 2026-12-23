@@ -46,6 +46,7 @@ import androidx.media3.session.SessionResult
 import com.madmax.player.core.playback.PlayCountPolicy
 import com.madmax.player.core.playback.BufferPolicy
 import com.madmax.player.core.playback.MediaButtonLog
+import com.madmax.player.core.playback.NotificationButtons
 import android.os.SystemClock
 import com.madmax.player.engine.R
 import com.madmax.player.engine.audio.MadMaxAudioSink
@@ -449,7 +450,7 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
             .build()
 
         // Set initial repeat button in the notification
-        mediaSession?.setCustomLayout(listOf(buildRepeatCommandButton(PlayerPreferences.getRepeatMode())))
+        refreshNotificationButtons()
 
         // Keep the notification's favorite button in sync with the currently playing song's
         // favorite state no matter where the toggle happened (notification button, in-app song
@@ -458,11 +459,7 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
         // songPositionFlow), so collecting it here guarantees both surfaces stay consistent.
         serviceScope.launch(Dispatchers.Main.immediate) {
             MediaPlaybackManager.songPositionFlow.collect {
-                val isFavorite = MediaPlaybackManager.getCurrentSong()?.isFavorite ?: false
-                val repeatMode = PlayerPreferences.getRepeatMode()
-                mediaSession?.setCustomLayout(
-                        listOf(buildRepeatCommandButton(repeatMode), buildFavoriteCommandButton(isFavorite))
-                )
+                refreshNotificationButtons()
             }
         }
 
@@ -645,9 +642,46 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
         }
         MediaPlaybackManager.notifyRepeatMode(repeatMode)
         // Push the updated repeat button to the media notification alongside the favorite button
-        val isFavorite = MediaPlaybackManager.getCurrentSong()?.isFavorite ?: false
-        mediaSession?.setCustomLayout(listOf(buildRepeatCommandButton(repeatMode), buildFavoriteCommandButton(isFavorite)))
+        refreshNotificationButtons()
         Log.d(TAG, "Repeat mode applied: $repeatMode")
+    }
+
+    /**
+     * Puts the two buttons chosen in Settings > Audio > Notification into the media
+     * notification and lock-screen controls. [isFavorite] overrides the current song's state
+     * right after a toggle, before the database catches up.
+     */
+    private fun refreshNotificationButtons(isFavorite: Boolean? = null) {
+        val favorite = isFavorite ?: (MediaPlaybackManager.getCurrentSong()?.isFavorite ?: false)
+        val buttons = NotificationButtons.slots(
+                PlaybackPreferences.getNotificationButtonLeft(),
+                PlaybackPreferences.getNotificationButtonRight()
+        ).map { button ->
+            when (button) {
+                NotificationButtons.FAVORITE -> buildFavoriteCommandButton(favorite)
+                NotificationButtons.SHUFFLE -> buildShuffleCommandButton(ShufflePreferences.isShuffleEnabled())
+                NotificationButtons.REWIND -> buildSeekCommandButton(forward = false)
+                NotificationButtons.FORWARD -> buildSeekCommandButton(forward = true)
+                else -> buildRepeatCommandButton(PlayerPreferences.getRepeatMode())
+            }
+        }
+        mediaSession?.setCustomLayout(buttons)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun buildShuffleCommandButton(enabled: Boolean): CommandButton {
+        return CommandButton.Builder(if (enabled) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF)
+            .setDisplayName(if (enabled) "Shuffle On" else "Shuffle Off")
+            .setSessionCommand(SessionCommand(COMMAND_TOGGLE_SHUFFLE, Bundle.EMPTY))
+            .build()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun buildSeekCommandButton(forward: Boolean): CommandButton {
+        return CommandButton.Builder(if (forward) CommandButton.ICON_SKIP_FORWARD_10 else CommandButton.ICON_SKIP_BACK_10)
+            .setDisplayName(if (forward) "Forward 10 seconds" else "Back 10 seconds")
+            .setSessionCommand(SessionCommand(if (forward) COMMAND_SEEK_FORWARD else COMMAND_SEEK_BACK, Bundle.EMPTY))
+            .build()
     }
 
     /** Builds a CommandButton representing the current repeat state for the notification. */
@@ -1276,11 +1310,7 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
 
             // Refresh the notification custom layout so the favorite button reflects
             // the new song's favorite state straight away, without any extra user interaction.
-            val isFavorite = MediaPlaybackManager.getCurrentSong()?.isFavorite ?: false
-            val repeatMode = PlayerPreferences.getRepeatMode()
-
-            mediaSession?.setCustomLayout(
-                    listOf(buildRepeatCommandButton(repeatMode), buildFavoriteCommandButton(isFavorite)))
+            refreshNotificationButtons()
         }
 
         override fun onPositionDiscontinuity(
@@ -1504,6 +1534,10 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 Log.d(TAG, "Per-output profiles changed to: ${OutputProfilePreferences.isPerOutputProfilesEnabled()}")
                 OutputProfileManager.onFeatureToggled(currentOutputDevice ?: detectActiveOutputDevice())
             }
+            AudioPreferences.USB_VOLUME_MODE -> {
+                // Moves the volume between the DAC's own control and MadMax's samples.
+                UsbDacDriver.getInstance(this).syncSystemVolumeToDac()
+            }
             AudioPreferences.MONO_OUTPUT,
             AudioPreferences.CROSSFEED,
             AudioPreferences.OUTPUT_LIMITER,
@@ -1546,7 +1580,10 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 val shuffleEnabled = ShufflePreferences.isShuffleEnabled()
                 Log.d(TAG, "Shuffle preference changed to: $shuffleEnabled")
                 MediaPlaybackManager.setShuffleEnabled(shuffleEnabled)
+                refreshNotificationButtons()
             }
+            PlaybackPreferences.NOTIFICATION_BUTTON_LEFT,
+            PlaybackPreferences.NOTIFICATION_BUTTON_RIGHT -> refreshNotificationButtons()
             ShufflePreferences.SHUFFLE_MODE -> {
                 // Songs vs albums: rebuild the shuffled order right away if shuffle is on.
                 if (ShufflePreferences.isShuffleEnabled()) {
@@ -2182,6 +2219,9 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 .buildUpon()
                 .add(toggleRepeatCommand)
                 .add(toggleFavoriteCommand)
+                .add(SessionCommand(COMMAND_TOGGLE_SHUFFLE, Bundle.EMPTY))
+                .add(SessionCommand(COMMAND_SEEK_BACK, Bundle.EMPTY))
+                .add(SessionCommand(COMMAND_SEEK_FORWARD, Bundle.EMPTY))
                 .build()
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(sessionCommands)
@@ -2247,6 +2287,19 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
             }
 
+            if (customCommand.customAction == COMMAND_TOGGLE_SHUFFLE) {
+                // The SHUFFLE preference listener reshuffles the queue and refreshes the buttons.
+                ShufflePreferences.setShuffleEnabled(!ShufflePreferences.isShuffleEnabled())
+                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
+
+            if (customCommand.customAction == COMMAND_SEEK_BACK || customCommand.customAction == COMMAND_SEEK_FORWARD) {
+                val p = session.player
+                p.seekTo(NotificationButtons.seekTarget(p.currentPosition, p.duration.coerceAtLeast(0L),
+                        forward = customCommand.customAction == COMMAND_SEEK_FORWARD))
+                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
+
             if (customCommand.customAction == COMMAND_TOGGLE_FAVORITE) {
                 val currentSong = MediaPlaybackManager.getCurrentSong()
                 if (currentSong != null) {
@@ -2256,16 +2309,10 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                         // Update the in-memory Audio object so the button reflects the new state
                         // without waiting for the next database read to come through.
                         currentSong.isFavorite = newFavoriteState
-                        val repeatMode = PlayerPreferences.getRepeatMode()
                         serviceScope.launch(Dispatchers.Main) {
                             // Notify the active player fragment so its favorite button updates too.
                             MediaPlaybackManager.notifyCurrentSongUpdated()
-                            mediaSession?.setCustomLayout(
-                                    listOf(
-                                            buildRepeatCommandButton(repeatMode),
-                                            buildFavoriteCommandButton(newFavoriteState)
-                                    )
-                            )
+                            refreshNotificationButtons(newFavoriteState)
                         }
                     }
                 }
@@ -2548,5 +2595,10 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
 
         /** Custom session command sent when the user taps the favorite button in the notification. */
         const val COMMAND_TOGGLE_FAVORITE = "com.madmax.player.TOGGLE_FAVORITE"
+
+        /** Custom session commands for the optional notification buttons. */
+        const val COMMAND_TOGGLE_SHUFFLE = "com.madmax.player.TOGGLE_SHUFFLE"
+        const val COMMAND_SEEK_BACK = "com.madmax.player.SEEK_BACK"
+        const val COMMAND_SEEK_FORWARD = "com.madmax.player.SEEK_FORWARD"
     }
 }

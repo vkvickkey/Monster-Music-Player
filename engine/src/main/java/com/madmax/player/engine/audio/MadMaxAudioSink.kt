@@ -527,6 +527,9 @@ class MadMaxAudioSink(
         /** Whether the last block long enough to judge was DoP already (a DoP track). */
         private var lastBlockWasDop = false
 
+        /** Send warm-up silence before the next audio (the stream was just started). */
+        private var needsWarmup = true
+
         override fun configure(inputFormat: Format, specifiedBufferSize: Int, outputChannels: IntArray?) {}
 
         override fun hasPendingData(): Boolean = !isFirstBuffer
@@ -556,12 +559,22 @@ class MadMaxAudioSink(
             if (sampleCount > 0) {
                 // DVC / fades / ducking; never on DoP, where any gain change turns DSD into noise.
                 val frames = sampleCount / channelCount
-                if (frames < DopDetector.MIN_FRAMES || !DopDetector.isDop(floatScratchBuffer, 0, frames, channelCount)) {
+                val isDop = frames >= DopDetector.MIN_FRAMES && DopDetector.isDop(floatScratchBuffer, 0, frames, channelCount)
+                if (!isDop) {
                     PlaybackVolumeManager.processor.processInPlace(floatScratchBuffer, sampleCount, channelCount, sampleRate)
                 }
                 nativeDsp.processInPlace(floatScratchBuffer, sampleCount)
                 visualizer.feedFloat(floatScratchBuffer, sampleCount, channelCount)
+                // USB volume in software mode (the DAC stays at 0 dB); never on DoP.
+                val usbGain = driver.softwareVolumeGain
+                if (!isDop && usbGain < 1f) {
+                    for (i in 0 until sampleCount) floatScratchBuffer[i] *= usbGain
+                }
                 remasterIfWanted(sampleCount)
+                if (needsWarmup) {
+                    needsWarmup = false
+                    driver.pushWarmupSilence(sampleRate, channelCount)
+                }
                 driver.nativePushPcm(floatScratchBuffer, 0, sampleCount)
             }
             buffer.position(buffer.limit())
@@ -621,6 +634,7 @@ class MadMaxAudioSink(
 
         override fun play() {
             driver.startStream()
+            needsWarmup = true
             startClock()
         }
 

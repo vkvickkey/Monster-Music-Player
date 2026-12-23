@@ -4,6 +4,7 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
+import androidx.room.PrimaryKey
 
 /**
  * Junction table that associates [Audio] tracks with [Playlist] rows.
@@ -27,7 +28,6 @@ import androidx.room.Index
  */
 @Entity(
         tableName = "playlist_song_cross_ref",
-        primaryKeys = ["playlist_id", "audio_hash"],
         indices = [
             Index(value = ["playlist_id"]),
             Index(value = ["audio_hash"])
@@ -53,5 +53,13 @@ data class PlaylistSongCrossRef(
 
         /** Zero-based position of the song within the playlist for manual ordering. */
         @ColumnInfo(name = "position", defaultValue = "0")
-        val position: Int = 0
+        val position: Int = 0,
+        /**
+         * Row id of this playlist entry. Since database version 26 a playlist may hold the same
+         * song more than once (Settings > Library > Allow Duplicates In Playlists), so the
+         * (playlist, song) pair is no longer the key.
+         */
+        @PrimaryKey(autoGenerate = true)
+        @ColumnInfo(name = "entry_id")
+        val entryId: Long = 0
 )
