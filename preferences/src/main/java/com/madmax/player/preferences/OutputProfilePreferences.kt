@@ -1,13 +1,15 @@
 package com.madmax.player.preferences
 
 import androidx.core.content.edit
+import com.madmax.player.core.output.OutputBuffer
 import com.madmax.player.manager.SharedPreferences
 import org.json.JSONArray
 import org.json.JSONObject
 
 /**
  * Per-output profiles (speaker, wired, Bluetooth, USB DAC): equalizer state plus the output
- * settings (sample rate, base-rate scaling, bit-perfect, gapless rate switching, USB bit depth).
+ * settings (output sink and buffer, sample rate, base-rate scaling, bit-perfect, gapless rate
+ * switching, USB bit depth).
  *
  * When [PER_OUTPUT_PROFILES] is on, the engine saves the current state into the profile of the
  * output that is being left and loads the profile of the output that became active. Each profile
@@ -49,6 +51,8 @@ object OutputProfilePreferences {
     private const val JSON_OUT_DITHER = "out_dither"
     private const val JSON_OUT_DITHER_TYPE = "out_dither_type"
     private const val JSON_OUT_LIMITER = "out_limiter"
+    private const val JSON_OUT_SINK = "out_sink"
+    private const val JSON_OUT_BUFFER = "out_buffer_mode"
     private const val JSON_DVC = "dvc_enabled"
     private const val JSON_DVC_VOLUME = "dvc_volume"
     private const val JSON_DVC_BOOST = "dvc_max_boost"
@@ -125,6 +129,8 @@ object OutputProfilePreferences {
         json.put(JSON_OUT_DITHER, AudioPreferences.isDitherEnabled())
         json.put(JSON_OUT_DITHER_TYPE, AudioPreferences.getDitherType())
         json.put(JSON_OUT_LIMITER, AudioPreferences.isOutputLimiterEnabled())
+        json.put(JSON_OUT_SINK, AudioPreferences.getOutputSink())
+        json.put(JSON_OUT_BUFFER, AudioPreferences.getOutputBufferMode())
         json.put(JSON_DVC, PlaybackPreferences.isDvcEnabled())
         json.put(JSON_DVC_VOLUME, PlaybackPreferences.getDvcVolume())
         json.put(JSON_DVC_BOOST, PlaybackPreferences.getDvcMaxBoostDb().toDouble())
@@ -201,6 +207,20 @@ object OutputProfilePreferences {
             }
             if (json.has(JSON_OUT_LIMITER)) {
                 putBoolean(AudioPreferences.OUTPUT_LIMITER, json.optBoolean(JSON_OUT_LIMITER, false))
+            }
+            // Output engine per device, like using OpenSL ES on the speaker and AAudio on
+            // headphones. A change rebuilds the player (see MadMaxPlayerService); unchanged
+            // values fire no listener. A USB DAC always uses its own driver regardless.
+            if (json.has(JSON_OUT_SINK)) {
+                val sink = json.optInt(JSON_OUT_SINK, AudioPreferences.SINK_AUDIO_TRACK)
+                putInt(AudioPreferences.OUTPUT_SINK,
+                       if (sink in AudioPreferences.SINK_AUDIO_TRACK..AudioPreferences.SINK_OPENSL) sink
+                       else AudioPreferences.SINK_AUDIO_TRACK)
+            }
+            if (json.has(JSON_OUT_BUFFER)) {
+                val mode = json.optInt(JSON_OUT_BUFFER, OutputBuffer.MODE_NORMAL)
+                putInt(AudioPreferences.OUTPUT_BUFFER,
+                       if (mode == OutputBuffer.MODE_LOW_LATENCY) mode else OutputBuffer.MODE_NORMAL)
             }
             if (json.has(JSON_DVC_VOLUME)) {
                 putInt(PlaybackPreferences.DVC_VOLUME, json.optInt(JSON_DVC_VOLUME, PlaybackPreferences.DEFAULT_DVC_VOLUME).coerceIn(0, 100))

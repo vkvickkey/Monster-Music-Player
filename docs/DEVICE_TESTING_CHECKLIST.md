@@ -299,3 +299,4 @@ Library:
 - [ ] Mix size 200 on a big library: each mix holds 200 different songs; on a library of 30 songs Random Picks holds all 30 once; changing Mix size refreshes the mixes
 - [ ] A folder with tracks named 1–12 sorts 1, 2, … 10, 11, 12 in Folders, Folder Hierarchy and the folder page; Reversed gives 12 … 1
 - [ ] Folder Hierarchy sorted by "Number of songs (folders)": folders order by song count, the songs below by name
+- [ ] Separate settings per output on: speaker set to OpenSL ES, wired headphones set to AAudio + Low latency. Plug and unplug while playing: Output Sink and Output buffer switch with the device, playback continues, and Audio Info names the right output
