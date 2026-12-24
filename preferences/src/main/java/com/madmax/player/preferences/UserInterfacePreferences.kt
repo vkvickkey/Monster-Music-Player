@@ -42,6 +42,8 @@ object UserInterfacePreferences {
     const val HOME_INTERFACE_TILED = 2
     const val HOME_INTERFACE_ARTFLOW = 3
     const val HOME_INTERFACE_SIMPLE = 0
+    /** Poweramp-style: the app opens on the player; the library list is underneath it. */
+    const val HOME_INTERFACE_PLAYER = 4
 
     const val PLAYER_INTERFACE_SIMPLE = 0
     const val PLAYER_INTERFACE_FADED = 1
@@ -90,7 +92,7 @@ object UserInterfacePreferences {
 
     fun getHomeInterface(): Int {
         return getSharedPreferences()
-            .getInt(HOME_INTERFACE, HOME_INTERFACE_DASHBOARD)
+            .getInt(HOME_INTERFACE, HOME_INTERFACE_PLAYER)
     }
 
     fun setHomeInterface(value: Int) {
@@ -102,11 +104,11 @@ object UserInterfacePreferences {
 
     /**
      * Returns the currently selected full-screen player interface identifier.
-     * Defaults to [PLAYER_INTERFACE_SIMPLE] if the preference has not been set yet.
+     * Defaults to [PLAYER_INTERFACE_FULL_ART] (Poweramp-style) if the preference has not been set yet.
      */
     fun getPlayerInterface(): Int {
         return getSharedPreferences()
-            .getInt(PLAYER_INTERFACE, PLAYER_INTERFACE_CAROUSEL)
+            .getInt(PLAYER_INTERFACE, PLAYER_INTERFACE_FULL_ART)
     }
 
     fun isCarouselInterface(): Boolean {

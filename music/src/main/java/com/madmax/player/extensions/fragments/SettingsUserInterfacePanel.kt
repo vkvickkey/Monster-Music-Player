@@ -45,6 +45,7 @@ internal fun BasePreferenceFragment.buildUserInterfacePanel(): List<Preference> 
                     UserInterfacePreferences.HOME_INTERFACE_ARTFLOW -> getString(R.string.artflow)
                     UserInterfacePreferences.HOME_INTERFACE_TILED -> getString(R.string.tiled)
                     UserInterfacePreferences.HOME_INTERFACE_SIMPLE -> getString(R.string.simple)
+                    UserInterfacePreferences.HOME_INTERFACE_PLAYER -> getString(R.string.home_player)
                     else -> getString(R.string.simple)
                 }
             },
@@ -53,6 +54,7 @@ internal fun BasePreferenceFragment.buildUserInterfacePanel(): List<Preference> 
                         container = panelContainerView(),
                         anchorView = view,
                         menuItems = listOf(
+                                PopupMenuItem(title = R.string.home_player, summary = getString(R.string.home_player_desc)),
                                 PopupMenuItem(title = R.string.dashboard, summary = getString(R.string.dashboard_desc), isExperimental = true),
                                 PopupMenuItem(title = R.string.tiled, summary = getString(R.string.tiled_desc)),
                                 PopupMenuItem(title = R.string.artflow, summary = getString(R.string.artflow_desc), isExperimental = true),
@@ -60,6 +62,10 @@ internal fun BasePreferenceFragment.buildUserInterfacePanel(): List<Preference> 
                         ),
                         onMenuItemClick = {
                             when (it) {
+                                R.string.home_player -> {
+                                    UserInterfacePreferences.setHomeInterface(UserInterfacePreferences.HOME_INTERFACE_PLAYER)
+                                    (view as TextView).text = getString(R.string.home_player)
+                                }
                                 R.string.dashboard -> {
                                     UserInterfacePreferences.setHomeInterface(UserInterfacePreferences.HOME_INTERFACE_DASHBOARD)
                                     (view as TextView).text = getString(R.string.dashboard)

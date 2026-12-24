@@ -36,6 +36,17 @@
             app:appFontStyle="medium"
             app:textColorStyle="primary" />
 
+        <!-- How many songs/albums/... the row holds, Poweramp-style; empty when not known. -->
+        <com.madmax.player.decorations.typeface.TypeFaceTextView
+            android:id="@+id/count"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_vertical"
+            android:layout_marginStart="12dp"
+            android:textSize="@dimen/text_size_14"
+            app:appFontStyle="regular"
+            app:textColorStyle="secondary" />
+
     </LinearLayout>
 
     <com.madmax.player.decorations.theme.ThemeDivider

@@ -19,6 +19,16 @@ class AdapterSimpleHome(private val data: MutableList<Any>) : RecyclerView.Adapt
     private var adapterSimpleHomeCallbacks: AdapterSimpleHomeCallbacks? = null
     private var layoutType: Int = CommonPreferencesConstants.GRID_TYPE_LIST
 
+    /** Row counts by the row's title string id (R.string.songs -> "1,234"). */
+    private var counts: Map<Int, String> = emptyMap()
+
+    @SuppressLint("NotifyDataSetChanged")
+    fun setCounts(newCounts: Map<Int, String>) {
+        if (newCounts == counts) return
+        counts = newCounts
+        notifyDataSetChanged()
+    }
+
     fun setLayoutType(type: Int) {
         layoutType = type
         notifyItemRangeChanged(0, itemCount)
@@ -54,6 +64,7 @@ class AdapterSimpleHome(private val data: MutableList<Any>) : RecyclerView.Adapt
                 val dataItem = data[position] as Panel
                 holder.binding.title.text = holder.context.getString(dataItem.titleResId)
                 holder.binding.icon.setImageResource(dataItem.iconResId)
+                holder.binding.count.text = counts[dataItem.titleResId] ?: ""
 
                 holder.binding.container.setOnClickListener {
                     adapterSimpleHomeCallbacks?.onItemClicked(dataItem, holder.bindingAdapterPosition, holder.binding.container)

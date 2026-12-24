@@ -1,5 +1,7 @@
 package com.madmax.player.ui.home
 
+import com.madmax.player.core.ui.LibraryCounts
+
 import android.content.SharedPreferences
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -93,6 +95,7 @@ class SimpleHome : BaseHomeFragment() {
         homeViewModel.getHomeData().observe(viewLifecycleOwner) { list ->
             adapterSimpleHome = AdapterSimpleHome(list)
             adapterSimpleHome!!.setLayoutType(HomePreferences.getHomeLayoutType())
+            homeViewModel.libraryCounts.value?.let { adapterSimpleHome?.setCounts(countLabels(it)) }
             setupAdapterCallbacks()
             binding.recyclerView.adapter = adapterSimpleHome
         }
@@ -104,7 +107,26 @@ class SimpleHome : BaseHomeFragment() {
         setupInfoStrip()
     }
 
+    /** Row counts for the library list; the queue count comes from the player. */
+    private fun countLabels(c: LibraryCounts): Map<Int, String> = mapOf(
+            R.string.songs to LibraryCounts.label(c.songs),
+            R.string.albums to LibraryCounts.label(c.albums),
+            R.string.artists to LibraryCounts.label(c.artists),
+            R.string.genres to LibraryCounts.label(c.genres),
+            R.string.folders to LibraryCounts.label(c.folders),
+            R.string.folders_hierarchy to LibraryCounts.label(c.folders),
+            R.string.playing_queue to LibraryCounts.label(MediaPlaybackManager.getSongs().size),
+    )
+
     private fun setupInfoStrip() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                homeViewModel.libraryCounts.collect { counts ->
+                    if (counts != null) adapterSimpleHome?.setCounts(countLabels(counts))
+                }
+            }
+        }
+
         updateGridTypeChip()
         setWeatherChipState()
 

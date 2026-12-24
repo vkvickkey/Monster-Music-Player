@@ -55,6 +55,7 @@ import com.madmax.player.preferences.UserInterfacePreferences
 import com.madmax.player.repository.constants.MediaConstants
 import com.madmax.player.repository.database.instances.AudioDatabase
 import com.madmax.player.repository.managers.SelectionManager
+import com.madmax.player.core.ui.StartScreen
 import com.madmax.player.repository.models.Audio
 import com.madmax.player.repository.repositories.AudioRepository
 import com.madmax.player.repository.repositories.LrcRepository
@@ -420,6 +421,42 @@ class MainActivity : BaseActivity(), MiniPlayerCallbacks {
                     .replace(R.id.fragment_container, SimpleHome.newInstance(), SimpleHome.TAG)
                     .commit()
             }
+            else -> {
+                // Poweramp-style: the library list is the root, the player goes on top of it
+                // once the restored queue is known (onStateReady), so Library/Back lead here.
+                supportFragmentManager.beginTransaction()
+                    .replace(R.id.fragment_container, SimpleHome.newInstance(), SimpleHome.TAG)
+                    .commit()
+                openPlayerOnStateReady()
+            }
+        }
+    }
+
+    /** True from a cold start until the player has been put on top once (Player home only). */
+    private var playerAtStartPending = false
+    private var playerAtStartDone = false
+
+    private fun openPlayerOnStateReady() {
+        if (!playerAtStartDone) playerAtStartPending = true
+        if (MediaPlaybackManager.getSongs().isNotEmpty()) openPlayerAtStartIfDue()
+    }
+
+    private fun openPlayerAtStartIfDue() {
+        val playerOnTop = supportFragmentManager.findFragmentByTag(BasePlayerFragment.TAG) != null
+        val open = StartScreen.openPlayerNow(
+                playerHome = UserInterfacePreferences.getHomeInterface() == UserInterfacePreferences.HOME_INTERFACE_PLAYER,
+                coldStart = playerAtStartPending,
+                hasSongs = MediaPlaybackManager.getSongs().isNotEmpty(),
+                alreadyOpened = playerAtStartDone,
+                playerOnTop = playerOnTop)
+        if (!open) return
+        playerAtStartPending = false
+        playerAtStartDone = true
+        // Wait for the library list's transaction so the player lands on top of it.
+        binding.root.post {
+            if (isFinishing || isDestroyed || supportFragmentManager.isStateSaved) return@post
+            val top = supportFragmentManager.fragments.lastOrNull { it is ScopedFragment } as? ScopedFragment
+            top?.openFragment(openPlayerForCurrentPreference(), BasePlayerFragment.TAG)
         }
     }
 
@@ -648,6 +685,7 @@ class MainActivity : BaseActivity(), MiniPlayerCallbacks {
      */
     override fun onStateReady() {
         if (MediaPlaybackManager.getSongs().isEmpty()) return
+        if (playerAtStartPending) openPlayerAtStartIfDue()
         val fragment = supportFragmentManager.fragments.lastOrNull { it.isVisible }
         val wantsVisible = (fragment as? MiniPlayerPolicy)?.wantsMiniPlayerVisible ?: true
         if (wantsVisible) {

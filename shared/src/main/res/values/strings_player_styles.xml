@@ -11,4 +11,6 @@
     <string name="cd_library">Library</string>
     <string name="cd_rating">Rating</string>
     <string name="cd_player_menu">Queue and song menu</string>
+    <string name="home_player">Player</string>
+    <string name="home_player_desc">Opens on the player, like Poweramp. The Library button shows the library list with counts.</string>
 </resources>

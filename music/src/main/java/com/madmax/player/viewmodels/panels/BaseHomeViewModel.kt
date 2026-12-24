@@ -1,5 +1,6 @@
 package com.madmax.player.viewmodels.panels
 
+import com.madmax.player.core.ui.LibraryCounts
 import android.app.Application
 import android.util.Log
 import androidx.lifecycle.viewModelScope
@@ -35,6 +36,15 @@ abstract class BaseHomeViewModel(
                     trackCount = audioList.size,
                     totalHours = totalHours
             )
+        }
+        .flowOn(Dispatchers.IO)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    /** Counts for the library list rows (songs, albums, artists, genres, folders). */
+    val libraryCounts: StateFlow<LibraryCounts?> = allAudioFlow
+        .map { list ->
+            LibraryCounts.of(list, { it.album }, { it.artist }, { it.genre },
+                    { it.path?.substringBeforeLast('/', "") })
         }
         .flowOn(Dispatchers.IO)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
