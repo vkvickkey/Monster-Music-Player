@@ -128,6 +128,7 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 import com.madmax.player.engine.managers.EffectsManager
+import com.madmax.player.repository.services.LibraryChangeWatcher
 
 /**
  * Service responsible for managing audio playback using ExoPlayer with dynamic decoder switching support.
@@ -314,6 +315,7 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
 
     override fun onCreate() {
         super.onCreate()
+        LibraryChangeWatcher.attach(applicationContext)
         AudioPreferences.migrateDecoderToAutomaticOnce()
         initRegisterSharedPreferenceChangeListener(applicationContext)
         playbackErrorNotifier = PlaybackErrorNotifier(applicationContext)
@@ -1165,6 +1167,10 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                     || error.errorCode == PlaybackException.ERROR_CODE_IO_UNSPECIFIED) {
                 systemEventReceiver.waitingForStorage = playerManager.activePlayer?.playWhenReady == true
             }
+            // The file is gone (not just a card still mounting): the next scan removes the song.
+            if (error.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND) {
+                LibraryChangeWatcher.onMissingFile()
+            }
             when (error.errorCode) {
                 PlaybackException.ERROR_CODE_DECODING_FAILED,
                 PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED,
@@ -1754,6 +1760,7 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
     }
 
     override fun onDestroy() {
+        LibraryChangeWatcher.detach(applicationContext)
         effectsAnnouncer.release()
         savePlaybackStateToDatabase()
         unregisterSharedPreferenceChangeListener()

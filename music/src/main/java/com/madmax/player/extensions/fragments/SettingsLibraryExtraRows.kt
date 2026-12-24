@@ -103,6 +103,8 @@ internal fun BasePreferenceFragment.libraryMetadataExtraRows(): List<Preference>
 
 /** Rescanning when a card or USB drive comes or goes, shown with the scan options. */
 internal fun BasePreferenceFragment.libraryScannerExtraRows(): List<Preference> = listOf(
+        switchRow(R.string.scan_on_file_change, R.string.scan_on_file_change_summary,
+                LibraryPreferences::isScanOnFileChange, LibraryPreferences::setScanOnFileChange),
         switchRow(R.string.rescan_on_storage_change, R.string.rescan_on_storage_change_summary,
                 LibraryPreferences::isRescanOnStorageChange, LibraryPreferences::setRescanOnStorageChange)
 )

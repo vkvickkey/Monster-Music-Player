@@ -59,6 +59,7 @@ import com.madmax.player.repository.models.Audio
 import com.madmax.player.repository.repositories.AudioRepository
 import com.madmax.player.repository.repositories.LrcRepository
 import com.madmax.player.repository.services.AudioDatabaseService
+import com.madmax.player.repository.services.LibraryChangeWatcher
 import com.madmax.player.repository.utils.AudioUtils.getProperArtists
 import com.madmax.player.repository.utils.AudioUtils.getProperTitle
 import com.madmax.player.shared.utils.ConditionUtils.invert
@@ -724,6 +725,7 @@ class MainActivity : BaseActivity(), MiniPlayerCallbacks {
 
     override fun onStart() {
         super.onStart()
+        LibraryChangeWatcher.attach(applicationContext)
         // Intentionally not starting the scan here — the scan is already kicked off
         // from onCreate() via the permission observer, and running it again on every
         // onStart() would re-trigger a full scan every time the user switches back to
@@ -757,6 +759,7 @@ class MainActivity : BaseActivity(), MiniPlayerCallbacks {
 
     override fun onStop() {
         super.onStop()
+        LibraryChangeWatcher.detach(applicationContext)
         savePlaybackState()
     }
 

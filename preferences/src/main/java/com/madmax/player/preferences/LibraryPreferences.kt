@@ -272,6 +272,7 @@ object LibraryPreferences {
 
     /** Scan the library again when an SD card or USB drive is mounted or removed. */
     const val RESCAN_ON_STORAGE_CHANGE = "rescan_on_storage_change"
+    const val SCAN_ON_FILE_CHANGE = "scan_on_file_change"
 
     /** Which separators split an artist tag into several artists; one of LibraryNames.SPLIT_*. */
     const val ARTIST_SPLIT_MODE = "artist_split_mode"
@@ -307,6 +308,19 @@ object LibraryPreferences {
 
     fun setRescanOnStorageChange(enabled: Boolean) {
         SharedPreferences.getSharedPreferences().edit { putBoolean(RESCAN_ON_STORAGE_CHANGE, enabled) }
+    }
+
+    /**
+     * Scan the library a few seconds after music files are added, changed or deleted while the
+     * app or the player is running, and when a song fails to play because its file is gone.
+     * Off by default, like [isRescanOnStorageChange], because a scan walks every music folder.
+     */
+    fun isScanOnFileChange(): Boolean {
+        return SharedPreferences.getSharedPreferences().getBoolean(SCAN_ON_FILE_CHANGE, false)
+    }
+
+    fun setScanOnFileChange(enabled: Boolean) {
+        SharedPreferences.getSharedPreferences().edit { putBoolean(SCAN_ON_FILE_CHANGE, enabled) }
     }
 
     fun getArtistSplitMode(): Int {
