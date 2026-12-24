@@ -40,6 +40,7 @@ import com.madmax.player.manager.SharedPreferences.unregisterEncryptedSharedPref
 import com.madmax.player.manager.SharedPreferences.unregisterSharedPreferenceChangeListener
 import com.madmax.player.preferences.AlbumArtPreferences
 import com.madmax.player.preferences.AppearancePreferences
+import com.madmax.player.preferences.AudioPreferences
 import com.madmax.player.preferences.BehaviourPreferences
 import com.madmax.player.preferences.PlaybackPreferences
 import com.madmax.player.preferences.ConfigurationPreferences
@@ -97,6 +98,8 @@ open class BaseActivity : AppCompatActivity(), SharedPreferences.OnSharedPrefere
          */
         MadMaxSharedPreferences.init(newBase!!)
         MadMaxSharedPreferences.initEncrypted(newBase)
+        // Settings > Audio shows the decoder before the player service may have started.
+        AudioPreferences.migrateDecoderToAutomaticOnce()
         registerSharedPreferenceChangeListener()
         registerEncryptedSharedPreferencesListener()
 

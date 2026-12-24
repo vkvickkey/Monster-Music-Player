@@ -26,6 +26,15 @@ class NaturalOrderTest {
     }
 
     @Test
+    fun emptyAndBlankTitlesSortWithMissingOnesAtTheEnd() {
+        assertTrue(NaturalOrder.compare("", "a") > 0)
+        assertTrue(NaturalOrder.compare("a", "  ") < 0)
+        assertEquals(0, NaturalOrder.compare("", null))
+        assertEquals(0, NaturalOrder.compare(" ", ""))
+        assertEquals(listOf("a", "b", "", null), listOf("", "b", null, "a").sortedWith(NaturalOrder.COMPARATOR))
+    }
+
+    @Test
     fun equalNumbersShorterTextFirst() {
         assertTrue(NaturalOrder.compare("7", "007") < 0)
         assertTrue(NaturalOrder.compare("007", "7") > 0)

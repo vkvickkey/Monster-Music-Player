@@ -238,6 +238,14 @@ class AudioProcessorManager {
     }
 
     /** Applies the saved mono, limiter and dither settings to [nativeDspProcessor]. */
+    /**
+     * True when the sound goes out through MadMax's own AAudio/Oboe/OpenSL ES stream, the only
+     * outputs that use Output buffer and Output format (AudioTrack has Media3's own buffer;
+     * the USB DAC driver has its own).
+     */
+    fun usesNativeStream(): Boolean =
+        !UsbDacManager.isActive && AudioPreferences.getOutputSink() != AudioPreferences.SINK_AUDIO_TRACK
+
     fun applyOutputStages() {
         nativeDspProcessor.setCrossfeed(AudioPreferences.isCrossfeedEnabled())
         nativeDspProcessor.setMonoOutput(AudioPreferences.isMonoOutputEnabled())
@@ -249,8 +257,7 @@ class AudioProcessorManager {
         // the dither away, so dither only runs while night mode is off.
         // A chosen 16-bit AAudio/Oboe/OpenSL ES stream dithers itself (pcm_convert.h), so the
         // DSP's own dither would be a second pass of noise.
-        val nativeSink = !UsbDacManager.isActive &&
-                AudioPreferences.getOutputSink() != AudioPreferences.SINK_AUDIO_TRACK
+        val nativeSink = usesNativeStream()
         nativeDspProcessor.setDitherEnabled(
                 AudioPreferences.isDitherEnabled() && !EqualizerPreferences.isNightModeEnabled() &&
                         !OutputPcmFormat.outputDithers(nativeSink, AudioPreferences.getOutputPcmFormat())

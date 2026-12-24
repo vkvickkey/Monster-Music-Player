@@ -21,23 +21,23 @@ object FavoritesSort {
     fun List<Audio>.sortedFavorites(): List<Audio> {
         return when (FavoritesPreferences.getSongSort()) {
             CommonPreferencesConstants.BY_TITLE -> when (FavoritesPreferences.getSortingStyle()) {
-                CommonPreferencesConstants.ASCENDING -> sortedBy { it.title?.lowercase() }
-                CommonPreferencesConstants.DESCENDING -> sortedByDescending { it.title?.lowercase() }
+                CommonPreferencesConstants.ASCENDING -> sortedWith(NaturalSort.by(true) { it.title })
+                CommonPreferencesConstants.DESCENDING -> sortedWith(NaturalSort.by(false) { it.title })
                 else -> this
             }
             CommonPreferencesConstants.BY_ARTIST -> when (FavoritesPreferences.getSortingStyle()) {
-                CommonPreferencesConstants.ASCENDING -> sortedBy { it.artist?.lowercase() }
-                CommonPreferencesConstants.DESCENDING -> sortedByDescending { it.artist?.lowercase() }
+                CommonPreferencesConstants.ASCENDING -> sortedWith(NaturalSort.by(true) { it.artist })
+                CommonPreferencesConstants.DESCENDING -> sortedWith(NaturalSort.by(false) { it.artist })
                 else -> this
             }
             CommonPreferencesConstants.BY_ALBUM -> when (FavoritesPreferences.getSortingStyle()) {
-                CommonPreferencesConstants.ASCENDING -> sortedBy { it.album?.lowercase() }
-                CommonPreferencesConstants.DESCENDING -> sortedByDescending { it.album?.lowercase() }
+                CommonPreferencesConstants.ASCENDING -> sortedWith(NaturalSort.by(true) { it.album })
+                CommonPreferencesConstants.DESCENDING -> sortedWith(NaturalSort.by(false) { it.album })
                 else -> this
             }
             CommonPreferencesConstants.BY_PATH -> when (FavoritesPreferences.getSortingStyle()) {
-                CommonPreferencesConstants.ASCENDING -> sortedBy { it.uri?.lowercase() }
-                CommonPreferencesConstants.DESCENDING -> sortedByDescending { it.uri?.lowercase() }
+                CommonPreferencesConstants.ASCENDING -> sortedWith(NaturalSort.by(true) { it.uri })
+                CommonPreferencesConstants.DESCENDING -> sortedWith(NaturalSort.by(false) { it.uri })
                 else -> this
             }
             CommonPreferencesConstants.BY_DATE_ADDED -> when (FavoritesPreferences.getSortingStyle()) {
@@ -66,8 +66,8 @@ object FavoritesSort {
                 else -> this
             }
             CommonPreferencesConstants.BY_COMPOSER -> when (FavoritesPreferences.getSortingStyle()) {
-                CommonPreferencesConstants.ASCENDING -> sortedBy { it.composer?.lowercase() }
-                CommonPreferencesConstants.DESCENDING -> sortedByDescending { it.composer?.lowercase() }
+                CommonPreferencesConstants.ASCENDING -> sortedWith(NaturalSort.by(true) { it.composer })
+                CommonPreferencesConstants.DESCENDING -> sortedWith(NaturalSort.by(false) { it.composer })
                 else -> this
             }
             else -> this

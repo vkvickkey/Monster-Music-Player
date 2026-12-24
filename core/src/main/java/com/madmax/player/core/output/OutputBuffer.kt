@@ -61,6 +61,11 @@ object OutputBuffer {
     /** Only the low-latency choice asks for an exclusive stream, and never on Bluetooth. */
     fun useSharedModeFor(ms: Int, bluetooth: Boolean): Boolean = bluetooth || ms > LOW_LATENCY_MS
 
+    /** True when a Bluetooth connect or disconnect would open exactly the same stream. */
+    fun sameStream(ms: Int, wasBluetooth: Boolean, nowBluetooth: Boolean): Boolean =
+        targetMsFor(ms, wasBluetooth) == targetMsFor(ms, nowBluetooth) &&
+                useSharedModeFor(ms, wasBluetooth) == useSharedModeFor(ms, nowBluetooth)
+
     /** Normal mode and Bluetooth use a shared, standard-performance stream. */
     fun useSharedMode(mode: Int, bluetooth: Boolean): Boolean =
         mode != MODE_LOW_LATENCY || bluetooth

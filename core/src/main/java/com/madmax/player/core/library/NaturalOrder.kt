@@ -2,15 +2,20 @@ package com.madmax.player.core.library
 
 /**
  * Compares text the way people read it: runs of digits compare as numbers
- * ("2" before "10"), letters ignore case, and null sorts after any text.
+ * ("2" before "10"), letters ignore case, and a missing value (null, empty or only spaces)
+ * sorts after any text.
  */
 object NaturalOrder {
 
     val COMPARATOR: Comparator<String?> = Comparator { a, b -> compare(a, b) }
 
     fun compare(a: String?, b: String?): Int {
-        if (a == null) return if (b == null) 0 else 1
-        if (b == null) return -1
+        val noA = a.isNullOrBlank()
+        val noB = b.isNullOrBlank()
+        if (noA) return if (noB) 0 else 1
+        if (noB) return -1
+        a!!
+        b!!
 
         var i = 0
         var j = 0

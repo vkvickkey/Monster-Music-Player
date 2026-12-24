@@ -312,6 +312,15 @@ class DspProcessor(
         nativeDspSetChannelSwap(nativeHandle, enabled)
     }
 
+    /**
+     * Puts crossfeed, mono and channel swap at their targets without the 20 ms glide. Only for
+     * right after the engine is created or reconfigured (no audio has played through it yet).
+     */
+    fun snapOutputStages() {
+        if (nativeHandle == 0L) return
+        nativeDspSnapOutputStages(nativeHandle)
+    }
+
     /** How fast the limiter's gain recovers after a peak, in milliseconds (5 – 2000). */
     fun setLimiterRelease(releaseMs: Float) {
         if (nativeHandle == 0L) return
@@ -585,6 +594,7 @@ class DspProcessor(
 
     private external fun nativeDspSetMonoOutput(handle: Long, enabled: Boolean)
     private external fun nativeDspSetChannelSwap(handle: Long, enabled: Boolean)
+    private external fun nativeDspSnapOutputStages(handle: Long)
     private external fun nativeDspSetLimiterRelease(handle: Long, releaseMs: Float)
 
     private external fun nativeDspSetLimiter(handle: Long, enabled: Boolean, ceilingDb: Float)

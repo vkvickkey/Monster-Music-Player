@@ -59,4 +59,14 @@ class OutputBufferTest {
         assertFalse(OutputBuffer.useSharedMode(OutputBuffer.MODE_LOW_LATENCY, false))
         assertTrue(OutputBuffer.useSharedMode(OutputBuffer.MODE_LOW_LATENCY, true))
     }
+
+    @Test
+    fun bluetoothOnlyChangesTheStreamAtSmallBuffers() {
+        // 80 ms and up open the same stream with or without Bluetooth: no reopen needed.
+        assertTrue(OutputBuffer.sameStream(200, wasBluetooth = false, nowBluetooth = true))
+        assertTrue(OutputBuffer.sameStream(80, wasBluetooth = true, nowBluetooth = false))
+        assertFalse(OutputBuffer.sameStream(60, wasBluetooth = false, nowBluetooth = true))
+        assertFalse(OutputBuffer.sameStream(40, wasBluetooth = true, nowBluetooth = false))
+        assertTrue(OutputBuffer.sameStream(40, wasBluetooth = false, nowBluetooth = false))
+    }
 }

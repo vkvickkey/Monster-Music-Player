@@ -8,6 +8,7 @@ import com.madmax.player.repository.models.Audio
 import com.madmax.player.repository.models.PageData
 import com.madmax.player.repository.models.Playlist
 import com.madmax.player.repository.repositories.PlaylistRepository
+import com.madmax.player.repository.sort.NaturalSort
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -88,11 +89,11 @@ class PlaylistViewerViewModel @AssistedInject constructor(
         val asc = playlist.sortStyle == CommonPreferencesConstants.ASCENDING
         return when (playlist.sortOrder) {
             CommonPreferencesConstants.BY_TITLE ->
-                if (asc) sortedBy { it.title?.lowercase() } else sortedByDescending { it.title?.lowercase() }
+                if (asc) sortedWith(NaturalSort.by(true) { it.title }) else sortedWith(NaturalSort.by(false) { it.title })
             CommonPreferencesConstants.BY_ARTIST ->
-                if (asc) sortedBy { it.artist?.lowercase() } else sortedByDescending { it.artist?.lowercase() }
+                if (asc) sortedWith(NaturalSort.by(true) { it.artist }) else sortedWith(NaturalSort.by(false) { it.artist })
             CommonPreferencesConstants.BY_ALBUM ->
-                if (asc) sortedBy { it.album?.lowercase() } else sortedByDescending { it.album?.lowercase() }
+                if (asc) sortedWith(NaturalSort.by(true) { it.album }) else sortedWith(NaturalSort.by(false) { it.album })
             CommonPreferencesConstants.BY_DURATION ->
                 if (asc) sortedBy { it.duration } else sortedByDescending { it.duration }
             CommonPreferencesConstants.BY_DATE_ADDED ->

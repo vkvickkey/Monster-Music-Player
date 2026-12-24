@@ -2901,6 +2901,21 @@ Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetChannelSwap(
     ctx->swapChannels = (enabled == JNI_TRUE);
 }
 
+/**
+ * Puts crossfeed, mono and channel swap straight at their current targets, skipping the 20 ms
+ * glide. Called once the settings are pushed into a freshly created or reconfigured engine
+ * (a new sample rate or format), where a glide would let the first 20 ms play without them.
+ */
+JNIEXPORT void JNICALL
+Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSnapOutputStages(
+        JNIEnv * /*env*/, jobject /*thiz*/, jlong handle) {
+    auto *ctx = reinterpret_cast<DspContext *>(handle);
+    if (!ctx) return;
+    ctx->crossfeedMix = crossfeedTarget(ctx);
+    ctx->monoMix = ctx->monoOutput ? 1.f : 0.f;
+    ctx->swapMix = ctx->swapChannels ? 1.f : 0.f;
+}
+
 /** Sets how fast the limiter's gain recovers after a peak, in milliseconds (5 – 2000). */
 JNIEXPORT void JNICALL
 Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetLimiterRelease(

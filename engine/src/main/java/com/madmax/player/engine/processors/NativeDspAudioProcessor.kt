@@ -1008,6 +1008,9 @@ class NativeDspAudioProcessor(
         dsp.setSaturation(saturationDrive)
         dsp.setReverb(reverbMix, reverbDecay, reverbDamp, reverbSize)
         syncOutputStages(dsp, force = true)
+        // A new or reconfigured engine starts these off; without this, crossfeed, mono and
+        // swap would fade in over the first 20 ms after every sample-rate change.
+        dsp.snapOutputStages()
         dsp.setBassEnhance(bassEnhanceEnabled, bassEnhanceAmount, bassEnhanceCutoffHz)
         dsp.setLoudness(loudnessEnabled, loudnessLevel)
         dsp.setClarity(clarityEnabled, clarityAmount)

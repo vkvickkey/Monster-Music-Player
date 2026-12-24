@@ -24,4 +24,11 @@ class NaturalSortTest {
         assertEquals(listOf("a", "b", null), names.sortedWith(NaturalSort.by(true) { it }))
         assertEquals(listOf("b", "a", null), names.sortedWith(NaturalSort.by(false) { it }))
     }
+
+    @Test
+    fun emptyTitlesLastInBothDirections() {
+        val names = listOf("", "b", "a")
+        assertEquals(listOf("a", "b", ""), names.sortedWith(NaturalSort.by(true) { it }))
+        assertEquals(listOf("b", "a", ""), names.sortedWith(NaturalSort.by(false) { it }))
+    }
 }

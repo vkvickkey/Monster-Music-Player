@@ -1602,7 +1602,15 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 switchAudioMode()
             }
             AudioPreferences.OUTPUT_BUFFER,
-            AudioPreferences.OUTPUT_PCM_FORMAT,
+            AudioPreferences.OUTPUT_PCM_FORMAT -> {
+                // Only the AAudio/Oboe/OpenSL ES streams use these: elsewhere a rebuild would
+                // just interrupt the music. The next sink built reads the new value anyway.
+                if (audioProcessorManager.usesNativeStream()) {
+                    switchAudioMode()
+                } else {
+                    Log.d(TAG, "$key changed; not used by the current output, no restart")
+                }
+            }
             AudioPreferences.OUTPUT_SINK -> {
                 val sink = AudioPreferences.getOutputSink()
                 Log.d(TAG, "Output sink preference changed to: $sink — rebuilding audio pipeline...")

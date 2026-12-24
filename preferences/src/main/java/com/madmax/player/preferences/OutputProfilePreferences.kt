@@ -1,6 +1,7 @@
 package com.madmax.player.preferences
 
 import androidx.core.content.edit
+import com.madmax.player.core.dsp.Dynamics
 import com.madmax.player.core.output.OutputBuffer
 import com.madmax.player.core.output.OutputPcmFormat
 import com.madmax.player.manager.SharedPreferences
@@ -52,6 +53,9 @@ object OutputProfilePreferences {
     private const val JSON_OUT_DITHER = "out_dither"
     private const val JSON_OUT_DITHER_TYPE = "out_dither_type"
     private const val JSON_OUT_LIMITER = "out_limiter"
+    private const val JSON_OUT_LIMITER_CEILING = "out_limiter_ceiling_tenths_db"
+    private const val JSON_OUT_LIMITER_RELEASE = "out_limiter_release_ms"
+    private const val JSON_OUT_CHANNEL_SWAP = "out_channel_swap"
     private const val JSON_OUT_SINK = "out_sink"
     private const val JSON_OUT_BUFFER = "out_buffer_mode"
     private const val JSON_OUT_PCM_FORMAT = "out_pcm_format"
@@ -131,6 +135,9 @@ object OutputProfilePreferences {
         json.put(JSON_OUT_DITHER, AudioPreferences.isDitherEnabled())
         json.put(JSON_OUT_DITHER_TYPE, AudioPreferences.getDitherType())
         json.put(JSON_OUT_LIMITER, AudioPreferences.isOutputLimiterEnabled())
+        json.put(JSON_OUT_LIMITER_CEILING, AudioPreferences.getLimiterCeilingTenthsDb())
+        json.put(JSON_OUT_LIMITER_RELEASE, AudioPreferences.getLimiterReleaseMs())
+        json.put(JSON_OUT_CHANNEL_SWAP, AudioPreferences.isChannelSwapEnabled())
         json.put(JSON_OUT_SINK, AudioPreferences.getOutputSink())
         json.put(JSON_OUT_BUFFER, AudioPreferences.getOutputBufferMs())
         json.put(JSON_OUT_PCM_FORMAT, AudioPreferences.getOutputPcmFormat())
@@ -210,6 +217,18 @@ object OutputProfilePreferences {
             }
             if (json.has(JSON_OUT_LIMITER)) {
                 putBoolean(AudioPreferences.OUTPUT_LIMITER, json.optBoolean(JSON_OUT_LIMITER, false))
+            }
+            // Profiles saved before these existed keep the current values.
+            if (json.has(JSON_OUT_LIMITER_CEILING)) {
+                putInt(AudioPreferences.LIMITER_CEILING, Dynamics.pick(json.optInt(JSON_OUT_LIMITER_CEILING),
+                        Dynamics.LIMITER_CEILINGS_TENTHS_DB, Dynamics.DEFAULT_LIMITER_CEILING))
+            }
+            if (json.has(JSON_OUT_LIMITER_RELEASE)) {
+                putInt(AudioPreferences.LIMITER_RELEASE, Dynamics.pick(json.optInt(JSON_OUT_LIMITER_RELEASE),
+                        Dynamics.LIMITER_RELEASES_MS, Dynamics.DEFAULT_LIMITER_RELEASE_MS))
+            }
+            if (json.has(JSON_OUT_CHANNEL_SWAP)) {
+                putBoolean(AudioPreferences.CHANNEL_SWAP, json.optBoolean(JSON_OUT_CHANNEL_SWAP, false))
             }
             // Output engine per device, like using OpenSL ES on the speaker and AAudio on
             // headphones. A change rebuilds the player (see MadMaxPlayerService); unchanged
