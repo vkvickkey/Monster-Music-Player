@@ -497,3 +497,10 @@ With Skin = Proxima-inspired, Settings › Appearance shows nine options under S
 - [ ] Volume Control shows `No DVC, Volume levels (N)` (or `DVC, …`); N is your phone's number of volume-key steps.
 - [ ] With a USB DAC on the direct path it shows `USB DAC volume`.
 - [ ] Equalizer bands read `10 (31 - 16K, Q: 1.50)` (your band count).
+
+## 36. Settings row layout (2026-12-24)
+
+- [ ] Settings › Audio › Output: Output Sink, Output buffer and Output format rows have the same shape: title and description across the full width, the value box below them lined up with the text. No narrow description column.
+- [ ] Same on every settings screen (Appearance, Library, User interface, Behaviour …), in portrait and landscape, and with the largest font size.
+- [ ] Tapping the value box still opens the list; the new value shows in the box.
+- [ ] Long titles wrap instead of running under switches or off the screen.
