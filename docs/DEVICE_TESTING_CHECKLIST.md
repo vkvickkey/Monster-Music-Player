@@ -442,3 +442,20 @@ Settings > Library > Scan When Music Files Change on.
 - [ ] Import a file that isn't a preset (e.g. a photo): a "isn't a preset MadMax can read" message shows.
 - [ ] Compare with FxSound on the PC using the same song and headphones; note which effect is too strong or weak.
 
+## 33. Poweramp-style UI (2026-12-24)
+
+- [ ] Fresh install: the app opens on the Full Art player once your queue is loaded; the Library button and Back show the library list; Back again leaves the app. With an empty queue it stays on the library list.
+- [ ] Update over an older MadMax: your old home stays; Settings › User interface › Home › "Player" switches to the new start next launch.
+- [ ] Library list shows counts on Songs, Albums, Artists, Genres, Folders and Queue, and they change after a rescan.
+- [ ] An album page shows "01. Title", "02. Title"; a 2-disc album shows "2-01. …" on disc 2. Settings › Library › Track numbers › Off / Everywhere changes it.
+- [ ] Queue header shows "12 / 140" and the first number follows the playing song.
+- [ ] Equalizer: a faint spectrum moves behind the sliders while music plays (portrait and landscape). Go back to the player: its visualizer still works. Open the EQ from the player and back several times.
+- [ ] The second EQ tab is titled "Tone & balance".
+- [ ] Settings root order: User interface, Appearance, Audio, Library, Behavior, Configuration, Accessibility, About. Your settings are unchanged.
+- [ ] Settings › User interface › Tap on song title: try Album, Artist, Queue, Song info. Long tap still shows song info.
+- [ ] Previous restarts song: "Never" always goes to the previous song; "After 5 s" restarts after 5 s.
+- [ ] Settings › Appearance › Player background › Theme colour removes the art behind the player at once; Blurred album art brings it back; Background blur Light/Strong is visibly different.
+- [ ] Accent colours: Ocean, Crimson, Amber, Lime, Indigo, Steel apply everywhere and survive a restart.
+- [ ] Search: search "abba", open a result, go back and clear the box: "abba" shows as a chip; tap fills the box; long tap removes it.
+- [ ] TalkBack: player buttons, search, menu, sleep timer, equalizer, repeat, lyrics read their names; album art is skipped.
+

@@ -256,3 +256,10 @@ player, notification colour on Android 13+, Poweramp skins.
 - UTF-16 preset files are read too; a file MadMax can't read shows a message.
 - MadMax's effects are its own, so the sound is close to FxSound, not identical; tune by ear.
 
+### Step 10 — Poweramp-style UI, UI-1 … UI-11 (built 2026-12-24, not phone-tested)
+- Opens on the player (new installs), with the library list behind it showing counts.
+- Track numbers in song rows, "12 / 140" in the queue, live spectrum behind the EQ, settings in
+  Poweramp order, title tap and "previous restarts" options, player background choice and blur
+  strength, six more accents, recent searches, spoken labels on 157 buttons.
+- What each step still lacks is listed in `docs/POWERAMP_STYLE_UI_PLAN.md` section 6.
+

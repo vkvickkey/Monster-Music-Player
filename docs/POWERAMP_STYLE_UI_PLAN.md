@@ -160,3 +160,26 @@ The steps can run back to back; the only hard stop is UI-12, which needs a phone
 | Debug builds are signed with your release key when it's present (`music/build.gradle` `buildTypes.debug`) | Needs your decision: keep (debug installs over release) or use the normal debug key |
 | `-XXLanguage:+PropertyParamAnnotationDefaultTargetMode` compiler flag (`music/build.gradle`) | Gives a warning every build; removing it needs a check that annotations still compile |
 | 162 unlabelled images/buttons | Step UI-11 |
+
+---
+
+## 6. Build status of UI-1 … UI-11 (2026-12-24)
+
+🟡 = built and unit-tested, **not phone-tested**. Nothing here is ✅ until
+`docs/DEVICE_TESTING_CHECKLIST.md` section 33 is done on a phone.
+
+| Step | Built 🟡 | Not built yet (still open) |
+|---|---|---|
+| UI-1 | Home choice "Player" (default for new installs) with Full Art as default player: the library list is the root and the player opens on top once the saved queue is ready (`core/.../ui/StartScreen.kt`, `J/activities/MainActivity.kt`). Library button / Back go to the list. Old homes still selectable. The bottom bar (Library · Equalizer · Search · Menu) already existed. | Existing users keep their old home until they pick "Player". |
+| UI-2 | Library list = the existing Simple home with counts on Songs, Albums, Artists, Genres, Folders, Queue (`LibraryCounts`, `AdapterSimpleHome.kt`, `L/adapter_home_simple.xml`). | No new `LibraryHome.kt` (not needed); no counts on Playlists, Favorites, Recently added, Most played. |
+| UI-3 | Settings › Library › Track numbers: Off / Album pages and folders (default) / Everywhere; "03. Title", "2-05. Title" for later discs (`core/.../library/TrackNumbers.kt`). | Second-line choice. Grid and label list styles keep plain titles. |
+| UI-4 | Queue header "12 / 140" (`PlayingQueue.kt`). Shuffle, save as playlist, clear, rename and lock were already there. | Repeat button in the queue header. |
+| UI-5 | Live spectrum behind the EQ sliders (`DEC/equalizer/EqSpectrumView.kt`, `core/.../ui/SpectrumScale.kt`), portrait and landscape; second tab named "Tone & balance". The player and EQ share the visualizer feed without cutting each other off (`VisualizerProcessor.clearDirectOutput(view)`). | Separate Volume tab; moving the effects onto the Tone tab. |
+| UI-6 | Settings root in Poweramp order: User interface · Appearance · Audio · Library · Behavior · Configuration · Accessibility · About (`PreferencesViewModel.kt`). Keys unchanged. | Poweramp's names and new sections (Visualization, Headset, Lock screen). |
+| UI-7 | Settings › User interface › Tap on song title (Nothing / Album / Artist / Queue / Song info) and Previous restarts song (Never / 2 / 3 / 5 / 10 s) (`core/.../playback/PlayerTaps.kt`). Long tap on the title (song info), hold-to-seek and the waveform seek bar already existed. | Editable button row. |
+| UI-8 | Settings › Appearance › Player background (Blurred album art / Theme colour) and Background blur (Light / Medium / Strong), applied at once (`core/.../ui/PlayerBackdrop.kt`, `BasePlayerFragment.kt`). | Gradient tint, saturation, backgrounds behind lists. |
+| UI-9 | Six more accents: Ocean, Crimson, Amber, Lime, Indigo, Steel (`theme/.../accents/`). Font picker, corner radius, Material You and album-art colours already existed. | Material You intensity; launcher icon choice (needs MadMax icon artwork first). |
+| UI-10 | Recent searches as chips under the empty search box: tap to search again, long tap to remove; saved when a result is opened or Search is pressed (`core/.../library/SearchHistory.kt`, `Search.kt`, `L/header_search.xml`). | A "Clear all" button. |
+| UI-11 | 157 of 162 unlabelled images/buttons now have a spoken label or are marked decorative (67 layouts; labels in `shared/.../strings_accessibility_labels.xml`). | The other 5 are in the other tool's uncommitted landscape player layouts (`layout-land/fragment_player_card.xml`, `fragment_player_full_art.xml`). |
+| UI-12 | — | Needs a phone: run checklist 33, then delete the old screens. |
+
