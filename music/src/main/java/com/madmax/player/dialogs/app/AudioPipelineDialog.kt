@@ -474,10 +474,6 @@ class AudioPipelineDialog : MediaBottomDialogFragment() {
     private var drawnStages: List<Stage>? = null
 
     /**
-     * Draws the Poweramp-style stages (icon + arrow on the left, title and lines on the right),
-     * the big Fidelity and DSP numbers, and the toggle for the full technical list.
-     */
-    /**
      * Live L/R output level, about 20 times a second while the dialog is on screen. Reads the
      * peaks the DSP publishes (LiveLevels); paused or bypassed playback reads as silence.
      */
@@ -505,6 +501,10 @@ class AudioPipelineDialog : MediaBottomDialogFragment() {
         }
     }
 
+    /**
+     * Draws the Poweramp-style stages (icon + arrow on the left, title and lines on the right),
+     * the big Fidelity and DSP numbers, and the toggle for the full technical list.
+     */
     private fun renderStages(s: AudioPipelineSnapshot) {
         val b = binding
         b.scoreFidelity.text = if (s.fidelityScore >= 0) s.fidelityScore.toString() else "—"

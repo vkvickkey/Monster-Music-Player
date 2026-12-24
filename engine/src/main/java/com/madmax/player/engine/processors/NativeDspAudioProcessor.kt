@@ -467,7 +467,7 @@ class NativeDspAudioProcessor(
         }
         applyDitherBits(dsp, if (ditherEnabled) ditherBitsFor(encoding) else 0)
         dsp.processAudio(workBuf)
-        publishLevels(workBuf, inputFormat.channelCount)
+        publishLevels(workBuf, inputFormat.channelCount, workBuf.size)
 
         /**
          * Output stage: float32 values in [workBuf] are scaled and packed back into the
@@ -575,7 +575,7 @@ class NativeDspAudioProcessor(
      * @param samples  Buffer that holds the audio data (may be larger than [length]).
      * @param length   Number of valid samples at the start of [samples].
      */
-    fun processInPlace(samples: FloatArray, length: Int) {
+    fun processInPlace(samples: FloatArray, length: Int, channels: Int = inputFormat.channelCount) {
         if (isBypassedForBitPerfect) return
         val dsp = dspProcessor ?: return
         val preamp = preampLinearGain
@@ -590,6 +590,7 @@ class NativeDspAudioProcessor(
                 for (i in 0 until length) samples[i] *= preamp
             }
             dsp.processAudio(samples)
+            publishLevels(samples, channels, length)
         } else {
             // Work on a correctly-sized copy so the native engine only sees valid frames,
             // then write the processed values back so the caller's push uses correct data.
@@ -598,6 +599,7 @@ class NativeDspAudioProcessor(
                 for (i in 0 until length) slice[i] *= preamp
             }
             dsp.processAudio(slice)
+            publishLevels(slice, channels, length)
             slice.copyInto(samples, endIndex = length)
         }
     }
@@ -952,16 +954,17 @@ class NativeDspAudioProcessor(
     }
 
     /** Publishes this block's output peaks (left, right) for the live meter in Audio Info. */
-    private fun publishLevels(buf: FloatArray, channels: Int) {
+    private fun publishLevels(buf: FloatArray, channels: Int, length: Int) {
         if (channels <= 0) return
+        val end = minOf(length, buf.size)
         var l = 0f
         var r = 0f
         var i = 0
         if (channels == 1) {
-            while (i < buf.size) { val a = abs(buf[i]); if (a > l) l = a; i++ }
+            while (i < end) { val a = abs(buf[i]); if (a > l) l = a; i++ }
             r = l
         } else {
-            while (i + 1 < buf.size) {
+            while (i + 1 < end) {
                 val a = abs(buf[i]); if (a > l) l = a
                 val b = abs(buf[i + 1]); if (b > r) r = b
                 i += channels

@@ -381,3 +381,14 @@ Settings > Audio > Output, with Output Sink set to AAudio, then Oboe, then OpenS
 - [ ] On OpenSL ES, or a phone that refuses: Audio Info says "32-bit float (phone refused 24-bit integer)" and sound still plays.
 - [ ] Save an output profile for headphones with 24-bit + 80 ms, switch to the speaker and back: the profile's values come back.
 
+## 28. Channel swap, limiter settings, compressor, live meter (2026-12-24)
+
+Use the test files from section 26.
+- [ ] Swap left and right on, `left_only_16bit_44k1.wav`: sound only in the RIGHT ear. Switching while playing: no click.
+- [ ] Swap and Mono both on: sound in both ears.
+- [ ] Limiter on, ceiling -3 dB, EQ +6 dB, `full_scale_square_16bit_44k1.wav` (volume down): Audio Info's live meter stays at or under -3 dB; no crackle.
+- [ ] Limiter release 20 ms vs 500 ms on loud music with EQ boost: 20 ms is louder and may pump, 500 ms is smoother.
+- [ ] Compressor on (defaults): loud and quiet passages come closer together; turning it on/off mid-song has no click.
+- [ ] Compressor threshold -40 dB, ratio 20:1: heavily squeezed but no distortion; makeup 0 dB makes it quieter.
+- [ ] Audio Info's live meter moves with the music, L and R differ on `tone_16bit_44k1_stereo.wav`, and falls to "—" within a second of pausing.
+

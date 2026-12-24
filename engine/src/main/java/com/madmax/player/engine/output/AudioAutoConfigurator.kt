@@ -107,6 +107,8 @@ object AudioAutoConfigurator {
         return eqActive ||
                 AudioPreferences.isCrossfeedEnabled() ||
                 AudioPreferences.isMonoOutputEnabled() ||
+                AudioPreferences.isChannelSwapEnabled() ||
+                AudioPreferences.isOutputLimiterEnabled() ||
                 EqualizerPreferences.isKaraokeModeEnabled() ||
                 EqualizerPreferences.isNightModeEnabled() ||
                 EffectsPreferences.isSpatialEnabled() ||

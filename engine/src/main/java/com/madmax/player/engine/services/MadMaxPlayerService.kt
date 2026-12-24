@@ -427,7 +427,8 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                         defaultSinkProvider = { audioSink },
                         context = context,
                         nativeDsp = audioProcessorManager.nativeDspProcessor,
-                        visualizer = audioProcessorManager.visualizerProcessor)
+                        visualizer = audioProcessorManager.visualizerProcessor,
+                        compressor = audioProcessorManager.nightModeProcessor)
             }
 
             override fun buildAudioRenderers(
@@ -546,7 +547,8 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 defaultSinkProvider = { defaultAudioSink },
                 context = this,
                 nativeDsp = audioProcessorManager.nativeDspProcessor,
-                visualizer = audioProcessorManager.visualizerProcessor
+                visualizer = audioProcessorManager.visualizerProcessor,
+                compressor = audioProcessorManager.nightModeProcessor
         ), outputPolicy = createOutputPolicy())
 
         playerManager = CrossfadePlayerManager(this, sharedMixer, audioProcessorManager, extensionMode, loadControl)
@@ -880,7 +882,8 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 defaultSinkProvider = { defaultAudioSink },
                 context = this,
                 nativeDsp = audioProcessorManager.nativeDspProcessor,
-                visualizer = audioProcessorManager.visualizerProcessor
+                visualizer = audioProcessorManager.visualizerProcessor,
+                compressor = audioProcessorManager.nightModeProcessor
         ), outputPolicy = createOutputPolicy())
 
         playerManager = CrossfadePlayerManager(this, sharedMixer, audioProcessorManager, extensionMode, loadControl)

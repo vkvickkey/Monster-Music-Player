@@ -36,7 +36,8 @@ object DopRoute {
             crossfade = AudioPreferences.isCrossfadeEnabled(),
             skipSilence = AudioPreferences.isSkipSilenceEnabled(),
             speed = EqualizerPreferences.getPlaybackSpeed(),
-            pitchSemitones = EqualizerPreferences.getPitch()
+            pitchSemitones = EqualizerPreferences.getPitch(),
+            channelSwap = AudioPreferences.isChannelSwapEnabled()
     )
 
     /** True when the user asked for DoP at all; cheap, for the extractor factory. */

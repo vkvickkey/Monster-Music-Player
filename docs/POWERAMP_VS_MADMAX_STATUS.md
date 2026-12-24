@@ -30,7 +30,10 @@ pass. Latest build: both app versions build, 250 test runs, 0 failures.
 | Resampler with quality and cutoff (97%) | Own resampler, 4 qualities, cutoff 90–99% | ✅ 🟡 |
 | SoX resampler choice | Settings > Audio > Resampler > Resampler: SoX (libsoxr) / FFmpeg SWR / built-in sinc; built, not phone-tested | 🟡 |
 | Dither: none + several types | 9 types incl. Shibata noise shaping | 🟡 |
-| Limiter, no clipping | Output limiter, now fades on/off | 🟡 |
+| Limiter, no clipping | Output limiter, now fades on/off; ceiling and release settings | 🟡 |
+| Swap left / right | **New** Swap left and right (glides, no click) | 🟡 |
+| Compressor | **New** Compressor switch with threshold, ratio, attack, release, makeup (was fixed "night mode" with no switch) | 🟡 |
+| Live level meter | **New** L/R peak meter at the top of Audio Info | 🟡 |
 | Crossfeed, mono | Yes, now fade on/off over 20 ms (no clicks) | 🟡 |
 | No crackle when changing settings | Output buffer *Normal* (~0.2 s) by default + fades | 🟡 |
 | Gapless, crossfade, fade on pause/seek | Yes + rate switch between gapless tracks | ✅ 🟡 |

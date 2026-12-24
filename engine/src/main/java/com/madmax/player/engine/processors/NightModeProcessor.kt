@@ -85,18 +85,28 @@ class NightModeProcessor : BaseAudioProcessor() {
     private var sampleBuffer = FloatArray(2)
 
     /**
-     * Enables or disables the compressor.
-     * Resets the envelope follower state so compression starts cleanly
-     * each time the mode is switched on.
+     * How much of the compressed signal is heard: 0 = untouched, 1 = fully compressed. It
+     * glides over [GLIDE_MS] when the switch changes, so turning the compressor on or off never
+     * jumps the volume by the makeup gain or clicks. Audio thread only.
+     */
+    private var mix = 0f
+
+    /** True until the first frame after switching on: the envelope then starts at that level. */
+    private var seedEnvelope = true
+
+    /**
+     * Enables or disables the compressor. Switching fades in or out over 20 ms, and the level
+     * follower starts from the music's current level rather than silence.
      *
      * @param enabled True to activate the compressor, false to bypass.
      */
     fun setNightModeEnabled(enabled: Boolean) {
-        if (enabled && !this.isEnabled) {
-            envelope = 0f
-        }
+        if (enabled && !this.isEnabled) seedEnvelope = true
         this.isEnabled = enabled
     }
+
+    /** True while the compressor changes the sound (on, or still fading out). */
+    private fun isRunning(): Boolean = isEnabled || mix > 0f
 
     /**
      * Sets the compressor: [thresholdDb] in dBFS, [ratio] (e.g. 8 for 8:1), [attackMs] and
@@ -140,7 +150,7 @@ class NightModeProcessor : BaseAudioProcessor() {
 
         val buffer = replaceOutputBuffer(remaining)
 
-        if (!isEnabled) {
+        if (!isRunning()) {
             buffer.put(inputBuffer)
             buffer.flip()
             return
@@ -148,46 +158,77 @@ class NightModeProcessor : BaseAudioProcessor() {
 
         val encoding = inputAudioFormat.encoding
         val channelCount = inputAudioFormat.channelCount
-        updateCoefficients(inputAudioFormat.sampleRate)
-        val threshold = thresholdDb
-        val ratio = ratio
-        val makeupGain = makeupGain
         val frameSize = PcmUtils.bytesPerSample(encoding) * channelCount
+        beginBlock(inputAudioFormat.sampleRate)
 
         while (inputBuffer.remaining() >= frameSize) {
             // Read the full frame into the pre-allocated buffer (no allocation per frame).
             for (i in 0 until channelCount) {
                 sampleBuffer[i] = PcmUtils.readFloat(inputBuffer, encoding)
             }
-
-            // Stereo-linked peak detection: use the loudest channel so both channels
-            // always receive the same gain and the stereo image is not shifted.
-            var inputLevel = 0f
+            val g = frameGain(sampleBuffer, 0, channelCount)
             for (i in 0 until channelCount) {
-                val a = abs(sampleBuffer[i])
-                if (a > inputLevel) inputLevel = a
-            }
-
-            // Envelope follower — fast attack, slow release.
-            envelope = if (inputLevel > envelope) {
-                envelope + attackCoef * (inputLevel - envelope)
-            } else {
-                envelope + releaseCoef * (inputLevel - envelope)
-            }
-
-            // Gain from the smoothed envelope, not the raw sample.
-            val gain = Dynamics.compressorGain(envelope, threshold, ratio)
-
-            val totalGain = gain * makeupGain
-
-            // Write every channel with the same gain.
-            // coerceIn(-1f, 1f) acts as a brick-wall limiter for the brief
-            // transient overshoot that occurs during the initial attack ramp.
-            for (i in 0 until channelCount) {
-                PcmUtils.writeFloat(buffer, (sampleBuffer[i] * totalGain).coerceIn(-1f, 1f), encoding)
+                PcmUtils.writeFloat(buffer, (sampleBuffer[i] * g).coerceIn(-1f, 1f), encoding)
             }
         }
 
         buffer.flip()
+    }
+
+    /**
+     * The same compressor for the direct outputs (AAudio, Oboe, OpenSL ES, USB DAC), which
+     * take interleaved float samples and never pass through [queueInput].
+     */
+    fun processFloatInPlace(samples: FloatArray, length: Int, channels: Int, sampleRate: Int) {
+        if (!isRunning() || channels <= 0 || sampleRate <= 0) return
+        beginBlock(sampleRate)
+        var i = 0
+        val end = minOf(length, samples.size)
+        while (i + channels <= end) {
+            val g = frameGain(samples, i, channels)
+            for (c in i until i + channels) samples[c] = (samples[c] * g).coerceIn(-1f, 1f)
+            i += channels
+        }
+    }
+
+    // Per-block copies of the settings, so one block never mixes old and new values.
+    private var blockThreshold = 0f
+    private var blockRatio = 1f
+    private var blockMakeup = 1f
+    private var blockTarget = 0f
+    private var mixStep = 1f
+
+    private fun beginBlock(rate: Int) {
+        updateCoefficients(rate)
+        blockThreshold = thresholdDb
+        blockRatio = ratio
+        blockMakeup = makeupGain
+        blockTarget = if (isEnabled) 1f else 0f
+        mixStep = 1f / (rate * GLIDE_MS / 1000f).coerceAtLeast(1f)
+    }
+
+    /** Gain for one frame starting at [offset]: compression and makeup, faded by [mix]. */
+    private fun frameGain(frame: FloatArray, offset: Int, channels: Int): Float {
+        // Stereo-linked peak detection: the loudest channel sets one gain for all channels,
+        // so the stereo image does not shift.
+        var level = 0f
+        for (c in offset until offset + channels) {
+            val a = abs(frame[c])
+            if (a > level) level = a
+        }
+        if (seedEnvelope) {
+            envelope = level
+            seedEnvelope = false
+        }
+        // Envelope follower — attack when rising, release when falling. The gain comes from
+        // the smoothed envelope, not the raw sample, so it doesn't wobble at audio frequency.
+        envelope += (if (level > envelope) attackCoef else releaseCoef) * (level - envelope)
+        mix = if (mix < blockTarget) minOf(blockTarget, mix + mixStep) else maxOf(blockTarget, mix - mixStep)
+        val full = Dynamics.compressorGain(envelope, blockThreshold, blockRatio) * blockMakeup
+        return 1f + (full - 1f) * mix
+    }
+
+    private companion object {
+        const val GLIDE_MS = 20f
     }
 }

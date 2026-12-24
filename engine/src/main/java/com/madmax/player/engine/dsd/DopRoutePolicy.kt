@@ -34,7 +34,9 @@ object DopRoutePolicy {
             val skipSilence: Boolean,
             val speed: Float,
             /** Pitch shift in semitones; 0 = none. */
-            val pitchSemitones: Float
+            val pitchSemitones: Float,
+            /** Swap left and right needs the DSP, which DoP bypasses. */
+            val channelSwap: Boolean = false
     )
 
     /**
@@ -91,6 +93,7 @@ object DopRoutePolicy {
         c.karaoke -> "Karaoke changes the samples"
         c.nightMode -> "Night mode changes the samples"
         c.forcedDownmix -> "Mono or stereo downmix changes the samples"
+        c.channelSwap -> "Swap left and right needs the DSP"
         c.crossfade -> "Crossfade changes the samples"
         c.skipSilence -> "Skip silence changes the samples"
         c.speed != 1f || c.pitchSemitones != 0f -> "Speed or pitch is not 1x"

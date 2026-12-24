@@ -30,6 +30,8 @@ class DopRoutePolicyTest {
         assertEquals("Speed or pitch is not 1x", DopRoutePolicy.whyNotDop(ok.copy(speed = 1.5f), 2_822_400, 2))
         assertEquals("Speed or pitch is not 1x", DopRoutePolicy.whyNotDop(ok.copy(pitchSemitones = 2f), 2_822_400, 2))
         assertEquals("Karaoke changes the samples", DopRoutePolicy.whyNotDop(ok.copy(karaoke = true), 2_822_400, 2))
+        assertEquals("Swap left and right needs the DSP",
+                DopRoutePolicy.whyNotDop(ok.copy(channelSwap = true), 2_822_400, 2))
     }
 
     @Test

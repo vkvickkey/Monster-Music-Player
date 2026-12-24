@@ -27,6 +27,7 @@ import com.madmax.player.engine.dsd.DopRoute
 import com.madmax.player.engine.dsd.DsdRemaster
 import com.madmax.player.engine.processors.AAudioOutputProcessor
 import com.madmax.player.engine.processors.NativeDspAudioProcessor
+import com.madmax.player.engine.processors.NightModeProcessor
 import com.madmax.player.engine.processors.OboeOutputProcessor
 import com.madmax.player.engine.processors.VisualizerProcessor
 import com.madmax.player.engine.usb.UsbDacDriver
@@ -71,6 +72,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  *                             created at all.
  * @param context             Application context used to query [AudioManager].
  * @param nativeDsp           Shared [NativeDspAudioProcessor] for direct-path processing.
+ * @param compressor          Shared compressor ([NightModeProcessor]) for direct-path processing.
  * @param visualizer          Shared [VisualizerProcessor] for the spectrum display.
  *
  * @author Hamza417
@@ -80,7 +82,9 @@ class MadMaxAudioSink(
         private val defaultSinkProvider: () -> DefaultAudioSink,
         private val context: Context,
         private val nativeDsp: NativeDspAudioProcessor,
-        private val visualizer: VisualizerProcessor
+        private val visualizer: VisualizerProcessor,
+        /** The compressor; the direct outputs run it here because they skip Media3's chain. */
+        private val compressor: NightModeProcessor? = null
 ) : AudioSink {
 
     // -----------------------------------------------------------------------------------------
@@ -253,7 +257,10 @@ class MadMaxAudioSink(
             val sampleCount = snapshotToFloat(snapshot, currentEncoding)
             if (sampleCount > 0) {
                 PlaybackVolumeManager.processor.processInPlace(floatScratchBuffer, sampleCount, channelCount, currentSampleRate)
-                nativeDsp.processInPlace(floatScratchBuffer, sampleCount)
+                nativeDsp.processInPlace(floatScratchBuffer, sampleCount, channelCount)
+                if (!nativeDsp.isBypassedForBitPerfect) {
+                    compressor?.processFloatInPlace(floatScratchBuffer, sampleCount, channelCount, currentSampleRate)
+                }
                 visualizer.feedFloat(floatScratchBuffer, sampleCount, channelCount)
                 val samplesWritten = stream.write(floatScratchBuffer, sampleCount)
 
@@ -408,7 +415,10 @@ class MadMaxAudioSink(
             val sampleCount = snapshotToFloat(snapshot, currentEncoding)
             if (sampleCount > 0) {
                 PlaybackVolumeManager.processor.processInPlace(floatScratchBuffer, sampleCount, channelCount, currentSampleRate)
-                nativeDsp.processInPlace(floatScratchBuffer, sampleCount)
+                nativeDsp.processInPlace(floatScratchBuffer, sampleCount, channelCount)
+                if (!nativeDsp.isBypassedForBitPerfect) {
+                    compressor?.processFloatInPlace(floatScratchBuffer, sampleCount, channelCount, currentSampleRate)
+                }
                 visualizer.feedFloat(floatScratchBuffer, sampleCount, channelCount)
                 val samplesWritten = stream.write(floatScratchBuffer, sampleCount)
 
@@ -565,7 +575,10 @@ class MadMaxAudioSink(
                 if (!isDop) {
                     PlaybackVolumeManager.processor.processInPlace(floatScratchBuffer, sampleCount, channelCount, sampleRate)
                 }
-                nativeDsp.processInPlace(floatScratchBuffer, sampleCount)
+                nativeDsp.processInPlace(floatScratchBuffer, sampleCount, channelCount)
+                if (!isDop && !nativeDsp.isBypassedForBitPerfect) {
+                    compressor?.processFloatInPlace(floatScratchBuffer, sampleCount, channelCount, sampleRate)
+                }
                 visualizer.feedFloat(floatScratchBuffer, sampleCount, channelCount)
                 // USB volume in software mode (the DAC stays at 0 dB); never on DoP.
                 val usbGain = driver.softwareVolumeGain

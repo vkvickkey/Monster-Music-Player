@@ -114,14 +114,14 @@ Paths shortened: `…` = `src/main/java/com/madmax/player`.
 | Preamp and headroom | Built | |
 | Per-output profiles | Built | `OutputProfileManager.kt` |
 | Balance, mono | Built | |
-| Channel swap (L↔R) | **Missing** | |
+| Channel swap (L↔R) | Built | Settings > Audio > Tone & effects, 2026-12-24 |
 | Smooth coefficient changes, no clicks | Built | Needs listening test |
-| Limiter | Built | Ceiling/release not adjustable: Partial |
-| Compressor with threshold/ratio/attack/release | Partial | Only "Night mode" with fixed settings |
+| Limiter | Built | Ceiling and release settings added 2026-12-24 |
+| Compressor with threshold/ratio/attack/release | Built | Night mode made adjustable, with a switch (2026-12-24) |
 | Volume leveler | Built | |
 | Crossfeed, stereo width | Built | |
 | Virtual surround | Partial | Downmix/virtualizer only |
-| Peak meter | Partial | Exists in Track Analysis, not live during playback |
+| Peak meter | Built | Live L/R meter in Audio Info (2026-12-24) |
 | Headphone correction (AutoEQ database) | **Missing** | Needs a database with a licence that allows shipping |
 | Room correction | Won't do (for now) | Needs a measurement workflow |
 | Safe defaults (EQ flat, effects off) | Built | |
@@ -170,7 +170,7 @@ Each item ends with build, unit tests and new phone-checklist lines. Nothing is 
 | 1 | Audio Info: copy-all diagnostics, file + metadata section, underrun count, "Not reported" everywhere, decoder fallback reason | Medium | The plan's Phase 2 gate; builds on today's Audio Info work |
 | 2 | `docs/CODEC_SUPPORT_MATRIX.md` + generated test files (WAV/FLAC at 44.1/96/192 kHz, mono/stereo) | Small | Plan Phase 3 gate: claim only tested formats |
 | 3 | Buffer size choices and 24/32-bit output (status doc Step 4) — **Built 2026-12-24** | Medium | Plan §5.4 |
-| 4 | DSP gaps: channel swap, limiter ceiling/release, live peak meter, user compressor | Medium | Plan §6.2–6.3 |
+| 4 | DSP gaps: channel swap, limiter ceiling/release, live peak meter, user compressor — **Built 2026-12-24** | Medium | Plan §6.2–6.3 |
 | 5 | Diagnostic report export, reset-a-category, sleep-timer fade-out | Small | Plan §8 |
 | 6 | Library extras (auto-scan, missing-file cleanup) | Medium | Status doc Step 5 |
 | 7 | Headphone correction only if a database with a usable licence is found | Medium | Licence first |
