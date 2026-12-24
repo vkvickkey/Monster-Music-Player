@@ -180,7 +180,7 @@ The steps can run back to back; the only hard stop is UI-12, which needs a phone
 | UI-8 | Settings › Appearance › Player background (Blurred album art / Theme colour) and Background blur (Light / Medium / Strong), applied at once (`core/.../ui/PlayerBackdrop.kt`, `BasePlayerFragment.kt`). | Gradient tint, saturation, backgrounds behind lists. |
 | UI-9 | Six more accents: Ocean, Crimson, Amber, Lime, Indigo, Steel (`theme/.../accents/`). Font picker, corner radius, Material You and album-art colours already existed. | Material You intensity; launcher icon choice (needs MadMax icon artwork first). |
 | UI-10 | Recent searches as chips under the empty search box: tap to search again, long tap to remove; saved when a result is opened or Search is pressed (`core/.../library/SearchHistory.kt`, `Search.kt`, `L/header_search.xml`). | A "Clear all" button. |
-| UI-11 | 157 of 162 unlabelled images/buttons now have a spoken label or are marked decorative (67 layouts; labels in `shared/.../strings_accessibility_labels.xml`). | The other 5 are in the other tool's uncommitted landscape player layouts (`layout-land/fragment_player_card.xml`, `fragment_player_full_art.xml`). |
+| UI-11 | All 162 of 162 unlabelled images/buttons now have a spoken label or are marked decorative (69 layouts; labels in `shared/.../strings_accessibility_labels.xml`, including the 5 compatibility buttons in the landscape player layouts). | — |
 | UI-12 | — | Needs a phone: run checklist 33, then delete the old screens. |
 
 ### Review of UI-1 … UI-11 (2026-12-24)
@@ -216,20 +216,22 @@ switches the whole look:
 
   | Option | Choices | Where it's applied |
   |---|---|---|
-  | Background colour strength | Soft / Medium / Strong | `BasePlayerFragment.showGradient` |
+  | Background colour strength (Proxima skin only; Poweramp-style keeps Medium, top to bottom) | Soft / Medium / Strong | `BasePlayerFragment.showGradient` |
   | Background colour direction | Top to bottom / Diagonal / Glow behind the artwork | `BasePlayerFragment.showGradient` |
   | Artwork corners | Square / Small / Medium / Large | `ProximaPlayer.applyStyleOptions` |
   | Control buttons | Circles / Rounded squares / Play button only / No backgrounds | `MadMaxMediaControls.buttonCornerFactor`, `backgroundMode` |
   | Control button size | Small / Medium / Large | `MadMaxMediaControls.buttonsSizePercent` |
-  | Seek bar | Wave / Line | `WaveformSeekbar.barStyle` |
+  | Seek bar | Wave / Line (applies the next time the player opens; Line skips decoding the waveform) | `WaveformSeekbar.barStyle` in `ProximaPlayer.onCreateView` |
   | Player bottom bar | Floating / Full width / Transparent | `ProximaPlayer.applyNavStyle` |
-  | Library icons | Rounded squares / Circles / No backgrounds | `HighlightIcon.setTileShape` via `AdapterSimpleHome` |
-  | Mini player shape | Pill / Like the rest of the app | `MiniPlayer.skinCornerRadius` |
+  | Library icons | Rounded squares (app corner setting) / Circles / No backgrounds | `HighlightIcon.setTileShape` via `AdapterSimpleHome` |
+  | Mini player shape | Pill / Like the rest of the app (default) | `MiniPlayer.skinCornerRadius` |
 
   Values and defaults: `core/.../ui/ProximaOptions.kt` (unit-tested); stored by
   `preferences/.../ProximaPreferences.kt`. The option list of the Proxima add-on
   (`res/xml/skins.xml` in the decompiled archive) was read only for its option names, as a
   checklist; MadMax's choices, labels and values are its own.
+- Known limits: the press ripple of the control buttons is always round; "Glow behind the
+  artwork" is centred for portrait, so in landscape it sits off the artwork.
 - Still not in this skin: a second player arrangement, selected-track highlight style,
   lyrics fonts and alignment, blurred library background, EQ knob styles.- Review fixes: the Proxima player now fills its rounded card even when Player style was
   Carousel; the gradient follows a theme or accent change at once; the Player style row says

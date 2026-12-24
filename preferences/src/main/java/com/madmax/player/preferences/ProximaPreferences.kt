@@ -48,6 +48,6 @@ object ProximaPreferences {
     fun getLibraryIcons() = ProximaOptions.libraryIconsOrDefault(get(LIBRARY_ICONS, ProximaOptions.ICONS_ROUNDED))
     fun setLibraryIcons(v: Int) = set(LIBRARY_ICONS, ProximaOptions.libraryIconsOrDefault(v))
 
-    fun getMiniPlayer() = ProximaOptions.miniPlayerOrDefault(get(MINI_PLAYER, ProximaOptions.MINI_PILL))
+    fun getMiniPlayer() = ProximaOptions.miniPlayerOrDefault(get(MINI_PLAYER, ProximaOptions.MINI_APP))
     fun setMiniPlayer(v: Int) = set(MINI_PLAYER, ProximaOptions.miniPlayerOrDefault(v))
 }

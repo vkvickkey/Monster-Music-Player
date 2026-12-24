@@ -3,6 +3,7 @@ package com.madmax.player.ui.player
 import android.content.SharedPreferences
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import com.madmax.player.R
@@ -26,9 +27,27 @@ class ProximaPlayer : CardStylePlayer() {
     /** The bottom bar holder's margins from the layout (portrait and landscape differ). */
     private var navMargins: IntArray? = null
 
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
+        val root = super.onCreateView(inflater, container, savedInstanceState)
+        // Before the shared player starts loading: with the Line bar no waveform is decoded.
+        applySeekStyle()
+        return root
+    }
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         applyStyleOptions()
+    }
+
+    private fun applySeekStyle() {
+        val style = if (ProximaPreferences.getSeekStyle() == ProximaOptions.SEEK_LINE) {
+            WaveformSeekbar.BAR_STYLE_FLAT
+        } else {
+            WaveformSeekbar.BAR_STYLE_WAVEFORM
+        }
+        // Changed only when the player is (re)created: switching back to Wave on a live bar
+        // would leave it without a loaded waveform until the next song.
+        if (binding.seekbar.barStyle != style && view == null) binding.seekbar.barStyle = style
     }
 
     override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
@@ -57,13 +76,6 @@ class ProximaPlayer : CardStylePlayer() {
             else -> MadMaxMediaControls.BACKGROUND_ALL
         }
         binding.mediaControls.buttonsSizePercent = ProximaOptions.buttonScale(ProximaPreferences.getButtonSize())
-
-        // Seek bar.
-        binding.seekbar.barStyle = if (ProximaPreferences.getSeekStyle() == ProximaOptions.SEEK_LINE) {
-            WaveformSeekbar.BAR_STYLE_FLAT
-        } else {
-            WaveformSeekbar.BAR_STYLE_WAVEFORM
-        }
 
         applyNavStyle(density)
     }

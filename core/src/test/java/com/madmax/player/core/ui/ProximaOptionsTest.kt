@@ -18,7 +18,8 @@ class ProximaOptionsTest {
         assertEquals(ProximaOptions.SEEK_WAVE, ProximaOptions.seekStyleOrDefault(2))
         assertEquals(ProximaOptions.NAV_FLOATING, ProximaOptions.navStyleOrDefault(5))
         assertEquals(ProximaOptions.ICONS_ROUNDED, ProximaOptions.libraryIconsOrDefault(4))
-        assertEquals(ProximaOptions.MINI_PILL, ProximaOptions.miniPlayerOrDefault(3))
+        // The mini player keeps the app's corners unless the user picks the pill.
+        assertEquals(ProximaOptions.MINI_APP, ProximaOptions.miniPlayerOrDefault(3))
     }
 
     @Test

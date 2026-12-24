@@ -73,7 +73,7 @@ object ProximaOptions {
     fun seekStyleOrDefault(v: Int) = orDefault(v, SEEK_STYLES, SEEK_WAVE)
     fun navStyleOrDefault(v: Int) = orDefault(v, NAV_STYLES, NAV_FLOATING)
     fun libraryIconsOrDefault(v: Int) = orDefault(v, LIBRARY_ICONS, ICONS_ROUNDED)
-    fun miniPlayerOrDefault(v: Int) = orDefault(v, MINI_PLAYERS, MINI_PILL)
+    fun miniPlayerOrDefault(v: Int) = orDefault(v, MINI_PLAYERS, MINI_APP)
 
     /** How far the top and middle of the gradient blend towards the cover colour (0..1). */
     fun gradientMix(strength: Int): FloatArray = when (gradientStrengthOrDefault(strength)) {

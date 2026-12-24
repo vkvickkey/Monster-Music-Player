@@ -3,6 +3,7 @@ package com.madmax.player.extensions.fragments
 import com.madmax.player.core.playback.PlayerTaps
 import com.madmax.player.core.ui.ArtColor
 import com.madmax.player.core.ui.ProximaOptions
+import com.madmax.player.core.ui.Skins
 import com.madmax.player.preferences.ProximaPreferences
 import com.madmax.player.core.ui.PlayerBackdrop
 import android.content.SharedPreferences
@@ -950,9 +951,13 @@ abstract class BasePlayerFragment : MediaFragment() {
 
     private fun showGradient(front: ImageView, back: ImageView, requestedId: Long, color: Int) {
         val bg = ThemeManager.theme.viewGroupTheme.backgroundColor
-        val mix = ProximaOptions.gradientMix(ProximaPreferences.getGradientStrength())
+        // The strength / direction options belong to the Proxima skin (only shown there).
+        val proxima = UserInterfacePreferences.getSkin() == Skins.SKIN_PROXIMA
+        val mix = ProximaOptions.gradientMix(
+                if (proxima) ProximaPreferences.getGradientStrength() else ProximaOptions.GRADIENT_MEDIUM)
         val colors = intArrayOf(ColorUtils.blendARGB(bg, color, mix[0]), ColorUtils.blendARGB(bg, color, mix[1]), bg)
-        val gradient = when (ProximaPreferences.getGradientDirection()) {
+        val direction = if (proxima) ProximaPreferences.getGradientDirection() else ProximaOptions.DIRECTION_VERTICAL
+        val gradient = when (direction) {
             ProximaOptions.DIRECTION_DIAGONAL -> GradientDrawable(GradientDrawable.Orientation.TL_BR, colors)
             ProximaOptions.DIRECTION_RADIAL -> GradientDrawable().apply {
                 gradientType = GradientDrawable.RADIAL_GRADIENT

@@ -482,9 +482,9 @@ With Skin = Proxima-inspired, Settings › Appearance shows nine options under S
 - [ ] Artwork corners Square → Large: the artwork's corners change; the shadow follows.
 - [ ] Control buttons: rounded squares, only the play button with a background, no backgrounds; buttons still respond to taps and long-press seek.
 - [ ] Control button size Small / Medium: buttons shrink, nothing overlaps.
-- [ ] Seek bar Line: a thin bar instead of the wave; seeking works.
+- [ ] Seek bar Line (reopen the player): a thin bar instead of the wave; seeking works. Back to Wave: the wave shows after reopening.
 - [ ] Player bottom bar Full width / Transparent, in portrait and landscape: buttons still reachable, nothing under the system bar.
 - [ ] Library icons Circles / No backgrounds on the library list.
-- [ ] Mini player shape Pill vs Like the rest of the app; also with "Margin around mini player" off.
+- [ ] Without touching any option the mini player and library icons look as before. Mini player shape Pill vs Like the rest of the app; also with "Margin around mini player" off.
 - [ ] Switch Skin to Poweramp-style: the options disappear from the list, the mini player goes back to the app's corners.
 

@@ -80,7 +80,7 @@ class AdapterSimpleHome(private val data: MutableList<Any>) : RecyclerView.Adapt
                     when (ProximaPreferences.getLibraryIcons()) {
                         ProximaOptions.ICONS_CIRCLE -> holder.binding.icon.setTileShape(PROXIMA_TILE_CIRCLE_DP * density, false)
                         ProximaOptions.ICONS_PLAIN -> holder.binding.icon.setTileShape(-1f, true)
-                        else -> holder.binding.icon.setTileShape(PROXIMA_TILE_ROUNDED_DP * density, false)
+                        else -> holder.binding.icon.setTileShape(-1f, false) // follows the app's corner setting
                     }
                 }
                 val count = counts[dataItem.titleResId].orEmpty()
@@ -127,7 +127,6 @@ class AdapterSimpleHome(private val data: MutableList<Any>) : RecyclerView.Adapt
         private const val VIEW_TYPE_GRID = 2
         const val VIEW_TYPE_GROUP = 3
         private const val VIEW_TYPE_SIMPLE_PROXIMA = 4
-        private const val PROXIMA_TILE_ROUNDED_DP = 14f
         private const val PROXIMA_TILE_CIRCLE_DP = 24f // half the 48dp tile
 
         interface AdapterSimpleHomeCallbacks : GeneralAdapterCallbacks {
