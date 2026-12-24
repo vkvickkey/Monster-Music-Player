@@ -114,4 +114,24 @@ object SearchPreferences {
 
     fun setPlayOnlyTapped(value: Boolean) =
         SharedPreferences.getSharedPreferences().edit { putBoolean(PLAY_ONLY_TAPPED, value) }
+
+    /** Recent searches, newest first (SearchHistory). */
+    const val SEARCH_HISTORY = "search_history"
+
+    fun getSearchHistory(): List<String> = com.madmax.player.core.library.SearchHistory.decode(
+            SharedPreferences.getSharedPreferences().getString(SEARCH_HISTORY, ""))
+
+    fun addSearchHistory(query: String) {
+        val updated = com.madmax.player.core.library.SearchHistory.add(getSearchHistory(), query)
+        SharedPreferences.getSharedPreferences().edit {
+            putString(SEARCH_HISTORY, com.madmax.player.core.library.SearchHistory.encode(updated))
+        }
+    }
+
+    fun removeSearchHistory(query: String) {
+        val updated = com.madmax.player.core.library.SearchHistory.remove(getSearchHistory(), query)
+        SharedPreferences.getSharedPreferences().edit {
+            putString(SEARCH_HISTORY, com.madmax.player.core.library.SearchHistory.encode(updated))
+        }
+    }
 }

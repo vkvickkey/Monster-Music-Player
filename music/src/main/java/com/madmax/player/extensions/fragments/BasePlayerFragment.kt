@@ -1,5 +1,7 @@
 package com.madmax.player.extensions.fragments
 
+import com.madmax.player.core.playback.PlayerTaps
+import com.madmax.player.core.ui.PlayerBackdrop
 import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -483,6 +485,16 @@ abstract class BasePlayerFragment : MediaFragment() {
             true
         }
 
+        title.setOnClickListener {
+            val audio = MediaPlaybackManager.getCurrentSong() ?: return@setOnClickListener
+            when (UserInterfacePreferences.getTitleTapAction()) {
+                PlayerTaps.TITLE_TAP_ALBUM -> openAlbumPage(audio)
+                PlayerTaps.TITLE_TAP_ARTIST -> openArtistPage(audio)
+                PlayerTaps.TITLE_TAP_QUEUE -> openFragment(PlayingQueue.newInstance(fromPlayer = true), PlayingQueue.TAG)
+                PlayerTaps.TITLE_TAP_INFO -> childFragmentManager.showAudioInfo(audio)
+            }
+        }
+
         title.setOnLongClickListener {
             MediaPlaybackManager.getCurrentSong()?.let { audio ->
                 childFragmentManager.showAudioInfo(audio)
@@ -654,7 +666,7 @@ abstract class BasePlayerFragment : MediaFragment() {
                     visualizer
             )
         } else {
-            VisualizerManager.processor?.clearDirectOutput()
+            VisualizerManager.processor?.clearDirectOutput(visualizer)
         }
 
         visualizer.visibility = if (PlayerPreferences.isVisualizerEnabled()) View.VISIBLE else View.GONE
@@ -823,9 +835,17 @@ abstract class BasePlayerFragment : MediaFragment() {
         val requestedId = audio.id
         backdropRequestAudioId = requestedId
 
+        // Settings > Appearance > Player background: plain theme colour, no art behind.
+        if (AlbumArtPreferences.getPlayerBackdropStyle() == PlayerBackdrop.STYLE_PLAIN) {
+            front.animate().cancel()
+            front.setImageDrawable(null)
+            back.setImageDrawable(null)
+            return
+        }
+
         val transformations = mutableListOf<Transformation<Bitmap>>(
                 CenterCrop(),
-                Blur(64)
+                Blur(PlayerBackdrop.blurRadius(AlbumArtPreferences.getPlayerBackdropBlur()))
         )
         if (AlbumArtPreferences.isGreyscaleEnabled()) {
             transformations.add(Greyscale())
@@ -983,7 +1003,7 @@ abstract class BasePlayerFragment : MediaFragment() {
         backdropBack?.setImageDrawable(null)
         // Release the direct twin-buffer connection so the audio thread no longer holds
         // a WeakReference to the now-destroyed visualizer view.
-        VisualizerManager.processor?.clearDirectOutput()
+        VisualizerManager.processor?.clearDirectOutput(visualizer)
         super.onDestroyView()
         imagePageAdapter = null
     }
@@ -1157,6 +1177,9 @@ abstract class BasePlayerFragment : MediaFragment() {
             }
             PlayerPreferences.WAVEFORM_MODE -> {
                 waveformSeekbar.waveformMode = PlayerPreferences.getWaveformMode()
+            }
+            AlbumArtPreferences.PLAYER_BACKDROP_STYLE, AlbumArtPreferences.PLAYER_BACKDROP_BLUR -> {
+                MediaPlaybackManager.getCurrentSong()?.let { loadBlurredBackdrop(it) }
             }
             PlayerPreferences.PCM_INFO_MODE -> {
                 val audio = MediaPlaybackManager.getCurrentSong() ?: return

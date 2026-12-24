@@ -1,5 +1,6 @@
 package com.madmax.player.extensions.fragments
 
+import com.madmax.player.core.ui.PlayerBackdrop
 import android.widget.TextView
 import com.madmax.player.R
 import com.madmax.player.decorations.popups.PopupMenuItem
@@ -239,6 +240,16 @@ internal fun BasePreferenceFragment.buildAppearancePanel(): List<Preference> {
     preferences.add(albumArtCorners)
     preferences.add(albumArtCrop)
     preferences.add(albumArtGreyscale)
+    preferences.add(choicePopup(R.string.player_backdrop, R.string.player_backdrop_summary, PlayerBackdrop.STYLES,
+            { getString(if (it == PlayerBackdrop.STYLE_PLAIN) R.string.player_backdrop_plain else R.string.player_backdrop_blur) },
+            AlbumArtPreferences::getPlayerBackdropStyle, AlbumArtPreferences::setPlayerBackdropStyle))
+    preferences.add(choicePopup(R.string.player_backdrop_strength, R.string.player_backdrop_strength_summary, PlayerBackdrop.STRENGTHS,
+            { getString(when (it) {
+                PlayerBackdrop.STRENGTH_LIGHT -> R.string.strength_light
+                PlayerBackdrop.STRENGTH_STRONG -> R.string.strength_strong
+                else -> R.string.strength_medium
+            }) },
+            AlbumArtPreferences::getPlayerBackdropBlur, AlbumArtPreferences::setPlayerBackdropBlur))
 
     return preferences
 }

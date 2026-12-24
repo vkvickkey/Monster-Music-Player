@@ -41,35 +41,20 @@ class PreferencesViewModel(application: Application) : WrappedViewModel(applicat
                 ))
             }
 
-            preferences.add(
-                    Preference(
-                            title = R.string.appearance,
-                            description = R.string.appearance_desc,
-                            icon = R.drawable.ic_water_drop
-                    )
-            )
-
-            preferences.add(
-                    Preference(
-                            title = R.string.configration,
-                            description = R.string.configuration_desc,
-                            icon = R.drawable.ic_app_settings
-                    )
-            )
-
-            preferences.add(
-                    Preference(
-                            title = R.string.behavior,
-                            description = R.string.behavior_desc,
-                            icon = R.drawable.ic_behavior
-                    )
-            )
-
+            // Poweramp order: look and feel, audio, library, then behaviour and general.
             preferences.add(
                     Preference(
                             title = R.string.user_interface,
                             description = R.string.user_interface_desc,
                             icon = R.drawable.ic_carousel
+                    )
+            )
+
+            preferences.add(
+                    Preference(
+                            title = R.string.appearance,
+                            description = R.string.appearance_desc,
+                            icon = R.drawable.ic_water_drop
                     )
             )
 
@@ -86,6 +71,22 @@ class PreferencesViewModel(application: Application) : WrappedViewModel(applicat
                             title = R.string.library,
                             description = R.string.library_desc,
                             icon = R.drawable.ic_library
+                    )
+            )
+
+            preferences.add(
+                    Preference(
+                            title = R.string.behavior,
+                            description = R.string.behavior_desc,
+                            icon = R.drawable.ic_behavior
+                    )
+            )
+
+            preferences.add(
+                    Preference(
+                            title = R.string.configration,
+                            description = R.string.configuration_desc,
+                            icon = R.drawable.ic_app_settings
                     )
             )
 

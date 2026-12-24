@@ -1,5 +1,6 @@
 package com.madmax.player.extensions.fragments
 
+import com.madmax.player.core.playback.PlayerTaps
 import android.widget.TextView
 import com.madmax.player.R
 import com.madmax.player.decorations.popups.PopupMenuItem
@@ -357,6 +358,20 @@ internal fun BasePreferenceFragment.buildUserInterfacePanel(): List<Preference> 
     preferences.add(stackMediaControlsToggle)
     preferences.add(showForwardAndRewindButtons)
     preferences.add(immersiveMode)
+    preferences.add(choicePopup(R.string.title_tap_action, R.string.title_tap_action_summary, PlayerTaps.TITLE_TAPS,
+            { getString(when (it) {
+                PlayerTaps.TITLE_TAP_ALBUM -> R.string.title_tap_album
+                PlayerTaps.TITLE_TAP_ARTIST -> R.string.title_tap_artist
+                PlayerTaps.TITLE_TAP_QUEUE -> R.string.title_tap_queue
+                PlayerTaps.TITLE_TAP_INFO -> R.string.title_tap_info
+                else -> R.string.title_tap_none
+            }) },
+            UserInterfacePreferences::getTitleTapAction, UserInterfacePreferences::setTitleTapAction))
+    preferences.add(choicePopup(R.string.previous_restart, R.string.previous_restart_summary,
+            PlayerTaps.PREVIOUS_RESTART_CHOICES.map { (it / 1000L).toInt() }.toIntArray(),
+            { if (it == 0) getString(R.string.previous_restart_never) else getString(R.string.previous_restart_after, it) },
+            { (UserInterfacePreferences.getPreviousRestartMs() / 1000L).toInt() },
+            { UserInterfacePreferences.setPreviousRestartMs(it * 1000L) }))
     preferences.add(pagesHeader)
     preferences.add(songsFirstToggle)
     preferences.add(miniPlayerHeader)

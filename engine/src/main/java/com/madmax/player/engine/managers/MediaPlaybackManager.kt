@@ -12,6 +12,8 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.session.MediaController
 import com.madmax.player.core.playback.AlbumShuffle
 import com.madmax.player.core.playback.QueuePolicy
+import com.madmax.player.core.playback.PlayerTaps
+import com.madmax.player.preferences.UserInterfacePreferences
 import com.madmax.player.core.playback.QueueSync
 import com.madmax.player.core.playback.ShuffleRandomness
 import com.madmax.player.core.playback.SleepFade
@@ -891,8 +893,9 @@ object MediaPlaybackManager {
     }
 
     fun previous() {
-        if (getSeekPosition() > 3000L) {
-            // If we're more than 3 seconds into the song, just seek to the start for a quick restart.
+        if (PlayerTaps.previousRestarts(getSeekPosition(), UserInterfacePreferences.getPreviousRestartMs())) {
+            // Far enough into the song (Settings > User interface > Previous restarts song):
+            // seek to the start for a quick restart.
             mediaController?.seekTo(currentSongPosition, 0L)
             return
         }

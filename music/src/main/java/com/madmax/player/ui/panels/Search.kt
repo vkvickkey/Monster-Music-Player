@@ -1,5 +1,7 @@
 package com.madmax.player.ui.panels
 
+import android.view.inputmethod.EditorInfo
+import android.widget.TextView
 import android.content.SharedPreferences
 import android.os.Bundle
 import android.text.Editable
@@ -95,6 +97,7 @@ class Search : PanelFragment() {
 
         setupAdapters()
         setupClickListeners()
+        showHistory(headerBinding.editText.text.isNullOrEmpty())
 
         // Restore previous query to the EditText
         viewLifecycleOwner.lifecycleScope.launch {
@@ -132,6 +135,7 @@ class Search : PanelFragment() {
         adapterSearch = AdapterSearch().also { adapter ->
             adapter.setGeneralAdapterCallbacks(object : GeneralAdapterCallbacks {
                 override fun onSongClicked(songs: MutableList<Audio>, position: Int, view: View) {
+                    rememberQuery()
                     if (SearchPreferences.isPlayOnlyTapped()) {
                         // Settings: play only the tapped result instead of queueing every result.
                         songs.getOrNull(position)?.let { setMediaItems(listOf(it), 0) }
@@ -145,6 +149,7 @@ class Search : PanelFragment() {
                 }
 
                 override fun onAlbumClicked(albums: MutableList<Album>, position: Int, view: View) {
+                    rememberQuery()
                     openFragment(AlbumPage.newInstance(albums[position]), AlbumPage.TAG)
                 }
 
@@ -153,6 +158,7 @@ class Search : PanelFragment() {
                 }
 
                 override fun onArtistClicked(artist: MutableList<Artist>, position: Int, view: View) {
+                    rememberQuery()
                     openFragment(ArtistPage.newInstance(artist[position]), ArtistPage.TAG)
                 }
 
@@ -161,14 +167,17 @@ class Search : PanelFragment() {
                 }
 
                 override fun onGenreClicked(genre: Genre, view: View) {
+                    rememberQuery()
                     openFragment(GenrePage.newInstance(genre), GenrePage.TAG)
                 }
 
                 override fun onComposerClicked(composers: List<Artist>, position: Int, view: View) {
+                    rememberQuery()
                     openFragment(ComposerPage.newInstance(composers[position]), ComposerPage.TAG)
                 }
 
                 override fun onYearGroupClicked(yearGroup: YearGroup, view: View) {
+                    rememberQuery()
                     openFragment(YearPage.newInstance(yearGroup), YearPage.TAG)
                 }
             })
@@ -206,6 +215,7 @@ class Search : PanelFragment() {
 
             override fun afterTextChanged(s: Editable?) {
                 searchViewModel.setSearchQuery(s?.toString() ?: "")
+                showHistory(s.isNullOrEmpty())
                 if (s?.isNotEmpty() == true) {
                     headerBinding.clearButton.visible(true)
                 } else {
@@ -237,6 +247,44 @@ class Search : PanelFragment() {
         headerBinding.clearButton.setOnClickListener {
             headerBinding.editText.text?.clear()
         }
+
+        headerBinding.editText.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE) rememberQuery()
+            false
+        }
+    }
+
+    /** Saves the current query to the recent searches (Poweramp-style search history). */
+    private fun rememberQuery() {
+        SearchPreferences.addSearchHistory(headerBinding.editText.text?.toString().orEmpty())
+    }
+
+    /** Recent searches as chips under the search box while it is empty: tap to search again, long-tap to forget. */
+    private fun showHistory(queryEmpty: Boolean) {
+        val chips = headerBinding.historyChips
+        chips.removeAllViews()
+        val history = if (queryEmpty) SearchPreferences.getSearchHistory() else emptyList()
+        if (history.isEmpty()) {
+            headerBinding.historyStrip.gone(false)
+            return
+        }
+        val inflater = LayoutInflater.from(chips.context)
+        history.forEach { query ->
+            val chip = inflater.inflate(R.layout.item_search_history_chip, chips, false) as TextView
+            chip.text = query
+            chip.contentDescription = getString(R.string.search_history_chip_desc, query)
+            chip.setOnClickListener {
+                headerBinding.editText.setText(query)
+                headerBinding.editText.setSelection(query.length)
+            }
+            chip.setOnLongClickListener {
+                SearchPreferences.removeSearchHistory(query)
+                showHistory(headerBinding.editText.text.isNullOrEmpty())
+                true
+            }
+            chips.addView(chip)
+        }
+        headerBinding.historyStrip.visible(false)
     }
 
     override fun getShuffleButton(): HighlightTextView {

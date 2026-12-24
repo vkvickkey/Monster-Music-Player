@@ -330,4 +330,25 @@ object UserInterfacePreferences {
             PANEL_MOST_SKIPPED,
             PANEL_VISIBLE_BOOKMARKS
     )
+
+    /** What tapping the song title on the player does (PlayerTaps.TITLE_TAP_*). */
+    const val TITLE_TAP_ACTION = "player_title_tap_action"
+
+    fun getTitleTapAction(): Int =
+        com.madmax.player.core.playback.PlayerTaps.titleTapOrDefault(getSharedPreferences().getInt(TITLE_TAP_ACTION, 0))
+
+    fun setTitleTapAction(action: Int) {
+        getSharedPreferences().edit { putInt(TITLE_TAP_ACTION, action) }
+    }
+
+    /** How far into a song Previous restarts it instead of going back a song; 0 = never. */
+    const val PREVIOUS_RESTART_MS = "previous_restart_ms"
+
+    fun getPreviousRestartMs(): Long = com.madmax.player.core.playback.PlayerTaps.previousRestartOrDefault(
+            getSharedPreferences().getLong(PREVIOUS_RESTART_MS,
+                    com.madmax.player.core.playback.PlayerTaps.DEFAULT_PREVIOUS_RESTART_MS))
+
+    fun setPreviousRestartMs(ms: Long) {
+        getSharedPreferences().edit { putLong(PREVIOUS_RESTART_MS, ms) }
+    }
 }

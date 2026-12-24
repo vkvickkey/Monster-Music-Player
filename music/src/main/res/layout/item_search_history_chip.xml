@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One recent search under the search box (Search.showHistory). -->
+<com.madmax.player.decorations.highlight.HighlightTextView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_marginEnd="@dimen/padding_10"
+    android:drawableStart="@drawable/ic_history_16dp"
+    android:drawablePadding="@dimen/padding_5"
+    android:gravity="center_vertical"
+    android:maxLines="1"
+    android:paddingHorizontal="@dimen/padding_10"
+    android:paddingVertical="@dimen/padding_5"
+    android:textSize="@dimen/text_size_14"
+    app:appFontStyle="medium"
+    app:drawableTintStyle="accent"
+    app:textColorStyle="secondary" />

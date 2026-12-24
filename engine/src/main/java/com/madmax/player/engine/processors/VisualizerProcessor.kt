@@ -340,6 +340,14 @@ class VisualizerProcessor : BaseAudioProcessor() {
     }
 
     /**
+     * Like [clearDirectOutput], but only when [view] is the one connected now, so a screen
+     * closing behind another (the player behind the equalizer) doesn't cut the other's feed.
+     */
+    fun clearDirectOutput(view: View) {
+        if (directOutput?.view?.get() === view) clearDirectOutput()
+    }
+
+    /**
      * Discards all queued-but-not-yet-displayed frames. Call on seeks and pipeline flushes
      * so stale spectrum data from before the discontinuity is never replayed.
      */

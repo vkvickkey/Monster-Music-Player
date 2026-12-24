@@ -8,6 +8,12 @@ import com.madmax.player.theme.accents.GrapeFruit
 import com.madmax.player.theme.accents.Lavender
 import com.madmax.player.theme.accents.MaterialYouAccent
 import com.madmax.player.theme.accents.Midnight
+import com.madmax.player.theme.accents.Ocean
+import com.madmax.player.theme.accents.Crimson
+import com.madmax.player.theme.accents.Amber
+import com.madmax.player.theme.accents.Lime
+import com.madmax.player.theme.accents.Indigo
+import com.madmax.player.theme.accents.Steel
 import com.madmax.player.theme.accents.Rose
 import com.madmax.player.theme.accents.Tangerine
 import com.madmax.player.theme.interfaces.ThemeChangedListener
@@ -67,6 +73,12 @@ object ThemeManager {
             Rose.IDENTIFIER -> Rose()
             Lavender.IDENTIFIER -> Lavender()
             Midnight.IDENTIFIER -> Midnight()
+            Ocean.IDENTIFIER -> Ocean()
+            Crimson.IDENTIFIER -> Crimson()
+            Amber.IDENTIFIER -> Amber()
+            Lime.IDENTIFIER -> Lime()
+            Indigo.IDENTIFIER -> Indigo()
+            Steel.IDENTIFIER -> Steel()
             else -> MadMax()
         }
     }
@@ -91,6 +103,12 @@ object ThemeManager {
         list.add(Rose())
         list.add(Lavender())
         list.add(Midnight())
+        list.add(Ocean())
+        list.add(Crimson())
+        list.add(Amber())
+        list.add(Lime())
+        list.add(Indigo())
+        list.add(Steel())
 
         return list
     }

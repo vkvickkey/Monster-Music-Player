@@ -35,6 +35,7 @@
 
         <com.madmax.player.decorations.ripple.DynamicRippleImageButton
             android:id="@+id/clear_button"
+            android:contentDescription="@string/cd_clear_button"
             android:layout_gravity="center_vertical"
             android:layout_width="@dimen/button_size"
             android:src="@drawable/ic_cross"
@@ -42,6 +43,7 @@
 
         <com.madmax.player.decorations.ripple.DynamicRippleImageButton
             android:id="@+id/scroll"
+            android:contentDescription="@string/cd_scroll"
             android:layout_gravity="center_vertical"
             android:layout_width="@dimen/button_size"
             android:src="@drawable/ic_double_arrow_right"
@@ -50,12 +52,33 @@
 
         <com.madmax.player.decorations.ripple.DynamicRippleImageButton
             android:id="@+id/menu"
+            android:contentDescription="@string/cd_menu"
             android:layout_gravity="center_vertical"
             android:layout_width="@dimen/button_size"
             android:src="@drawable/ic_settings"
             android:layout_height="@dimen/button_size" />
 
     </LinearLayout>
+
+    <!-- Recent searches, shown while the search box is empty. -->
+    <HorizontalScrollView
+        android:id="@+id/history_strip"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/padding_5"
+        android:paddingHorizontal="@dimen/padding_15"
+        android:scrollbars="none"
+        android:requiresFadingEdge="horizontal"
+        android:fadingEdgeLength="@dimen/padding_20"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/history_chips"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal" />
+
+    </HorizontalScrollView>
 
     <HorizontalScrollView
         android:id="@+id/strip"

@@ -42,4 +42,26 @@
     <string name="track_numbers_albums">Album pages and folders</string>
     <string name="track_numbers_all">Everywhere</string>
     <string name="queue_position_of">%1$d / %2$d</string>
+    <string name="eq_tab_tone">Tone &amp; balance</string>
+    <string name="title_tap_action">Tap on song title</string>
+    <string name="title_tap_action_summary">What tapping the title on the player does. A long tap shows the song info.</string>
+    <string name="title_tap_none">Nothing</string>
+    <string name="title_tap_album">Open the album</string>
+    <string name="title_tap_artist">Open the artist</string>
+    <string name="title_tap_queue">Open the queue</string>
+    <string name="title_tap_info">Show song info</string>
+    <string name="previous_restart">Previous restarts song</string>
+    <string name="previous_restart_summary">Past this point, Previous goes back to the start of the song instead of the song before.</string>
+    <string name="previous_restart_never">Never</string>
+    <string name="previous_restart_after">After %1$d s</string>
+    <string name="player_backdrop">Player background</string>
+    <string name="player_backdrop_summary">Blurred album art behind the player, or the plain theme colour.</string>
+    <string name="player_backdrop_blur">Blurred album art</string>
+    <string name="player_backdrop_plain">Theme colour</string>
+    <string name="player_backdrop_strength">Background blur</string>
+    <string name="player_backdrop_strength_summary">How strongly the album art behind the player is blurred.</string>
+    <string name="strength_light">Light</string>
+    <string name="strength_medium">Medium</string>
+    <string name="strength_strong">Strong</string>
+    <string name="search_history_chip_desc">Search again for %1$s. Long press to remove.</string>
 </resources>

@@ -46,6 +46,24 @@ object AlbumArtPreferences {
         }
     }
 
+    /** Player background: PlayerBackdrop.STYLE_BLUR (default) or STYLE_PLAIN. */
+    const val PLAYER_BACKDROP_STYLE = "player_backdrop_style"
+    const val PLAYER_BACKDROP_BLUR = "player_backdrop_blur"
+
+    fun getPlayerBackdropStyle(): Int = com.madmax.player.core.ui.PlayerBackdrop.styleOrDefault(
+            SharedPreferences.getSharedPreferences().getInt(PLAYER_BACKDROP_STYLE, 0))
+
+    fun setPlayerBackdropStyle(style: Int) {
+        SharedPreferences.getSharedPreferences().edit().putInt(PLAYER_BACKDROP_STYLE, style).apply()
+    }
+
+    fun getPlayerBackdropBlur(): Int =
+        SharedPreferences.getSharedPreferences().getInt(PLAYER_BACKDROP_BLUR, 1).coerceIn(0, 2)
+
+    fun setPlayerBackdropBlur(strength: Int) {
+        SharedPreferences.getSharedPreferences().edit().putInt(PLAYER_BACKDROP_BLUR, strength.coerceIn(0, 2)).apply()
+    }
+
     fun isGreyscaleEnabled(): Boolean {
         return SharedPreferences.getSharedPreferences().getBoolean(ALBUM_ART_GREYSCALE, false)
     }

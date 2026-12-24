@@ -23,6 +23,7 @@ import com.madmax.player.dialogs.player.EqualizerBandInputDialog.Companion.showG
 import com.madmax.player.dialogs.player.EqualizerBandInputDialog.Companion.showPeqInputDialog
 import com.madmax.player.dialogs.player.SaveEqualizerPreset.Companion.showSaveEqualizerPreset
 import com.madmax.player.engine.managers.EqualizerManager
+import com.madmax.player.engine.managers.VisualizerManager
 import com.madmax.player.extensions.fragments.MediaFragment
 import com.madmax.player.preferences.AudioPreferences
 import com.madmax.player.preferences.EqualizerPreferences
@@ -780,7 +781,19 @@ class Equalizer : MediaFragment() {
         super.onResume()
         if (view != null) {
             updateAudioEffectChips()
+            // Feed the live spectrum behind the sliders (same feed as the player's visualizer;
+            // the player takes it back in its own onResume).
+            val spectrum = binding.equalizerScreen.eqSpectrum
+            VisualizerManager.processor?.setDirectOutput(
+                    spectrum.bufferA, spectrum.bufferB, spectrum.isBufferAFront, spectrum)
         }
+    }
+
+    override fun onPause() {
+        if (view != null) {
+            VisualizerManager.processor?.clearDirectOutput(binding.equalizerScreen.eqSpectrum)
+        }
+        super.onPause()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -958,7 +971,7 @@ class Equalizer : MediaFragment() {
     private fun setHeaderTitle(position: Int) {
         val title = when (position) {
             0 -> getString(R.string.equalizer)
-            1 -> getString(R.string.output)
+            1 -> getString(R.string.eq_tab_tone)
             2 -> getString(R.string.reverb)
             else -> ""
         }

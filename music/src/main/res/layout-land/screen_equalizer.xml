@@ -6,12 +6,27 @@
     android:layout_height="match_parent"
     android:orientation="horizontal">
 
-    <com.madmax.player.decorations.equalizer.MadMaxEqualizer
-        android:id="@+id/equalizer_sliders"
+    <FrameLayout
         android:layout_width="0dp"
         android:layout_height="match_parent"
-        android:layout_weight="1"
-        android:paddingHorizontal="@dimen/padding_15" />
+        android:layout_weight="1">
+
+        <!-- Live spectrum behind the sliders, Poweramp-style. -->
+        <com.madmax.player.decorations.equalizer.EqSpectrumView
+            android:id="@+id/eq_spectrum"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:paddingHorizontal="@dimen/padding_15" />
+
+        <com.madmax.player.decorations.equalizer.MadMaxEqualizer
+            android:id="@+id/equalizer_sliders"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:paddingHorizontal="@dimen/padding_15"
+            />
+
+    </FrameLayout>
 
     <com.madmax.player.decorations.theme.ThemeDivider
         android:layout_width="1px"
