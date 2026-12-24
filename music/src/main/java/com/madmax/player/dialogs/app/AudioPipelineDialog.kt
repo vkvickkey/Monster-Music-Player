@@ -10,7 +10,17 @@ import android.text.style.ForegroundColorSpan
 import android.text.style.UnderlineSpan
 import android.util.TypedValue
 import android.view.Gravity
+import android.content.res.ColorStateList
+import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.annotation.DrawableRes
+import com.madmax.player.decorations.typeface.TypeFaceTextView
+import com.madmax.player.dialogs.app.audioinfo.AudioInfoStages
+import com.madmax.player.dialogs.app.audioinfo.Stage
+import com.madmax.player.dialogs.app.audioinfo.StageIcon
+import com.madmax.player.dialogs.app.audioinfo.StageArrowView
+import com.madmax.player.dialogs.app.audioinfo.Target
 import androidx.annotation.StringRes
 import com.madmax.player.extensions.fragments.ScopedFragment
 import com.madmax.player.ui.panels.Equalizer
@@ -321,6 +331,7 @@ class AudioPipelineDialog : MediaBottomDialogFragment() {
                 snapshot.bitPerfectStatus)
 
         bindAudioInfoRows(snapshot)
+        renderStages(snapshot)
         bindDetectionLog()
 
         // Measured levels from the native DSP since the last refresh (peak, headroom, clipping).
@@ -336,7 +347,9 @@ class AudioPipelineDialog : MediaBottomDialogFragment() {
     private fun bindAudioInfoRows(s: AudioPipelineSnapshot) {
         val b = binding
 
-        b.audioSettings.setOnClickListener { openFromInfo(AudioEngine.newInstance(), AudioEngine.TAG) }
+        b.audioSettings.setOnClickListener {
+            if (parentFragment is AudioEngine) dismiss() else openFromInfo(AudioEngine.newInstance(), AudioEngine.TAG)
+        }
 
         plainRow(b.valueLibrary, R.string.ai_library, s.libraryLabel)
         linkRow(b.valueGapless, R.string.ai_gapless,
@@ -436,6 +449,135 @@ class AudioPipelineDialog : MediaBottomDialogFragment() {
         val host = parentFragment as? ScopedFragment
         dismiss()
         host?.openFragment(fragment, tag)
+    }
+
+    /** Whether the full technical list under the stages is shown. Kept across refreshes. */
+    private var detailsShown = false
+
+    /** The stages last drawn, so a refresh with nothing new doesn't rebuild the views. */
+    private var drawnStages: List<Stage>? = null
+
+    /**
+     * Draws the Poweramp-style stages (icon + arrow on the left, title and lines on the right),
+     * the big Fidelity and DSP numbers, and the toggle for the full technical list.
+     */
+    private fun renderStages(s: AudioPipelineSnapshot) {
+        val b = binding
+        b.scoreFidelity.text = if (s.fidelityScore >= 0) s.fidelityScore.toString() else "—"
+        b.scoreDsp.text = if (s.dspScore >= 0) s.dspScore.toString() else "—"
+        bindDetailsToggle()
+
+        val stages = AudioInfoStages.build(s)
+        if (stages == drawnStages) return
+        drawnStages = stages
+        val box = b.stagesContainer
+        box.removeAllViews()
+        stages.forEachIndexed { i, stage -> box.addView(stageView(stage, last = i == stages.lastIndex)) }
+    }
+
+    private fun bindDetailsToggle() {
+        val b = binding
+        val root = b.scrollView.getChildAt(0) as ViewGroup
+        val from = root.indexOfChild(b.detailsToggle) + 1
+        for (i in from until root.childCount) {
+            root.getChildAt(i).visibility = if (detailsShown) View.VISIBLE else View.GONE
+        }
+        b.detailsToggle.text = getString(if (detailsShown) R.string.ai_hide_details else R.string.ai_show_details)
+        b.detailsToggle.setOnClickListener {
+            detailsShown = !detailsShown
+            bindDetailsToggle()
+        }
+    }
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    private fun stageView(stage: Stage, last: Boolean): View {
+        val ctx = requireContext()
+        val accent = ThemeManager.accent.primaryAccentColor
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(6), 0, 0)
+        }
+        val left = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+        }
+        left.addView(ImageView(ctx).apply {
+            setImageResource(iconFor(stage.icon))
+            imageTintList = ColorStateList.valueOf(accent)
+            contentDescription = stage.title
+        }, LinearLayout.LayoutParams(dp(22), dp(22)).apply { topMargin = dp(2) })
+        if (!last) {
+            left.addView(StageArrowView(ctx).apply { color = ThemeManager.theme.textViewTheme.secondaryTextColor },
+                    LinearLayout.LayoutParams(dp(12), 0, 1f))
+        }
+        row.addView(left, LinearLayout.LayoutParams(dp(32), LinearLayout.LayoutParams.MATCH_PARENT))
+
+        val right = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        right.addView(textLine(stage.title, stage.titleTarget, size = 17f, bold = true,
+                mode = TypeFaceTextView.HEADER))
+        stage.groups.forEach { g ->
+            g.heading?.let {
+                right.addView(textLine(it, Target.NONE, size = 12f, bold = true, mode = TypeFaceTextView.TERTIARY)
+                    .apply { setPadding(0, dp(6), 0, 0) })
+            }
+            g.lines.forEach { right.addView(textLine(it.text, it.target, size = 14f, bold = false,
+                    mode = TypeFaceTextView.SECONDARY)) }
+        }
+        right.setPadding(0, 0, 0, dp(10))
+        row.addView(right, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            .apply { marginStart = dp(12) })
+        return row
+    }
+
+    /** One line of text; a line with a [target] is underlined in the accent colour and opens it. */
+    private fun textLine(text: String, target: Target, size: Float, bold: Boolean, mode: Int): TextView {
+        return TypeFaceTextView(requireContext()).apply {
+            fontStyle = if (bold) TypeFaceTextView.BOLD else TypeFaceTextView.REGULAR
+            textSize = size
+            if (target == Target.NONE) {
+                setTextColorMode(mode)
+                this.text = text
+            } else {
+                setTextColorMode(TypeFaceTextView.ACCENT)
+                this.text = SpannableString(text).apply {
+                    setSpan(UnderlineSpan(), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+                minHeight = dp(LINK_MIN_HEIGHT_DP)
+                gravity = Gravity.CENTER_VERTICAL or Gravity.START
+                val tv = TypedValue()
+                requireContext().theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)
+                setBackgroundResource(tv.resourceId)
+                setOnClickListener { open(target) }
+            }
+        }
+    }
+
+    private fun open(target: Target) = when (target) {
+        Target.NONE -> Unit
+        Target.EQUALIZER -> openEqualizer()
+        Target.FADE -> openSection(AudioSubPanel.SECTION_FADE)
+        Target.RG -> openSection(AudioSubPanel.SECTION_RG)
+        Target.TONE -> openSection(AudioSubPanel.SECTION_TONE)
+        Target.RESAMPLER -> openSection(AudioSubPanel.SECTION_RESAMPLER)
+        Target.DVC -> openSection(AudioSubPanel.SECTION_DVC)
+        Target.OUTPUT -> openSection(AudioSubPanel.SECTION_OUTPUT)
+        Target.DECODER -> openSection(AudioSubPanel.SECTION_DECODER)
+        Target.VISUALIZER -> openSection(AudioSubPanel.SECTION_VISUALIZER)
+    }
+
+    @DrawableRes
+    private fun iconFor(icon: StageIcon): Int = when (icon) {
+        StageIcon.LIBRARY -> R.drawable.ic_library
+        StageIcon.TRACK -> R.drawable.ic_audio_file
+        StageIcon.DECODER -> R.drawable.ic_memory
+        StageIcon.RESAMPLER -> R.drawable.ic_swap
+        StageIcon.DSP -> R.drawable.ic_graphic_eq
+        StageIcon.OUTPUT -> R.drawable.ic_waves
+        StageIcon.SPEAKER -> R.drawable.ic_speaker
+        StageIcon.WIRED -> R.drawable.ic_headset
+        StageIcon.BLUETOOTH -> R.drawable.ic_bluetooth_16dp
+        StageIcon.USB -> R.drawable.ic_usb
     }
 
     /** Whether the Output Detection Log row is expanded. Kept across snapshot refreshes. */

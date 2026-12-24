@@ -98,6 +98,33 @@ object AudioInfoLabels {
     fun bits(inBits: Int, outBits: Int): String =
         if (outBits <= 0 || outBits == inBits) "$inBits bit" else "$inBits bit → $outBits bit"
 
+    /**
+     * Who decodes the file. Google's own codecs (`c2.android.*`, `OMX.google.*`) run in software;
+     * other MediaCodec names belong to the chip maker's hardware decoders.
+     */
+    fun decoder(name: String): String {
+        val n = name.trim()
+        return when {
+            n.isBlank() || n == "Unknown" -> DASH
+            n.contains("pending", ignoreCase = true) -> "Waiting for the decoder"
+            n.contains("ffmpeg", ignoreCase = true) -> "MadMax built-in FFmpeg decoder"
+            n.startsWith("c2.android.") || n.startsWith("OMX.google.") -> "Android software decoder ($n)"
+            n.startsWith("c2.") || n.startsWith("OMX.") -> "Hardware decoder ($n)"
+            else -> n
+        }
+    }
+
+    /** The resampler as set: MadMax's windowed-sinc resampler and its tap count. */
+    fun resampler(taps: Int): String {
+        val quality = when {
+            taps >= 128 -> "very high quality, more power"
+            taps >= 64 -> "high quality"
+            taps >= 32 -> "standard"
+            else -> "fast"
+        }
+        return "Built-in sinc – $quality ($taps taps)"
+    }
+
     /** `All Songs - 1 / 111`. */
     fun library(source: String, position: Int, total: Int): String =
         if (total <= 0 || position <= 0) source else "$source - $position / $total"

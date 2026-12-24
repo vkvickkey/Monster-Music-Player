@@ -998,10 +998,12 @@ class MadMaxAudioSink(
         activeSinkType = SinkType.DEFAULT
         isAAudioStreamActive = false
         isOboeStreamActive = false
+        latestStats = null
     }
 
     override fun release() {
         isReleased = true
+        latestStats = null
         UsbDacManager.removeListener(usbDacListener)
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
         audioManager?.unregisterAudioDeviceCallback(audioDeviceCallback)

@@ -105,7 +105,13 @@ data class AudioPipelineSnapshot(
         val rateChain: String = "",
         val bitsChain: String = "",
         /** How much processing changes the sound, 0-100 (see core DspScore), or -1. */
-        val dspScore: Int = -1
+        val dspScore: Int = -1,
+        /** speaker, wired, bluetooth or usb: picks the Output Device icon. */
+        val deviceKind: String = "",
+        /** The resampler as set, e.g. "Built-in sinc – high quality". */
+        val resamplerSetting: String = "",
+        /** Resampler cutoff setting as a percent of Nyquist, e.g. 97. */
+        val resamplerCutoffPercent: Int = 0
 ) {
     override fun toString(): String {
         return "AudioPipelineSnapshot(trackFormat='$trackFormat'," +

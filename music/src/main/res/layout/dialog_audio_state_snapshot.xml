@@ -21,9 +21,9 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:drawablePadding="@dimen/padding_10"
-                android:drawableStart="@drawable/ic_equalizer_16dp"
+                android:drawableStart="@drawable/ic_info"
                 android:gravity="center_vertical"
-                android:text="@string/audio_pipeline"
+                android:text="@string/ai_title"
                 android:textSize="@dimen/text_size_18"
                 app:appFontStyle="bold"
                 app:drawableTintStyle="accent"
@@ -59,6 +59,82 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
+
+                <!-- Poweramp-style stages, built in code from AudioInfoStages -->
+                <LinearLayout
+                    android:id="@+id/stages_container"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+
+                <!-- Fidelity and DSP scores, big numbers -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/padding_10"
+                    android:orientation="horizontal"
+                    android:paddingStart="44dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <com.madmax.player.decorations.typeface.TypeFaceTextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/ai_fidelity"
+                            android:textSize="@dimen/text_size_16"
+                            app:appFontStyle="medium"
+                            app:textColorStyle="primary" />
+
+                        <com.madmax.player.decorations.typeface.TypeFaceTextView
+                            android:id="@+id/score_fidelity"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:textSize="48sp"
+                            app:appFontStyle="regular"
+                            app:textColorStyle="heading" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <com.madmax.player.decorations.typeface.TypeFaceTextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/ai_dsp"
+                            android:textSize="@dimen/text_size_16"
+                            app:appFontStyle="medium"
+                            app:textColorStyle="primary" />
+
+                        <com.madmax.player.decorations.typeface.TypeFaceTextView
+                            android:id="@+id/score_dsp"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:textSize="48sp"
+                            app:appFontStyle="regular"
+                            app:textColorStyle="heading" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <com.madmax.player.decorations.typeface.TypeFaceTextView
+                    android:id="@+id/details_toggle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/padding_10"
+                    android:background="?android:attr/selectableItemBackground"
+                    android:gravity="center_vertical"
+                    android:minHeight="48dp"
+                    android:paddingStart="44dp"
+                    android:textSize="@dimen/text_size_14"
+                    app:appFontStyle="bold"
+                    app:textColorStyle="accent" />
+
 
                 <com.madmax.player.decorations.typeface.TypeFaceTextView
                     android:id="@+id/section_track_info"

@@ -2136,7 +2136,7 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 sampleRateHz = sampleRateHz,
                 bitrateKbps = bitrateKbps,
                 channels = channels,
-                decoderName = decoderLabel,
+                decoderName = AudioInfoLabels.decoder(decoderLabel),
                 inputSampleRate = inputSampleRate,
                 outputSampleRate = outputSampleRate,
                 resamplerType = resamplerType,
@@ -2207,10 +2207,11 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 presetLabel = presetLabel,
                 outputFlags = OutputFlags.label(OutputFlags.State(
                         bitPerfect = bitPerfectNow,
-                        floatOutput = playerManager.sharedMixer.floatOutput,
+                        floatOutput = playerManager.sharedMixer.floatOutput || isDirectUsbPath,
                         eqActive = eqOn,
                         dvcActive = dvcActive,
-                        headroomGain = !PlaybackPreferences.isNoDvcHeadroomBypass(),
+                        headroomGain = !dvcActive && !PlaybackPreferences.isNoDvcHeadroomBypass()
+                                && PlaybackPreferences.getNoDvcHeadroomDb() < 0f,
                         exclusive = isDirectUsbPath,
                         dop = isDirectUsbPath && DopRoute.isWanted(),
                         dsdRemaster = DopRoute.remasterStatus.isNotBlank(),
@@ -2220,7 +2221,20 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 rateChain = AudioInfoLabels.rateChain(outputSampleRate, halNativeSampleRate, deviceSampleRate,
                         bypassMixer = !audioTrackRoute || bitPerfectNow || bluetoothOut),
                 bitsChain = AudioInfoLabels.bits(deviceBitDepthIn, deviceBitDepthOut),
-                dspScore = dspScoreValue
+                dspScore = dspScoreValue,
+                deviceKind = when {
+                    isDirectUsbPath -> "usb"
+                    bluetoothOut -> "bluetooth"
+                    outputDevice?.type == AudioDeviceInfo.TYPE_USB_DEVICE
+                            || outputDevice?.type == AudioDeviceInfo.TYPE_USB_HEADSET
+                            || outputDevice?.type == AudioDeviceInfo.TYPE_USB_ACCESSORY -> "usb"
+                    outputDevice?.type == AudioDeviceInfo.TYPE_WIRED_HEADSET
+                            || outputDevice?.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES
+                            || outputDevice?.type == AudioDeviceInfo.TYPE_AUX_LINE -> "wired"
+                    else -> "speaker"
+                },
+                resamplerSetting = AudioInfoLabels.resampler(AudioPreferences.getResamplerQuality()),
+                resamplerCutoffPercent = (AudioPreferences.getResamplerCutoff() * 100).roundToInt()
         )
 
         AudioPipelineManager.updateSnapshot(snapshot)

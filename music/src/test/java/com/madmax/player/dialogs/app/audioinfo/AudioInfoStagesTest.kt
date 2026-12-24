@@ -1,0 +1,134 @@
+package com.madmax.player.dialogs.app.audioinfo
+
+import com.madmax.player.engine.model.AudioPipelineSnapshot
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AudioInfoStagesTest {
+
+    private fun snapshot(
+            inRate: Int = 88200, outRate: Int = 192000, bitPerfect: Boolean = false,
+            measured: Boolean = true, kind: String = "speaker", library: String = "Queue - 1 / 111",
+            outputLatency: Int = 120, connection: String = ""
+    ) = AudioPipelineSnapshot(
+            trackFormat = "FLAC", bitDepth = 24, sampleRateHz = 88200, bitrateKbps = 2823, channels = 2,
+            decoderName = "Android (hardware)", inputSampleRate = inRate, outputSampleRate = outRate,
+            resamplerType = "Software (Native)", resamplerQuality = "MadMax Native Sinc", resamplerCutoffHz = 42000,
+            effectiveInputSampleRate = inRate, effectiveOutputSampleRate = outRate,
+            dspFormat = "Float32", dspSampleRate = outRate, activeEqName = null, stereoExpandPercent = 100,
+            buffers = "2x (80 ms, 15360 frames)", latencyMs = 160, visualizerLatencyMs = 160,
+            replayGainTrackGain = null, replayGainTrackPeak = null, replayGainAlbumGain = null,
+            replayGainAlbumPeak = null, appliedReplayGainDb = 0f, audioOutputMode = "AAudio",
+            deviceName = "LinkBuds S", deviceBitDepthIn = 32, deviceBitDepthOut = 24, deviceSampleRate = 96000,
+            outputConnection = connection, bitPerfect = bitPerfect, fidelityScore = 80, buffersMeasured = measured,
+            outputLatencyMs = outputLatency, vizDelayMs = 300, libraryLabel = library, gapless = true,
+            eqMode = "graphic", eqBandsLabel = "10 (31 - 16K, Q 1.50)", eqStateLabel = "Equ Off",
+            effectsLabel = "Balance (0%)", toneLabel = "Tone Off", preampLabel = "0.0 dB",
+            rgPreampLabel = "0.0 dB", volumeControlLabel = "DVC", crossfadeLabel = "No fading",
+            outputFlags = "FLOAT", rateChain = "192 kHz → 96 kHz", bitsChain = "32 bit → 24 bit", dspScore = 12,
+            deviceKind = kind, resamplerSetting = "Built-in sinc – high quality", resamplerCutoffPercent = 97)
+
+    private fun stage(s: List<Stage>, title: String) = s.first { it.title == title }
+    private fun headings(st: Stage) = st.groups.map { it.heading }
+
+    @Test
+    fun stagesComeInPowerampOrder() {
+        assertEquals(listOf("Library", "Track", "Decoder", "Resampler", "DSP", "Output", "Output Device"),
+                AudioInfoStages.build(snapshot()).map { it.title })
+    }
+
+    @Test
+    fun libraryStageIsLeftOutWhenThereIsNoQueue() {
+        assertFalse(AudioInfoStages.build(snapshot(library = "")).any { it.title == "Library" })
+    }
+
+    @Test
+    fun trackReadsAsOneLineThenChannelsThenAGaplessLink() {
+        val lines = stage(AudioInfoStages.build(snapshot()), "Track").groups.single().lines
+        assertEquals("FLAC 24 bit 88.2 kHz 2823 kbps", lines[0].text)
+        assertEquals("2 Channels", lines[1].text)
+        assertEquals(Line("Gapless", Target.FADE), lines[2])
+    }
+
+    @Test
+    fun decoderTitleOpensDecoderSettings() {
+        assertEquals(Target.DECODER, stage(AudioInfoStages.build(snapshot()), "Decoder").titleTarget)
+    }
+
+    @Test
+    fun resamplerShowsSettingCutoffAndRates() {
+        val lines = stage(AudioInfoStages.build(snapshot()), "Resampler").groups.single().lines.map { it.text }
+        assertEquals(listOf("Built-in sinc – high quality", "Cutoff: 97%", "88.2 kHz → 192 kHz"), lines)
+    }
+
+    @Test
+    fun resamplerSaysNoResamplingWhenRatesMatch() {
+        val lines = stage(AudioInfoStages.build(snapshot(inRate = 96000, outRate = 96000)), "Resampler")
+            .groups.single().lines.map { it.text }
+        assertEquals(listOf("No resampling"), lines)
+    }
+
+    @Test
+    fun dspHasPowerampsGroupsWithLinks() {
+        val dsp = stage(AudioInfoStages.build(snapshot()), "DSP")
+        assertEquals(listOf(null, "Equalizer", "Tone", "Preamp", "RG preamp", "Volume Control", "Crossfade",
+                "Buffers", "Latency"), headings(dsp))
+        assertEquals(Target.TONE, dsp.groups.first { it.heading == "Tone" }.lines.single().target)
+        assertEquals(Target.DVC, dsp.groups.first { it.heading == "Volume Control" }.lines.single().target)
+        assertEquals(Line("Equalizer mode: graphic", Target.EQUALIZER),
+                dsp.groups.first { it.heading == "Equalizer" }.lines.first())
+    }
+
+    @Test
+    fun bitPerfectShowsProcessingAsBypassed() {
+        val dsp = stage(AudioInfoStages.build(snapshot(bitPerfect = true)), "DSP")
+        val h = headings(dsp)
+        assertFalse(h.contains("Equalizer") || h.contains("Tone") || h.contains("Preamp"))
+        assertEquals("Bypassed for bit-perfect output", dsp.groups.first { it.heading == "Processing" }.lines.single().text)
+        assertEquals("No DVC (bit-perfect)", dsp.groups.first { it.heading == "Volume Control" }.lines.single().text)
+    }
+
+    @Test
+    fun buffersSayWhenTheyAreOnlyAnEstimate() {
+        val dsp = stage(AudioInfoStages.build(snapshot(measured = false)), "DSP")
+        assertEquals("2x (80 ms, 15360 frames) (estimate)", dsp.groups.first { it.heading == "Buffers" }.lines.single().text)
+    }
+
+    @Test
+    fun outputHasDriverFlagsLatencyAndVizDelayLink() {
+        val out = stage(AudioInfoStages.build(snapshot()), "Output")
+        assertEquals(Target.OUTPUT, out.titleTarget)
+        assertEquals(listOf("AAudio", "24 bit", "192 kHz"), out.groups[0].lines.map { it.text })
+        assertEquals(listOf(null, "Flags", "Latency"), headings(out))
+        val latency = out.groups.first { it.heading == "Latency" }.lines
+        assertEquals("120 ms", latency[0].text)
+        assertEquals(Line("Visualization/lyrics delay: 300 ms", Target.VISUALIZER), latency[1])
+    }
+
+    @Test
+    fun outputLatencyIsLeftOutWhenNotMeasured() {
+        val latency = stage(AudioInfoStages.build(snapshot(outputLatency = -1)), "Output")
+            .groups.first { it.heading == "Latency" }.lines
+        assertEquals(1, latency.size)
+    }
+
+    @Test
+    fun deviceIconFollowsTheKindOfOutput() {
+        fun icon(kind: String) = stage(AudioInfoStages.build(snapshot(kind = kind)), "Output Device").icon
+        assertEquals(StageIcon.BLUETOOTH, icon("bluetooth"))
+        assertEquals(StageIcon.USB, icon("usb"))
+        assertEquals(StageIcon.WIRED, icon("wired"))
+        assertEquals(StageIcon.SPEAKER, icon("speaker"))
+        assertEquals(StageIcon.SPEAKER, icon(""))
+    }
+
+    @Test
+    fun deviceShowsNameBitsRateAndConnection() {
+        val dev = stage(AudioInfoStages.build(snapshot(connection = "Bluetooth\nLDAC 990 kbps")), "Output Device")
+        assertEquals(listOf("LinkBuds S", "32 bit → 24 bit", "192 kHz → 96 kHz"), dev.groups[0].lines.map { it.text })
+        assertEquals(listOf("Bluetooth", "LDAC 990 kbps"), dev.groups.first { it.heading == "Connection" }.lines.map { it.text })
+        assertTrue(dev.groups[0].lines[0].target == Target.OUTPUT)
+    }
+}

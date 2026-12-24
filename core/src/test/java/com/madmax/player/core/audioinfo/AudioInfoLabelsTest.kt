@@ -86,6 +86,24 @@ class AudioInfoLabelsTest {
     }
 
     @Test
+    fun decoderNamesSayWhoDecodes() {
+        assertEquals("Android software decoder (c2.android.flac.decoder)", L.decoder("c2.android.flac.decoder"))
+        assertEquals("Android software decoder (OMX.google.mp3.decoder)", L.decoder("OMX.google.mp3.decoder"))
+        assertEquals("Hardware decoder (c2.qti.aac.decoder)", L.decoder("c2.qti.aac.decoder"))
+        assertEquals("MadMax built-in FFmpeg decoder", L.decoder("MadMax Native FFmpeg Decoder"))
+        assertEquals("Waiting for the decoder", L.decoder("Android Built-in (pending)"))
+        assertEquals("—", L.decoder(""))
+    }
+
+    @Test
+    fun resamplerSettingNamesQualityAndTaps() {
+        assertEquals("Built-in sinc – high quality (64 taps)", L.resampler(64))
+        assertEquals("Built-in sinc – very high quality, more power (128 taps)", L.resampler(128))
+        assertEquals("Built-in sinc – fast (16 taps)", L.resampler(16))
+        assertEquals("Built-in sinc – standard (32 taps)", L.resampler(32))
+    }
+
+    @Test
     fun libraryShowsSourceAndPosition() {
         assertEquals("All Songs - 1 / 111", L.library("All Songs", 1, 111))
         assertEquals("Queue", L.library("Queue", 0, 0))
