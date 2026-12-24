@@ -147,7 +147,13 @@ internal fun BasePreferenceFragment.buildUserInterfacePanel(): List<Preference> 
                     else -> getString(R.string.simple)
                 }
             },
-            onPreferenceAction = { view, callback ->
+            onPreferenceAction = popup@{ view, callback ->
+                // The Proxima skin has its own player; the style is changed by switching skin.
+                if (UserInterfacePreferences.getSkin() == Skins.SKIN_PROXIMA) {
+                    android.widget.Toast.makeText(requireContext(), R.string.player_style_by_skin_hint,
+                            android.widget.Toast.LENGTH_LONG).show()
+                    return@popup
+                }
                 SharedScrollViewPopup(
                         container = panelContainerView(),
                         anchorView = view,

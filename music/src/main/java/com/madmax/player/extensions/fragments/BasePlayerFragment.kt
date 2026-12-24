@@ -253,11 +253,19 @@ abstract class BasePlayerFragment : MediaFragment() {
     private val playerThemeListener = object : ThemeChangedListener {
         override fun onThemeChanged(theme: Theme, isAnimating: Boolean) {
             updateBackdropScrim()
+            refreshGradientForTheme()
         }
 
         override fun onAccentChanged(accent: Accent) {
             updateBackdropScrim()
+            refreshGradientForTheme()
         }
+    }
+
+    /** The gradient fades into the theme colour (and falls back to the accent): rebuild it. */
+    private fun refreshGradientForTheme() {
+        if (view == null || AlbumArtPreferences.getPlayerBackdropStyle() != PlayerBackdrop.STYLE_GRADIENT) return
+        MediaPlaybackManager.getCurrentSong()?.let { loadBlurredBackdrop(it) }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

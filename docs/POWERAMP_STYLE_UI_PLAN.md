@@ -212,5 +212,7 @@ switches the whole look:
 - The Card player and the Proxima player share one class (`J/ui/player/CardStylePlayer.kt`);
   playback, ratings, volume slider, lyrics and visualizer work the same in both.
 - Not in this skin yet: style options inside the skin (button shapes and sizes, nav bar
-  width, track-highlight style, lyrics fonts), a rounded mini player, blurred library background.
+  width, track-highlight style, lyrics fonts), a rounded mini player, blurred library background.- Review fixes: the Proxima player now fills its rounded card even when Player style was
+  Carousel; the gradient follows a theme or accent change at once; the Player style row says
+  it is set by the skin instead of opening a list that wouldn't apply.
 

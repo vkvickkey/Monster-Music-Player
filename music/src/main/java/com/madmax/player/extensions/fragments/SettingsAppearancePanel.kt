@@ -232,6 +232,7 @@ internal fun BasePreferenceFragment.buildAppearancePanel(): List<Preference> {
                 AlbumArtPreferences.setPlayerBackdropStyle(
                         Skins.backdropAfterSwitch(skin, AlbumArtPreferences.getPlayerBackdropStyle()))
                 UserInterfacePreferences.setSkin(skin)
+                panelRefreshPreferences() // the Player background row may have changed too
             }))
     preferences.add(colors)
     preferences.add(themes)

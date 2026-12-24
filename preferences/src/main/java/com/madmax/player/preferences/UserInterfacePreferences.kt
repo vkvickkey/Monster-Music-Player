@@ -111,8 +111,9 @@ object UserInterfacePreferences {
             .getInt(PLAYER_INTERFACE, PLAYER_INTERFACE_FULL_ART)
     }
 
+    /** True when the player on screen is the Carousel one (the Proxima skin has its own player). */
     fun isCarouselInterface(): Boolean {
-        return getPlayerInterface() == PLAYER_INTERFACE_CAROUSEL
+        return getEffectivePlayerInterface() == PLAYER_INTERFACE_CAROUSEL
     }
 
     /**

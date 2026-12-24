@@ -70,4 +70,5 @@
     <string name="skin_proxima">Proxima-inspired</string>
     <string name="player_backdrop_gradient">Album colour gradient</string>
     <string name="player_style_by_skin">Set by the Proxima skin</string>
+    <string name="player_style_by_skin_hint">The Proxima skin uses its own player. To pick a player style, set Appearance › Skin to Poweramp-style.</string>
 </resources>
