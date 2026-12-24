@@ -145,7 +145,7 @@ Paths shortened: `…` = `src/main/java/com/madmax/player`.
 | Reset one category | **Missing** | Only per-setting defaults |
 | Crash reports | Built | `CrashReporterActivity` |
 | In-app diagnostic report export (engine state, no private paths) | **Missing** | |
-| `CODEC_SUPPORT_MATRIX.md` | **Missing** | Formats are known (section 2), but not written as a table |
+| `CODEC_SUPPORT_MATRIX.md` | Built | Written 2026-12-24, with `scripts/make_test_audio.py` (11 WAV test files with known values) |
 
 ## 5. What this plan adds beyond `POWERAMP_VS_MADMAX_STATUS.md`
 

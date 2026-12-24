@@ -360,3 +360,12 @@ Open Audio Info (player menu, or Settings > Audio > Audio Info) while a song pla
 - [ ] Internet radio: no File stage, and no extra data use from opening Audio Info.
 - [ ] With a phone connected, run `gradlew :repository:connectedDebugAndroidTest`: `AudioParcelTest` passes (a song keeps its size, path and ReplayGain after being passed between app parts).
 
+## 26. Test files and the codec table (2026-12-24)
+
+- [ ] Run `python scripts/make_test_audio.py`, copy `build/test-audio` to the phone's Music folder, rescan.
+- [ ] For each file, Audio Info's Track and File stages match `EXPECTED.md` (bits, rate, channels, length, size, Lossless).
+- [ ] `left_only_16bit_44k1.wav` is heard only on the left; with Mono on, in both ears.
+- [ ] `sweep_24bit_44k1_stereo.wav` on a 48 kHz output: with SoX, SWR and built-in, a clean rising tone, no whistles going the other way.
+- [ ] `silence_16bit_44k1_stereo.wav` with DSP off: no hiss. `full_scale_square_16bit_44k1.wav` (turn the volume down) with +6 dB EQ: no crackling.
+- [ ] Tick the "Phone test" column in `docs/CODEC_SUPPORT_MATRIX.md` for each format you play (own MP3, AAC, ALAC, FLAC, Opus, APE, WavPack, DSD files).
+
