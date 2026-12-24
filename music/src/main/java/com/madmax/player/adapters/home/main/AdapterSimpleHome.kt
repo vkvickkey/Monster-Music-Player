@@ -1,5 +1,8 @@
 package com.madmax.player.adapters.home.main
 
+import com.madmax.player.R
+import com.madmax.player.core.ui.Skins
+import com.madmax.player.preferences.UserInterfacePreferences
 import android.annotation.SuppressLint
 import android.view.LayoutInflater
 import android.view.View
@@ -42,6 +45,11 @@ class AdapterSimpleHome(private val data: MutableList<Any>) : RecyclerView.Adapt
             VIEW_TYPE_GROUP -> {
                 GroupHolder(AdapterHomeSimpleGroupBinding.inflate(LayoutInflater.from(parent.context), parent, false))
             }
+            // The Proxima skin's rows use their own layout with the same ids.
+            VIEW_TYPE_SIMPLE_PROXIMA -> {
+                SimpleHolder(AdapterHomeSimpleBinding.bind(LayoutInflater.from(parent.context)
+                        .inflate(R.layout.adapter_home_simple_proxima, parent, false)))
+            }
             else -> {
                 SimpleHolder(AdapterHomeSimpleBinding.inflate(LayoutInflater.from(parent.context), parent, false))
             }
@@ -64,7 +72,10 @@ class AdapterSimpleHome(private val data: MutableList<Any>) : RecyclerView.Adapt
                 val dataItem = data[position] as Panel
                 holder.binding.title.text = holder.context.getString(dataItem.titleResId)
                 holder.binding.icon.setImageResource(dataItem.iconResId)
-                holder.binding.count.text = counts[dataItem.titleResId] ?: ""
+                val count = counts[dataItem.titleResId].orEmpty()
+                holder.binding.count.text = count
+                // No number: no empty pill (Proxima rows draw a background behind it).
+                holder.binding.count.visibility = if (count.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
 
                 holder.binding.container.setOnClickListener {
                     adapterSimpleHomeCallbacks?.onItemClicked(dataItem, holder.bindingAdapterPosition, holder.binding.container)
@@ -85,6 +96,7 @@ class AdapterSimpleHome(private val data: MutableList<Any>) : RecyclerView.Adapt
         return when {
             data[position] is Group -> VIEW_TYPE_GROUP
             layoutType == CommonPreferencesConstants.GRID_TYPE_GRID -> VIEW_TYPE_GRID
+            UserInterfacePreferences.getSkin() == Skins.SKIN_PROXIMA -> VIEW_TYPE_SIMPLE_PROXIMA
             else -> VIEW_TYPE_SIMPLE
         }
     }
@@ -103,6 +115,7 @@ class AdapterSimpleHome(private val data: MutableList<Any>) : RecyclerView.Adapt
         private const val VIEW_TYPE_SIMPLE = 1
         private const val VIEW_TYPE_GRID = 2
         const val VIEW_TYPE_GROUP = 3
+        private const val VIEW_TYPE_SIMPLE_PROXIMA = 4
 
         interface AdapterSimpleHomeCallbacks : GeneralAdapterCallbacks {
             fun onItemClicked(panel: Panel, position: Int, view: View)

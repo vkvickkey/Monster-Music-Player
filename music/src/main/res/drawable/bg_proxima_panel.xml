@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Proxima skin (MadMax's own shape): translucent rounded panel behind the transport
+     buttons; neutral grey so it shows on dark and light themes over the gradient. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <corners android:radius="36dp" />
+    <solid android:color="#24808080" />
+    <stroke android:width="1dp" android:color="#1A808080" />
+</shape>

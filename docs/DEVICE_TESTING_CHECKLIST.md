@@ -463,3 +463,14 @@ Settings > Library > Scan When Music Files Change on.
 - [ ] With "Previous restarts song" on Never, the headset button, notification and widget Previous go to the previous song even late in a song; with "After 5 s" they restart it.
 - [ ] Library list Artists and Albums counts equal the number of rows on the Artists and Albums pages; adding songs to the queue updates the Queue count at once.
 
+## 34. Proxima-inspired skin (2026-12-24)
+
+- [ ] Settings › Appearance › Skin › Proxima-inspired, then open the player: large rounded artwork, centred title, wave seek bar, buttons in a rounded panel, floating bottom bar, coloured gradient behind.
+- [ ] Change songs with different covers: the gradient colour follows the cover; a song without a cover uses the accent colour.
+- [ ] Everything works in the Proxima player: play/pause/next/previous, seek, shuffle, repeat, favourite, lyrics, rating, volume slider (if on), Library, Equalizer, Search, Menu.
+- [ ] Rotate to landscape: artwork left, controls right, nothing cut off (scrolls if needed).
+- [ ] Library list shows rounded rows with counts in pills; rows without a count show no empty pill.
+- [ ] Settings › User interface › Player style shows "Set by the Proxima skin".
+- [ ] Switch Skin back to Poweramp-style: your chosen player style and blurred background come back; library rows are flat again. Your other settings are unchanged.
+- [ ] Light theme: panel, rows and bottom bar are visible in both skins.
+

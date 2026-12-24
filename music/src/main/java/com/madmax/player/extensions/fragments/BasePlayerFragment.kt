@@ -1,6 +1,7 @@
 package com.madmax.player.extensions.fragments
 
 import com.madmax.player.core.playback.PlayerTaps
+import com.madmax.player.core.ui.ArtColor
 import com.madmax.player.core.ui.PlayerBackdrop
 import android.content.SharedPreferences
 import android.graphics.Bitmap
@@ -677,24 +678,22 @@ abstract class BasePlayerFragment : MediaFragment() {
     }
 
     private fun openMenu() {
-        when (UserInterfacePreferences.getPlayerInterface()) {
-            UserInterfacePreferences.PLAYER_INTERFACE_SIMPLE,
-            UserInterfacePreferences.PLAYER_INTERFACE_CAROUSEL,
-            UserInterfacePreferences.PLAYER_INTERFACE_FULL_ART,
-            UserInterfacePreferences.PLAYER_INTERFACE_CARD -> {
-                openSongsMenu(
-                        audios = MediaPlaybackManager.getSongs(),
-                        position = MediaPlaybackManager.getCurrentSongPosition(),
-                        imageView = pager.getCurrentImageView(),
-                        showBookmarks = true
-                )
-            }
+        when (UserInterfacePreferences.getEffectivePlayerInterface()) {
             UserInterfacePreferences.PLAYER_INTERFACE_FADED -> {
                 openSongsMenu(
                         audios = MediaPlaybackManager.getSongs(),
                         position = MediaPlaybackManager.getCurrentSongPosition(),
                         showBookmarks = true,
                         imageView = null // No shared element transition on the faded player variant
+                )
+            }
+            // Simple, Carousel, Full Art, Card and the Proxima skin's player.
+            else -> {
+                openSongsMenu(
+                        audios = MediaPlaybackManager.getSongs(),
+                        position = MediaPlaybackManager.getCurrentSongPosition(),
+                        imageView = pager.getCurrentImageView(),
+                        showBookmarks = true
                 )
             }
         }
@@ -816,6 +815,11 @@ abstract class BasePlayerFragment : MediaFragment() {
 
     private fun updateBackdropScrim() {
         val scrim = backdropScrim ?: return
+        // The album-colour gradient already ends in the theme colour; a scrim would wash it out.
+        if (AlbumArtPreferences.getPlayerBackdropStyle() == PlayerBackdrop.STYLE_GRADIENT) {
+            scrim.background = null
+            return
+        }
         val bg = ThemeManager.theme.viewGroupTheme.backgroundColor
         val topColor = ColorUtils.setAlphaComponent(bg, 115)
         val midColor = ColorUtils.setAlphaComponent(bg, 185)
@@ -840,6 +844,11 @@ abstract class BasePlayerFragment : MediaFragment() {
             front.animate().cancel()
             front.setImageDrawable(null)
             back.setImageDrawable(null)
+            return
+        }
+
+        if (AlbumArtPreferences.getPlayerBackdropStyle() == PlayerBackdrop.STYLE_GRADIENT) {
+            loadGradientBackdrop(audio, front, back, requestedId)
             return
         }
 
@@ -890,6 +899,64 @@ abstract class BasePlayerFragment : MediaFragment() {
             .diskCacheStrategy(DiskCacheStrategy.ALL)
             .dontAnimate()
             .into(target)
+    }
+
+    /**
+     * Proxima-style background: a top-to-bottom gradient from the album art's main colour
+     * into the theme colour (ArtColor picks the colour from a 48 px copy of the art).
+     */
+    private fun loadGradientBackdrop(audio: Audio, front: ImageView, back: ImageView, requestedId: Long) {
+        val target = object : CustomTarget<Bitmap>() {
+            override fun onResourceReady(resource: Bitmap, transition: Transition<in Bitmap>?) {
+                if (!isAdded || view == null || backdropRequestAudioId != requestedId) return
+                val fallback = ThemeManager.accent.primaryAccentColor
+                val color = try {
+                    val pixels = IntArray(resource.width * resource.height)
+                    resource.getPixels(pixels, 0, resource.width, 0, 0, resource.width, resource.height)
+                    ArtColor.pick(pixels, fallback)
+                } catch (e: IllegalStateException) {
+                    fallback
+                }
+                showGradient(front, back, requestedId, color)
+            }
+
+            override fun onLoadFailed(errorDrawable: Drawable?) {
+                if (!isAdded || view == null || backdropRequestAudioId != requestedId) return
+                showGradient(front, back, requestedId, ThemeManager.accent.primaryAccentColor)
+            }
+
+            override fun onLoadCleared(placeholder: Drawable?) {}
+        }
+        backdropTarget = target
+        Glide.with(this)
+            .asBitmap()
+            .load(audio)
+            .override(48, 48)
+            .disallowHardwareConfig() // getPixels() needs a software bitmap
+            .diskCacheStrategy(DiskCacheStrategy.ALL)
+            .dontAnimate()
+            .into(target)
+    }
+
+    private fun showGradient(front: ImageView, back: ImageView, requestedId: Long, color: Int) {
+        val bg = ThemeManager.theme.viewGroupTheme.backgroundColor
+        val gradient = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(ColorUtils.blendARGB(bg, color, 0.62f), ColorUtils.blendARGB(bg, color, 0.28f), bg)
+        )
+        back.setImageDrawable(gradient)
+        back.alpha = 1f
+        front.animate().cancel()
+        front.animate()
+            .alpha(0f)
+            .setDuration(320L)
+            .withEndAction {
+                if (!isAdded || view == null || backdropRequestAudioId != requestedId) return@withEndAction
+                front.setImageDrawable(gradient)
+                front.alpha = 1f
+                back.setImageDrawable(null)
+            }
+            .start()
     }
 
     private fun updatePlayButtonState(isPlaying: Boolean) {
@@ -1179,6 +1246,7 @@ abstract class BasePlayerFragment : MediaFragment() {
                 waveformSeekbar.waveformMode = PlayerPreferences.getWaveformMode()
             }
             AlbumArtPreferences.PLAYER_BACKDROP_STYLE, AlbumArtPreferences.PLAYER_BACKDROP_BLUR -> {
+                updateBackdropScrim()
                 MediaPlaybackManager.getCurrentSong()?.let { loadBlurredBackdrop(it) }
             }
             PlayerPreferences.PCM_INFO_MODE -> {

@@ -1,10 +1,11 @@
 package com.madmax.player.core.ui
 
-/** The player's background: blurred album art (default) or the plain theme colour. */
+/** The player's background: blurred album art (default), plain theme colour, or album-colour gradient. */
 object PlayerBackdrop {
     const val STYLE_BLUR = 0
     const val STYLE_PLAIN = 1
-    val STYLES = intArrayOf(STYLE_BLUR, STYLE_PLAIN)
+    const val STYLE_GRADIENT = 2
+    val STYLES = intArrayOf(STYLE_BLUR, STYLE_GRADIENT, STYLE_PLAIN)
 
     const val STRENGTH_LIGHT = 0
     const val STRENGTH_MEDIUM = 1

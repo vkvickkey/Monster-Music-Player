@@ -192,3 +192,25 @@ The steps can run back to back; the only hard stop is UI-12, which needs a phone
   song" (`CrossfadePlayerManager` session player, `PlayerTaps.previousAction`); home Albums/Artists
   counts come from the same lists as their pages; the Queue count updates when the queue changes.
 
+---
+
+## 7. Proxima-inspired skin (built 2026-12-24, 🟡 not phone-tested)
+
+The Poweramp-style UI above stays as it is and stays the default. Settings › Appearance › Skin
+switches the whole look:
+
+| | Poweramp-style (default) | Proxima-inspired |
+|---|---|---|
+| Player | Your Player style choice (Full Art, Card, …) | Its own player: large rounded artwork, centred title with favourite/lyrics either side, wave seek bar, transport in a rounded panel, floating rounded bottom bar (`J/ui/player/ProximaPlayer.kt`, `L/fragment_player_proxima.xml`, `layout-land/fragment_player_proxima.xml`) |
+| Background | Blurred art (or your choice) | Album-colour gradient (`core/.../ui/Skins.kt` `ArtColor`); Blur and Theme colour still selectable |
+| Library list | Flat rows with dividers | Rounded cards, larger icon tiles, counts in pills (`L/adapter_home_simple_proxima.xml`) |
+
+- Clean room: Proxima (the Poweramp skin add-on) was used only as a list of ideas — rounded
+  artwork, centred metadata, wave seek bar, rounded control panel, floating navigation,
+  gradient background, shaped library tiles. No Proxima/Poweramp code, XML, drawables, fonts,
+  strings or names of its settings were copied; every layout and shape here is MadMax's own.
+- The Card player and the Proxima player share one class (`J/ui/player/CardStylePlayer.kt`);
+  playback, ratings, volume slider, lyrics and visualizer work the same in both.
+- Not in this skin yet: style options inside the skin (button shapes and sizes, nav bar
+  width, track-highlight style, lyrics fonts), a rounded mini player, blurred library background.
+

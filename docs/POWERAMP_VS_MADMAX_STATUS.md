@@ -263,3 +263,8 @@ player, notification colour on Android 13+, Poweramp skins.
   strength, six more accents, recent searches, spoken labels on 157 buttons.
 - What each step still lacks is listed in `docs/POWERAMP_STYLE_UI_PLAN.md` section 6.
 
+### Step 11 — Proxima-inspired skin (built 2026-12-24, not phone-tested)
+- Settings › Appearance › Skin: Poweramp-style (default, unchanged) or Proxima-inspired (own
+  player screen, album-colour gradient background, rounded library rows). Details and what's
+  still missing: `docs/POWERAMP_STYLE_UI_PLAN.md` section 7.
+

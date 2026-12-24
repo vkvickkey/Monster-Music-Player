@@ -373,6 +373,10 @@ class SimpleHome : BaseHomeFragment() {
             MainPreferences.APP_LABEL -> {
                 headerBinding.label.setAppLabel()
             }
+            UserInterfacePreferences.SKIN -> {
+                // New row type for the new skin: rebuild the rows.
+                adapterSimpleHome?.notifyItemRangeChanged(0, adapterSimpleHome?.itemCount ?: 0)
+            }
         }
     }
 

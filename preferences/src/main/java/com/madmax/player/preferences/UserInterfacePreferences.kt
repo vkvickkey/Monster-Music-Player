@@ -371,4 +371,17 @@ object UserInterfacePreferences {
             putBoolean(OLD_DEFAULTS_KEPT, true)
         }
     }
+
+    /** Look of the app: Skins.SKIN_POWERAMP (default) or Skins.SKIN_PROXIMA. */
+    const val SKIN = "ui_skin"
+
+    fun getSkin(): Int = com.madmax.player.core.ui.Skins.skinOrDefault(getSharedPreferences().getInt(SKIN, 0))
+
+    fun setSkin(skin: Int) {
+        getSharedPreferences().edit { putInt(SKIN, com.madmax.player.core.ui.Skins.skinOrDefault(skin)) }
+    }
+
+    /** The player screen actually shown: the skin's own, or the Player style setting. */
+    fun getEffectivePlayerInterface(): Int =
+        com.madmax.player.core.ui.Skins.playerStyle(getSkin(), getPlayerInterface())
 }

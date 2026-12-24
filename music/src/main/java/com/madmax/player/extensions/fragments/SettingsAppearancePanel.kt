@@ -1,5 +1,7 @@
 package com.madmax.player.extensions.fragments
 
+import com.madmax.player.core.ui.Skins
+import com.madmax.player.preferences.UserInterfacePreferences
 import com.madmax.player.core.ui.PlayerBackdrop
 import android.widget.TextView
 import com.madmax.player.R
@@ -222,6 +224,15 @@ internal fun BasePreferenceFragment.buildAppearancePanel(): List<Preference> {
             }
     )
 
+    // Skin: the Poweramp-style UI or the Proxima-inspired skin (its own player, gradient, rows).
+    preferences.add(choicePopup(R.string.skin, R.string.skin_summary, Skins.SKINS,
+            { getString(if (it == Skins.SKIN_PROXIMA) R.string.skin_proxima else R.string.skin_poweramp) },
+            UserInterfacePreferences::getSkin,
+            { skin ->
+                AlbumArtPreferences.setPlayerBackdropStyle(
+                        Skins.backdropAfterSwitch(skin, AlbumArtPreferences.getPlayerBackdropStyle()))
+                UserInterfacePreferences.setSkin(skin)
+            }))
     preferences.add(colors)
     preferences.add(themes)
     preferences.add(accentColor)
@@ -241,7 +252,11 @@ internal fun BasePreferenceFragment.buildAppearancePanel(): List<Preference> {
     preferences.add(albumArtCrop)
     preferences.add(albumArtGreyscale)
     preferences.add(choicePopup(R.string.player_backdrop, R.string.player_backdrop_summary, PlayerBackdrop.STYLES,
-            { getString(if (it == PlayerBackdrop.STYLE_PLAIN) R.string.player_backdrop_plain else R.string.player_backdrop_blur) },
+            { getString(when (it) {
+                PlayerBackdrop.STYLE_PLAIN -> R.string.player_backdrop_plain
+                PlayerBackdrop.STYLE_GRADIENT -> R.string.player_backdrop_gradient
+                else -> R.string.player_backdrop_blur
+            }) },
             AlbumArtPreferences::getPlayerBackdropStyle, AlbumArtPreferences::setPlayerBackdropStyle))
     preferences.add(choicePopup(R.string.player_backdrop_strength, R.string.player_backdrop_strength_summary, PlayerBackdrop.STRENGTHS,
             { getString(when (it) {

@@ -1,6 +1,7 @@
 package com.madmax.player.extensions.fragments
 
 import com.madmax.player.core.playback.PlayerTaps
+import com.madmax.player.core.ui.Skins
 import android.widget.TextView
 import com.madmax.player.R
 import com.madmax.player.decorations.popups.PopupMenuItem
@@ -135,7 +136,9 @@ internal fun BasePreferenceFragment.buildUserInterfacePanel(): List<Preference> 
             icon = R.drawable.ic_radio,
             type = PreferenceType.POPUP,
             valueProvider = {
-                when (UserInterfacePreferences.getPlayerInterface()) {
+                // The Proxima skin (Settings > Appearance > Skin) has its own player.
+                if (UserInterfacePreferences.getSkin() == Skins.SKIN_PROXIMA) getString(R.string.player_style_by_skin)
+                else when (UserInterfacePreferences.getPlayerInterface()) {
                     UserInterfacePreferences.PLAYER_INTERFACE_FADED -> getString(R.string.faded)
                     UserInterfacePreferences.PLAYER_INTERFACE_SIMPLE -> getString(R.string.simple)
                     UserInterfacePreferences.PLAYER_INTERFACE_CAROUSEL -> getString(R.string.carousel)
