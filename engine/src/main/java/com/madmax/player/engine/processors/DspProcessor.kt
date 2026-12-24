@@ -306,6 +306,18 @@ class DspProcessor(
         nativeDspSetMonoOutput(nativeHandle, enabled)
     }
 
+    /** Swaps left and right when [enabled]; glides over 20 ms so it never clicks. */
+    fun setChannelSwap(enabled: Boolean) {
+        if (nativeHandle == 0L) return
+        nativeDspSetChannelSwap(nativeHandle, enabled)
+    }
+
+    /** How fast the limiter's gain recovers after a peak, in milliseconds (5 – 2000). */
+    fun setLimiterRelease(releaseMs: Float) {
+        if (nativeHandle == 0L) return
+        nativeDspSetLimiterRelease(nativeHandle, releaseMs.coerceIn(5f, 2000f))
+    }
+
     /**
      * Turns the output peak limiter on or off. The limiter lets the preamp and EQ boost
      * the sound without clipping.
@@ -572,6 +584,8 @@ class DspProcessor(
     )
 
     private external fun nativeDspSetMonoOutput(handle: Long, enabled: Boolean)
+    private external fun nativeDspSetChannelSwap(handle: Long, enabled: Boolean)
+    private external fun nativeDspSetLimiterRelease(handle: Long, releaseMs: Float)
 
     private external fun nativeDspSetLimiter(handle: Long, enabled: Boolean, ceilingDb: Float)
 

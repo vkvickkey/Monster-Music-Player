@@ -68,6 +68,13 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
 
+                <!-- Live output level, L and R (LevelMeterView, added in code) -->
+                <FrameLayout
+                    android:id="@+id/live_meter_container"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="@dimen/padding_8" />
+
                 <!-- Poweramp-style stages, built in code from AudioInfoStages -->
                 <LinearLayout
                     android:id="@+id/stages_container"

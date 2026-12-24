@@ -4,9 +4,11 @@ import androidx.annotation.OptIn
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
+import com.madmax.player.core.dsp.Dynamics
 import com.madmax.player.engine.utils.PcmUtils
 import java.nio.ByteBuffer
 import kotlin.math.abs
+import kotlin.math.pow
 
 /**
  * An [AudioProcessor] that applies a stereo-linked dynamic range compressor tuned for
@@ -18,7 +20,7 @@ import kotlin.math.abs
  *     slow release coefficients. Deriving gain from the smoothed envelope — not from the
  *     raw sample — prevents the gain from oscillating at audio frequency across every
  *     zero crossing, which would produce near-zero net compression.
- *  3. Above the threshold the gain is reduced by the configured ratio (hard-knee).
+ *  3. Above the threshold the gain is reduced by the configured ratio (hard knee, in dB).
  *  4. A makeup gain is applied after compression so quiet passages come up to a
  *     comfortable audible level.
  *  5. A brick-wall clamp at ±1.0 guards against the brief overshoot that happens
@@ -26,13 +28,12 @@ import kotlin.math.abs
  *     This behaves as a transparent mastering limiter — the transient is caught within
  *     the 7 ms attack window and is essentially inaudible.
  *
- * Parameter derivation (48 kHz sample rate):
- *  - attackCoef  = 1 − exp(−1 / (48000 × 0.007)) ≈ 0.00300  → ≈7 ms attack
- *  - releaseCoef = 1 − exp(−1 / (48000 × 0.350)) ≈ 0.0000595 → ≈350 ms release
- *
- * Makeup gain budget (no clipping within normal operating range):
- *  At full-scale input (envelope = 1.0): compressed amplitude = 0.1 + 0.9/8 = 0.2125
- *  makeupGain = 3.0 → peak output = 0.2125 × 3.0 = 0.638 (≈ −4 dBFS, safe headroom).
+ * Settings (Settings > Audio > Compressor, [setParams]); defaults are the old fixed night mode:
+ *  - threshold -20 dBFS, ratio 8:1, attack 7 ms, release 350 ms, makeup +9.5 dB
+ *  - the ratio works in decibels: above the threshold the level rises 1/ratio dB per dB
+ *    ([Dynamics.compressorGain]); attack/release coefficients come from the stream's own
+ *    sample rate ([Dynamics.onePole]), not a fixed 48 kHz
+ *  - with the defaults a 0 dBFS peak comes out at -20 + 20/8 + 9.5 = -8 dBFS
  *
  * Supports all four PCM encodings via [PcmUtils].
  *
@@ -44,40 +45,31 @@ class NightModeProcessor : BaseAudioProcessor() {
     @Volatile
     private var isEnabled: Boolean = false
 
-    /**
-     * Level above which compression begins (linear amplitude, −20 dBFS).
-     * Chosen to catch the bulk of music peaks while leaving the softest
-     * passages uncompressed before makeup gain.
-     */
-    private val threshold = 0.1f
+    /** Level above which compression begins, in dBFS (default -20). */
+    @Volatile
+    private var thresholdDb = Dynamics.DEFAULT_COMP_THRESHOLD_DB.toFloat()
 
-    /**
-     * Compression ratio above the threshold.
-     * 8:1 strongly limits loud transients while keeping the overall
-     * character musical rather than crushed.
-     */
-    private val ratio = 8f
+    /** Compression ratio above the threshold (default 8:1). */
+    @Volatile
+    private var ratio = Dynamics.DEFAULT_COMP_RATIO_TENTHS / 10f
 
-    /**
-     * Linear gain applied after compression (≈ +9.5 dB).
-     * Calculated so that a full-scale (0 dBFS) input peak is held to ≈ −4 dBFS
-     * after compression and makeup, leaving clean headroom for the brick-wall
-     * output clamp to catch any residual attack overshoot.
-     */
-    private val makeupGain = 3.0f
+    /** Attack and release times in milliseconds (defaults 7 and 350). */
+    @Volatile
+    private var attackMs = Dynamics.DEFAULT_COMP_ATTACK_MS.toFloat()
 
-    /**
-     * Per-sample attack coefficient (≈7 ms at 48 kHz).
-     * Fast enough to grab loud transients; slow enough not to add distortion
-     * to bass fundamentals.
-     */
-    private val attackCoef = 0.003f
+    @Volatile
+    private var releaseMs = Dynamics.DEFAULT_COMP_RELEASE_MS.toFloat()
 
-    /**
-     * Per-sample release coefficient (≈350 ms at 48 kHz).
-     * Slow release prevents audible gain pumping on rhythmic material.
-     */
-    private val releaseCoef = 0.0000595f
+    /** Linear gain applied after compression (default +9.5 dB). */
+    @Volatile
+    private var makeupGain = 10f.pow(Dynamics.DEFAULT_COMP_MAKEUP_TENTHS_DB / 200f)
+
+    /** Per-sample envelope coefficients, worked out from the stream's sample rate. */
+    private var attackCoef = Dynamics.onePole(attackMs, 48_000)
+    private var releaseCoef = Dynamics.onePole(releaseMs, 48_000)
+    private var coefRate = 0
+    private var coefAttackMs = Float.NaN
+    private var coefReleaseMs = Float.NaN
 
     /**
      * Running envelope level shared across calls.
@@ -106,6 +98,30 @@ class NightModeProcessor : BaseAudioProcessor() {
         this.isEnabled = enabled
     }
 
+    /**
+     * Sets the compressor: [thresholdDb] in dBFS, [ratio] (e.g. 8 for 8:1), [attackMs] and
+     * [releaseMs] for the level follower, [makeupDb] added after compression.
+     */
+    fun setParams(thresholdDb: Float, ratio: Float, attackMs: Float, releaseMs: Float, makeupDb: Float) {
+        this.thresholdDb = thresholdDb.coerceIn(-60f, 0f)
+        this.ratio = ratio.coerceIn(1f, 50f)
+        this.attackMs = attackMs.coerceIn(0.1f, 500f)
+        this.releaseMs = releaseMs.coerceIn(1f, 5000f)
+        this.makeupGain = 10f.pow(makeupDb.coerceIn(0f, 24f) / 20f)
+    }
+
+    /** Recomputes the envelope coefficients when the rate or the times changed. */
+    private fun updateCoefficients(rate: Int) {
+        val a = attackMs
+        val r = releaseMs
+        if (rate == coefRate && a == coefAttackMs && r == coefReleaseMs) return
+        attackCoef = Dynamics.onePole(a, rate)
+        releaseCoef = Dynamics.onePole(r, rate)
+        coefRate = rate
+        coefAttackMs = a
+        coefReleaseMs = r
+    }
+
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         // Resize the pre-allocated buffer to match the actual channel count.
         if (sampleBuffer.size != inputAudioFormat.channelCount) {
@@ -132,6 +148,10 @@ class NightModeProcessor : BaseAudioProcessor() {
 
         val encoding = inputAudioFormat.encoding
         val channelCount = inputAudioFormat.channelCount
+        updateCoefficients(inputAudioFormat.sampleRate)
+        val threshold = thresholdDb
+        val ratio = ratio
+        val makeupGain = makeupGain
         val frameSize = PcmUtils.bytesPerSample(encoding) * channelCount
 
         while (inputBuffer.remaining() >= frameSize) {
@@ -156,12 +176,7 @@ class NightModeProcessor : BaseAudioProcessor() {
             }
 
             // Gain from the smoothed envelope, not the raw sample.
-            val gain = if (envelope > threshold) {
-                val compressedAmplitude = threshold + (envelope - threshold) / ratio
-                (compressedAmplitude / envelope).coerceIn(0f, 1f)
-            } else {
-                1.0f
-            }
+            val gain = Dynamics.compressorGain(envelope, threshold, ratio)
 
             val totalGain = gain * makeupGain
 

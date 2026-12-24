@@ -1,52 +1,60 @@
 package com.madmax.player.dialogs.app
 
-import com.madmax.player.core.audioinfo.AudioInfoLabels
-import android.widget.Toast
-import android.content.Context
-import android.content.ClipboardManager
-import android.content.ClipData
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.text.style.UnderlineSpan
+import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
-import android.content.res.ColorStateList
-import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.TextView
-import androidx.annotation.DrawableRes
-import com.madmax.player.decorations.typeface.TypeFaceTextView
-import com.madmax.player.dialogs.app.audioinfo.AudioInfoStages
-import com.madmax.player.dialogs.app.audioinfo.Stage
-import com.madmax.player.dialogs.app.audioinfo.StageIcon
-import com.madmax.player.dialogs.app.audioinfo.StageArrowView
-import com.madmax.player.dialogs.app.audioinfo.Target
-import androidx.annotation.StringRes
-import com.madmax.player.extensions.fragments.ScopedFragment
-import com.madmax.player.ui.panels.Equalizer
-import com.madmax.player.ui.preferences.main.AudioEngine
-import com.madmax.player.ui.preferences.sub.AudioSubPanel
-import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.fragment.app.FragmentManager
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.madmax.player.R
+import com.madmax.player.core.audioinfo.AudioInfoLabels
+import com.madmax.player.core.audioinfo.LiveLevels
+import com.madmax.player.core.audioinfo.MeterBallistics
 import com.madmax.player.databinding.DialogAudioStateSnapshotBinding
 import com.madmax.player.decorations.popups.SharedDialogPopup
+import com.madmax.player.decorations.typeface.TypeFaceTextView
+import com.madmax.player.dialogs.app.audioinfo.AudioInfoStages
+import com.madmax.player.dialogs.app.audioinfo.LevelMeterView
+import com.madmax.player.dialogs.app.audioinfo.Stage
+import com.madmax.player.dialogs.app.audioinfo.StageArrowView
+import com.madmax.player.dialogs.app.audioinfo.StageIcon
+import com.madmax.player.dialogs.app.audioinfo.Target
 import com.madmax.player.engine.managers.AudioPipelineManager
 import com.madmax.player.engine.model.AudioPipelineSnapshot
 import com.madmax.player.engine.output.AudioCapabilityProbe
 import com.madmax.player.extensions.dialogs.MediaBottomDialogFragment
+import com.madmax.player.extensions.fragments.ScopedFragment
 import com.madmax.player.theme.managers.ThemeManager
+import com.madmax.player.ui.panels.Equalizer
+import com.madmax.player.ui.preferences.main.AudioEngine
+import com.madmax.player.ui.preferences.sub.AudioSubPanel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
@@ -113,6 +121,8 @@ class AudioPipelineDialog : MediaBottomDialogFragment() {
         // Ask the service to push a fresh snapshot right now. This is needed when
         // the dialog opens between periodic pulses, or when the player is paused.
         AudioPipelineManager.requestRefresh()
+
+        startLiveMeter()
 
         lifecycleScope.launch {
             AudioPipelineManager.snapshotFlow
@@ -467,6 +477,34 @@ class AudioPipelineDialog : MediaBottomDialogFragment() {
      * Draws the Poweramp-style stages (icon + arrow on the left, title and lines on the right),
      * the big Fidelity and DSP numbers, and the toggle for the full technical list.
      */
+    /**
+     * Live L/R output level, about 20 times a second while the dialog is on screen. Reads the
+     * peaks the DSP publishes (LiveLevels); paused or bypassed playback reads as silence.
+     */
+    private fun startLiveMeter() {
+        val meter = LevelMeterView(requireContext()).apply {
+            barColor = ThemeManager.accent.primaryAccentColor
+            textColor = ThemeManager.theme.textViewTheme.secondaryTextColor
+            contentDescription = getString(R.string.ai_live_level)
+        }
+        binding.liveMeterContainer.addView(meter)
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                val left = MeterBallistics()
+                val right = MeterBallistics()
+                var last = SystemClock.uptimeMillis()
+                while (isActive) {
+                    delay(50)
+                    val now = SystemClock.uptimeMillis()
+                    val dt = (now - last).toFloat()
+                    last = now
+                    meter.setLevels(left.update(LiveLevels.toDb(LiveLevels.left()), dt),
+                            right.update(LiveLevels.toDb(LiveLevels.right()), dt))
+                }
+            }
+        }
+    }
+
     private fun renderStages(s: AudioPipelineSnapshot) {
         val b = binding
         b.scoreFidelity.text = if (s.fidelityScore >= 0) s.fidelityScore.toString() else "—"

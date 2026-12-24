@@ -1577,6 +1577,9 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
             AudioPreferences.CROSSFEED,
             AudioPreferences.OUTPUT_LIMITER,
             AudioPreferences.DITHER,
+            AudioPreferences.CHANNEL_SWAP,
+            AudioPreferences.LIMITER_CEILING,
+            AudioPreferences.LIMITER_RELEASE,
             AudioPreferences.DITHER_TYPE -> {
                 Log.d(TAG, "Output stage preference changed: $key")
                 audioProcessorManager.applyOutputStages()
@@ -1653,6 +1656,11 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 Log.d(TAG, "Karaoke mode preference changed to: $enabled")
                 applyKaraokeModeToProcessor(enabled)
             }
+            AudioPreferences.COMP_THRESHOLD,
+            AudioPreferences.COMP_RATIO,
+            AudioPreferences.COMP_ATTACK,
+            AudioPreferences.COMP_RELEASE,
+            AudioPreferences.COMP_MAKEUP -> audioProcessorManager.applyCompressorSettings()
             EqualizerPreferences.NIGHT_MODE_ENABLED -> {
                 val enabled = EqualizerPreferences.isNightModeEnabled()
                 Log.d(TAG, "Night mode preference changed to: $enabled")

@@ -109,6 +109,25 @@
     <string name="output_pcm_format_16">16-bit integer</string>
     <string name="output_pcm_format_24">24-bit integer</string>
     <string name="output_pcm_format_32">32-bit integer</string>
+    <string name="limiter_ceiling">Limiter ceiling</string>
+    <string name="limiter_ceiling_summary">The loudest peak the limiter lets through. -0.3 dB leaves a little room for converters that overshoot.</string>
+    <string name="limiter_release">Limiter release</string>
+    <string name="limiter_release_summary">How fast the volume comes back after the limiter catches a peak. Short is louder but can pump; long is smoother.</string>
+    <string name="channel_swap">Swap left and right</string>
+    <string name="channel_swap_summary">Plays the left channel on the right and the right on the left.</string>
+    <string name="compressor">Compressor</string>
+    <string name="compressor_summary">Makes loud parts quieter and, with makeup gain, quiet parts louder. Good for night listening or noisy places. Turns dither off.</string>
+    <string name="compressor_threshold">Compressor threshold</string>
+    <string name="compressor_threshold_summary">Level where compression starts. Lower squeezes more of the music.</string>
+    <string name="compressor_ratio">Compressor ratio</string>
+    <string name="compressor_ratio_summary">How hard loud parts are held down. 8:1 means 8 dB louder input comes out only 1 dB louder.</string>
+    <string name="compressor_attack">Compressor attack</string>
+    <string name="compressor_attack_summary">How fast it reacts to a loud sound. Short catches drum hits; longer keeps them punchy.</string>
+    <string name="compressor_release">Compressor release</string>
+    <string name="compressor_release_summary">How fast it lets go after a loud sound. Short can make the volume pump.</string>
+    <string name="compressor_makeup">Compressor makeup gain</string>
+    <string name="compressor_makeup_summary">Volume added after compression so the overall level comes back up.</string>
+    <string name="ai_live_level">Live level</string>
 
     <!-- Decoder -->
     <string name="decoder_automatic_desc">Android\'s decoder for everything it can play; FFmpeg only for the rest.</string>

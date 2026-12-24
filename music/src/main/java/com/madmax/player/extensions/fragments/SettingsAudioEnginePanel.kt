@@ -4,6 +4,7 @@ import android.util.Log
 import android.widget.TextView
 import com.madmax.player.R
 import com.madmax.player.core.dsp.Dither
+import com.madmax.player.core.dsp.Dynamics
 import com.madmax.player.core.output.OutputBuffer
 import com.madmax.player.core.output.OutputPcmFormat
 import com.madmax.player.core.output.UsbQuirks
@@ -689,6 +690,59 @@ internal fun BasePreferenceFragment.buildEngineSection(section: String?): List<P
             }
     )
 
+    val limiterCeilingPopup = choicePopup(
+            R.string.limiter_ceiling, R.string.limiter_ceiling_summary, Dynamics.LIMITER_CEILINGS_TENTHS_DB,
+            { Dynamics.tenthsDbLabel(it) },
+            AudioPreferences::getLimiterCeilingTenthsDb, AudioPreferences::setLimiterCeilingTenthsDb)
+
+    val limiterReleasePopup = choicePopup(
+            R.string.limiter_release, R.string.limiter_release_summary, Dynamics.LIMITER_RELEASES_MS,
+            { getString(R.string.output_buffer_ms, it) },
+            AudioPreferences::getLimiterReleaseMs, AudioPreferences::setLimiterReleaseMs)
+
+    val channelSwapToggle = Preference(
+            title = R.string.channel_swap,
+            summary = R.string.channel_swap_summary,
+            icon = R.drawable.ic_headset,
+            type = PreferenceType.SWITCH,
+            onPreferenceAction = { view, _ ->
+                AudioPreferences.setChannelSwap((view as MadMaxSwitch).isChecked)
+            },
+            valueProvider = Supplier {
+                AudioPreferences.isChannelSwapEnabled()
+            }
+    )
+
+    val compressorToggle = Preference(
+            title = R.string.compressor,
+            summary = R.string.compressor_summary,
+            icon = R.drawable.ic_volume_up,
+            type = PreferenceType.SWITCH,
+            onPreferenceAction = { view, _ ->
+                EqualizerPreferences.setNightModeEnabled((view as MadMaxSwitch).isChecked)
+            },
+            valueProvider = Supplier {
+                EqualizerPreferences.isNightModeEnabled()
+            }
+    )
+
+    fun compressorRows() = listOf(
+            choicePopup(R.string.compressor_threshold, R.string.compressor_threshold_summary,
+                    Dynamics.COMP_THRESHOLDS_DB, { Dynamics.tenthsDbLabel(it * 10) },
+                    AudioPreferences::getCompThresholdDb, AudioPreferences::setCompThresholdDb),
+            choicePopup(R.string.compressor_ratio, R.string.compressor_ratio_summary,
+                    Dynamics.COMP_RATIOS_TENTHS, { Dynamics.ratioLabel(it) },
+                    AudioPreferences::getCompRatioTenths, AudioPreferences::setCompRatioTenths),
+            choicePopup(R.string.compressor_attack, R.string.compressor_attack_summary,
+                    Dynamics.COMP_ATTACKS_MS, { getString(R.string.output_buffer_ms, it) },
+                    AudioPreferences::getCompAttackMs, AudioPreferences::setCompAttackMs),
+            choicePopup(R.string.compressor_release, R.string.compressor_release_summary,
+                    Dynamics.COMP_RELEASES_MS, { getString(R.string.output_buffer_ms, it) },
+                    AudioPreferences::getCompReleaseMs, AudioPreferences::setCompReleaseMs),
+            choicePopup(R.string.compressor_makeup, R.string.compressor_makeup_summary,
+                    Dynamics.COMP_MAKEUPS_TENTHS_DB, { Dynamics.tenthsDbLabel(it) },
+                    AudioPreferences::getCompMakeupTenthsDb, AudioPreferences::setCompMakeupTenthsDb))
+
     val crossfeedToggle = Preference(
             title = R.string.crossfeed,
             summary = R.string.crossfeed_summary,
@@ -1111,8 +1165,13 @@ internal fun BasePreferenceFragment.buildEngineSection(section: String?): List<P
     }
     addIf(AudioSubPanel.SECTION_TONE) {
         preferences.add(limiterToggle)
+        preferences.add(limiterCeilingPopup)
+        preferences.add(limiterReleasePopup)
+        preferences.add(compressorToggle)
+        preferences.addAll(compressorRows())
         preferences.add(crossfeedToggle)
         preferences.add(monoToggle)
+        preferences.add(channelSwapToggle)
         if (section == null) preferences.add(toneHeader)
         preferences.add(bassFrequencyPopup)
         preferences.add(trebleFrequencyPopup)

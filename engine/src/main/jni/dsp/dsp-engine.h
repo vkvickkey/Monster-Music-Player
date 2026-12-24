@@ -15,7 +15,7 @@
  *   6a. Sound effects, each bypassed when off: Bass Enhance -> Loudness -> Clarity ->
  *       Spatial Audio -> Volume Leveler
  *   7. Freeverb-style stereo reverb (parallel combs + series allpasses) — gated by [reverbEnabled]
- *   8. Optional mono mix
+ *   8. Optional channel swap, then mono mix
  *   9. Optional output peak limiter (keeps preamp / EQ boosts from clipping)
  *  10. Optional TPDF dither for 16-bit or 24-bit integer output
  *  11. Mono downmix → output-latency pre-delay ring buffer → visualizer FFT trigger
@@ -433,6 +433,15 @@ struct DspContext {
 
     /** How much of the mono sum is heard (0..1); glides over 20 ms when switched. */
     float monoMix;
+
+    /** When true left and right are swapped (headphones worn the other way round). */
+    bool swapChannels;
+
+    /** How far the swap has gone (0 = normal, 1 = swapped); glides over 20 ms when switched. */
+    float swapMix;
+
+    /** Limiter release time in seconds (how fast the gain recovers after a peak). */
+    float limiterReleaseSec;
 
     /** When true the output peak limiter runs; it stops boosted audio from clipping. */
     bool limiterEnabled;

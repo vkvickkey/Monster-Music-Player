@@ -927,7 +927,7 @@ static void feedVisualizer(DspContext *ctx, const float *__restrict buf, int num
 }
 
 
-/** Limiter release time in seconds (how fast gain recovers after a peak). */
+/** Default limiter release time in seconds (how fast gain recovers after a peak). */
 static constexpr float kLimiterReleaseSec = 0.08f;
 
 /** Returns true when [c] is (almost) the identity filter, so skipping it changes nothing audible. */
@@ -939,7 +939,8 @@ static inline bool isNearIdentity(const BiquadCoeffs &c) {
 /** Recomputes the limiter release coefficient for the current sample rate. */
 static void updateLimiterRelease(DspContext *ctx) {
     const float sr = ctx->sampleRate > 0 ? static_cast<float>(ctx->sampleRate) : 48000.f;
-    ctx->limiterReleaseCoeff = 1.f - expf(-1.f / (kLimiterReleaseSec * sr));
+    const float sec = ctx->limiterReleaseSec > 0.f ? ctx->limiterReleaseSec : kLimiterReleaseSec;
+    ctx->limiterReleaseCoeff = 1.f - expf(-1.f / (sec * sr));
 }
 
 /** Crossfeed low-pass corner and delay, close to the classic Bauer / Meier designs. */
@@ -1050,6 +1051,21 @@ static void applyMonoMix(float *__restrict buf, int numFrames, DspContext *ctx) 
         buf[2 * i + 1] = r + (m - r) * mix;
     }
     ctx->monoMix = mix;
+}
+
+/** Swaps left and right, gliding over 20 ms so switching never clicks. */
+static void applyChannelSwap(float *__restrict buf, int numFrames, DspContext *ctx) {
+    const float target = ctx->swapChannels ? 1.f : 0.f;
+    const float step = stageRampStep(ctx);
+    float mix = ctx->swapMix;
+    for (int i = 0; i < numFrames; ++i) {
+        const float l = buf[2 * i];
+        const float r = buf[2 * i + 1];
+        mix = stageRampAdvance(mix, target, step);
+        buf[2 * i] = l + (r - l) * mix;
+        buf[2 * i + 1] = r + (l - r) * mix;
+    }
+    ctx->swapMix = mix;
 }
 
 /**
@@ -1910,6 +1926,9 @@ Java_com_madmax_player_engine_processors_DspProcessor_nativeDspCreate(
 
     /** Output stages: mono, limiter and dither all start off. */
     ctx->monoOutput = false;
+    ctx->swapChannels = false;
+    ctx->swapMix = 0.f;
+    ctx->limiterReleaseSec = kLimiterReleaseSec;
     ctx->monoMix = 0.f;
     ctx->limiterEnabled = false;
     ctx->limiterReleasing = false;
@@ -2041,6 +2060,7 @@ Java_com_madmax_player_engine_processors_DspProcessor_nativeDspConfigure(
     ctx->limiterReleasing = false;
     ctx->crossfeedMix = crossfeedTarget(ctx);
     ctx->monoMix = ctx->monoOutput ? 1.f : 0.f;
+    ctx->swapMix = ctx->swapChannels ? 1.f : 0.f;
     updateLimiterRelease(ctx);
     updateCrossfeed(ctx);
     const BiquadCoeffs bass = computeLowShelf(bassShelfHzFor(ctx), 0.f, ctx->sampleRate);
@@ -2623,6 +2643,11 @@ Java_com_madmax_player_engine_processors_DspProcessor_nativeDspProcessAudio(
         applyCrossfeed(buf, numFrames, ctx);
     }
 
+    /** Stage 6c: Channel swap (stereo only), before mono so mono stays a plain sum. */
+    if (ch == 2 && (ctx->swapChannels || ctx->swapMix > 0.f)) {
+        applyChannelSwap(buf, numFrames, ctx);
+    }
+
     /** Stage 7: Mono mix (stereo only). */
     if (ch == 2 && (ctx->monoOutput || ctx->monoMix > 0.f)) {
         applyMonoMix(buf, numFrames, ctx);
@@ -2865,6 +2890,26 @@ Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetMonoOutput(
     auto *ctx = reinterpret_cast<DspContext *>(handle);
     if (!ctx) return;
     ctx->monoOutput = (enabled == JNI_TRUE);
+}
+
+/** Swaps the left and right channels when [enabled] (glides over 20 ms). */
+JNIEXPORT void JNICALL
+Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetChannelSwap(
+        JNIEnv * /*env*/, jobject /*thiz*/, jlong handle, jboolean enabled) {
+    auto *ctx = reinterpret_cast<DspContext *>(handle);
+    if (!ctx) return;
+    ctx->swapChannels = (enabled == JNI_TRUE);
+}
+
+/** Sets how fast the limiter's gain recovers after a peak, in milliseconds (5 – 2000). */
+JNIEXPORT void JNICALL
+Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetLimiterRelease(
+        JNIEnv * /*env*/, jobject /*thiz*/, jlong handle, jfloat releaseMs) {
+    auto *ctx = reinterpret_cast<DspContext *>(handle);
+    if (!ctx) return;
+    const float ms = fmaxf(5.f, fminf(2000.f, static_cast<float>(releaseMs)));
+    ctx->limiterReleaseSec = ms / 1000.f;
+    updateLimiterRelease(ctx);
 }
 
 /**

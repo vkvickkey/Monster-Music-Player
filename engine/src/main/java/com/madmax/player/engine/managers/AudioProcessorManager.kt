@@ -1,5 +1,6 @@
 package com.madmax.player.engine.managers
 
+import com.madmax.player.core.dsp.Dynamics
 import com.madmax.player.core.output.OutputPcmFormat
 import com.madmax.player.engine.usb.UsbDacManager
 import androidx.annotation.OptIn
@@ -177,7 +178,18 @@ class AudioProcessorManager {
      * @param enabled True to activate the dynamic compressor, false to bypass.
      */
     fun applyNightMode(enabled: Boolean) {
+        applyCompressorSettings()
         nightModeProcessor.setNightModeEnabled(enabled)
+    }
+
+    /** Pushes the compressor's threshold, ratio, attack, release and makeup from the settings. */
+    fun applyCompressorSettings() {
+        nightModeProcessor.setParams(
+                thresholdDb = AudioPreferences.getCompThresholdDb().toFloat(),
+                ratio = AudioPreferences.getCompRatioTenths() / 10f,
+                attackMs = AudioPreferences.getCompAttackMs().toFloat(),
+                releaseMs = AudioPreferences.getCompReleaseMs().toFloat(),
+                makeupDb = Dynamics.tenthsDb(AudioPreferences.getCompMakeupTenthsDb()))
     }
 
     /**
@@ -229,7 +241,10 @@ class AudioProcessorManager {
     fun applyOutputStages() {
         nativeDspProcessor.setCrossfeed(AudioPreferences.isCrossfeedEnabled())
         nativeDspProcessor.setMonoOutput(AudioPreferences.isMonoOutputEnabled())
-        nativeDspProcessor.setLimiter(AudioPreferences.isOutputLimiterEnabled())
+        nativeDspProcessor.setLimiter(AudioPreferences.isOutputLimiterEnabled(),
+                Dynamics.tenthsDb(AudioPreferences.getLimiterCeilingTenthsDb()),
+                AudioPreferences.getLimiterReleaseMs().toFloat())
+        nativeDspProcessor.setChannelSwap(AudioPreferences.isChannelSwapEnabled())
         // Night mode runs after the native DSP and re-quantizes the audio, which would throw
         // the dither away, so dither only runs while night mode is off.
         // A chosen 16-bit AAudio/Oboe/OpenSL ES stream dithers itself (pcm_convert.h), so the

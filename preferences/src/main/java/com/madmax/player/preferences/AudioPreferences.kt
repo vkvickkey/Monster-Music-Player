@@ -2,6 +2,7 @@ package com.madmax.player.preferences
 
 import androidx.core.content.edit
 import com.madmax.player.core.dsp.Dither
+import com.madmax.player.core.dsp.Dynamics
 import com.madmax.player.core.output.OutputBuffer
 import com.madmax.player.core.output.OutputPcmFormat
 import com.madmax.player.manager.SharedPreferences
@@ -319,6 +320,51 @@ object AudioPreferences {
     fun isOutputLimiterEnabled(): Boolean {
         return SharedPreferences.getSharedPreferences().getBoolean(OUTPUT_LIMITER, false)
     }
+
+    /** Swap left and right at the end of the DSP chain. */
+    const val CHANNEL_SWAP = "channel_swap"
+
+    fun isChannelSwapEnabled(): Boolean = SharedPreferences.getSharedPreferences().getBoolean(CHANNEL_SWAP, false)
+
+    fun setChannelSwap(enabled: Boolean) {
+        SharedPreferences.getSharedPreferences().edit { putBoolean(CHANNEL_SWAP, enabled) }
+    }
+
+    /** Limiter ceiling in tenths of a dB, one of `Dynamics.LIMITER_CEILINGS_TENTHS_DB` (core.dsp). */
+    const val LIMITER_CEILING = "limiter_ceiling_tenths_db"
+
+    /** Limiter release in ms, one of `Dynamics.LIMITER_RELEASES_MS`. */
+    const val LIMITER_RELEASE = "limiter_release_ms"
+
+    /** Compressor (the old night mode; on/off is EqualizerPreferences.NIGHT_MODE_ENABLED). */
+    const val COMP_THRESHOLD = "compressor_threshold_db"
+    const val COMP_RATIO = "compressor_ratio_tenths"
+    const val COMP_ATTACK = "compressor_attack_ms"
+    const val COMP_RELEASE = "compressor_release_ms"
+    const val COMP_MAKEUP = "compressor_makeup_tenths_db"
+
+    private fun choice(key: String, choices: IntArray, default: Int): Int =
+        Dynamics.pick(SharedPreferences.getSharedPreferences().getInt(key, default), choices, default)
+
+    private fun putChoice(key: String, value: Int) {
+        SharedPreferences.getSharedPreferences().edit { putInt(key, value) }
+    }
+
+    fun getLimiterCeilingTenthsDb() = choice(LIMITER_CEILING, Dynamics.LIMITER_CEILINGS_TENTHS_DB, Dynamics.DEFAULT_LIMITER_CEILING)
+    fun setLimiterCeilingTenthsDb(v: Int) = putChoice(LIMITER_CEILING, v)
+    fun getLimiterReleaseMs() = choice(LIMITER_RELEASE, Dynamics.LIMITER_RELEASES_MS, Dynamics.DEFAULT_LIMITER_RELEASE_MS)
+    fun setLimiterReleaseMs(v: Int) = putChoice(LIMITER_RELEASE, v)
+
+    fun getCompThresholdDb() = choice(COMP_THRESHOLD, Dynamics.COMP_THRESHOLDS_DB, Dynamics.DEFAULT_COMP_THRESHOLD_DB)
+    fun setCompThresholdDb(v: Int) = putChoice(COMP_THRESHOLD, v)
+    fun getCompRatioTenths() = choice(COMP_RATIO, Dynamics.COMP_RATIOS_TENTHS, Dynamics.DEFAULT_COMP_RATIO_TENTHS)
+    fun setCompRatioTenths(v: Int) = putChoice(COMP_RATIO, v)
+    fun getCompAttackMs() = choice(COMP_ATTACK, Dynamics.COMP_ATTACKS_MS, Dynamics.DEFAULT_COMP_ATTACK_MS)
+    fun setCompAttackMs(v: Int) = putChoice(COMP_ATTACK, v)
+    fun getCompReleaseMs() = choice(COMP_RELEASE, Dynamics.COMP_RELEASES_MS, Dynamics.DEFAULT_COMP_RELEASE_MS)
+    fun setCompReleaseMs(v: Int) = putChoice(COMP_RELEASE, v)
+    fun getCompMakeupTenthsDb() = choice(COMP_MAKEUP, Dynamics.COMP_MAKEUPS_TENTHS_DB, Dynamics.DEFAULT_COMP_MAKEUP_TENTHS_DB)
+    fun setCompMakeupTenthsDb(v: Int) = putChoice(COMP_MAKEUP, v)
 
     fun setSystemEffectsAllowed(allowed: Boolean) {
         SharedPreferences.getSharedPreferences().edit { putBoolean(ALLOW_SYSTEM_EFFECTS, allowed) }

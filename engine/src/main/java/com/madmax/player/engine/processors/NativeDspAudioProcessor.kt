@@ -4,10 +4,13 @@ import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
+import com.madmax.player.core.audioinfo.LiveLevels
 import com.madmax.player.core.dsp.Dither
+import com.madmax.player.core.dsp.Dynamics
 import com.madmax.player.engine.utils.PcmUtils
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.abs
 import kotlin.math.pow
 
 /**
@@ -208,6 +211,14 @@ class NativeDspAudioProcessor(
     @Volatile
     private var limiterCeilingDb: Float = -0.3f
 
+    /** Limiter release in milliseconds. */
+    @Volatile
+    private var limiterReleaseMs: Float = Dynamics.DEFAULT_LIMITER_RELEASE_MS.toFloat()
+
+    /** When true, left and right are swapped. */
+    @Volatile
+    private var channelSwap: Boolean = false
+
     /**
      * When true, TPDF dither is added before the audio is converted to 16-bit or 24-bit
      * integer PCM. It has no effect on float output, which keeps full precision.
@@ -230,6 +241,8 @@ class NativeDspAudioProcessor(
     private var appliedCrossfeedEnabled = false
     private var appliedCrossfeedLevel = Float.NaN
     private var appliedMonoOutput = false
+    private var appliedChannelSwap = false
+    private var appliedLimiterReleaseMs = Float.NaN
     private var appliedLimiterEnabled = false
     private var appliedLimiterCeilingDb = Float.NaN
 
@@ -454,6 +467,7 @@ class NativeDspAudioProcessor(
         }
         applyDitherBits(dsp, if (ditherEnabled) ditherBitsFor(encoding) else 0)
         dsp.processAudio(workBuf)
+        publishLevels(workBuf, inputFormat.channelCount)
 
         /**
          * Output stage: float32 values in [workBuf] are scaled and packed back into the
@@ -818,9 +832,16 @@ class NativeDspAudioProcessor(
      *
      * @param ceilingDb Highest allowed output peak in dBFS, clamped to [-12, 0].
      */
-    fun setLimiter(enabled: Boolean, ceilingDb: Float = limiterCeilingDb) {
+    fun setLimiter(enabled: Boolean, ceilingDb: Float = limiterCeilingDb,
+                   releaseMs: Float = limiterReleaseMs) {
         limiterEnabled = enabled
         limiterCeilingDb = ceilingDb.coerceIn(-12f, 0f)
+        limiterReleaseMs = releaseMs.coerceIn(5f, 2000f)
+    }
+
+    /** Swaps left and right (headphones worn the other way round). */
+    fun setChannelSwap(enabled: Boolean) {
+        channelSwap = enabled
     }
 
     /**
@@ -906,6 +927,16 @@ class NativeDspAudioProcessor(
             appliedCrossfeedEnabled = cfEnabled
             appliedCrossfeedLevel = cfLevel
         }
+        val swap = channelSwap
+        if (force || swap != appliedChannelSwap) {
+            dsp.setChannelSwap(swap)
+            appliedChannelSwap = swap
+        }
+        val release = limiterReleaseMs
+        if (force || release != appliedLimiterReleaseMs) {
+            dsp.setLimiterRelease(release)
+            appliedLimiterReleaseMs = release
+        }
         val mono = monoOutput
         if (force || mono != appliedMonoOutput) {
             dsp.setMonoOutput(mono)
@@ -918,6 +949,25 @@ class NativeDspAudioProcessor(
             appliedLimiterEnabled = limOn
             appliedLimiterCeilingDb = limDb
         }
+    }
+
+    /** Publishes this block's output peaks (left, right) for the live meter in Audio Info. */
+    private fun publishLevels(buf: FloatArray, channels: Int) {
+        if (channels <= 0) return
+        var l = 0f
+        var r = 0f
+        var i = 0
+        if (channels == 1) {
+            while (i < buf.size) { val a = abs(buf[i]); if (a > l) l = a; i++ }
+            r = l
+        } else {
+            while (i + 1 < buf.size) {
+                val a = abs(buf[i]); if (a > l) l = a
+                val b = abs(buf[i + 1]); if (b > r) r = b
+                i += channels
+            }
+        }
+        LiveLevels.publish(l, r)
     }
 
     /** Sends [bits] to the native engine only when it differs from the last value sent. */
@@ -1009,6 +1059,7 @@ class NativeDspAudioProcessor(
             if (clarityEnabled) add("Clarity")
             if (spatialEnabled) add("Spatial")
             if (levelerEnabled) add("Leveler")
+            if (channelSwap) add("L/R swapped")
             if (monoOutput) add("Mono")
             if (limiterEnabled) add("Limiter")
             if (ditherEnabled) add("Dither")
