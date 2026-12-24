@@ -20,6 +20,7 @@ import com.madmax.player.decorations.views.AppHeader
 import com.madmax.player.enums.PreferenceType
 import com.madmax.player.models.Preference
 import com.madmax.player.manager.SettingsBackup
+import com.madmax.player.manager.SettingsReset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -53,6 +54,59 @@ abstract class BasePreferenceFragment : MediaFragment() {
     internal val settingsImportLauncher = registerForActivityResult(
             ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         uri?.let { importSettingsFrom(it) }
+    }
+
+    /** Settings > About > Save diagnostics: the user picks where the text file goes. */
+    internal val diagnosticsLauncher = registerForActivityResult(
+            ActivityResultContracts.CreateDocument("text/plain")) { uri: Uri? ->
+        uri?.let { saveDiagnosticsTo(it) }
+    }
+
+    private fun saveDiagnosticsTo(uri: Uri) {
+        val appContext = requireContext().applicationContext
+        val resolver = appContext.contentResolver
+        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            val message = try {
+                val text = SettingsDiagnostics.build(appContext)
+                resolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+                    ?: throw java.io.IOException("No output stream for $uri")
+                appContext.getString(R.string.diagnostics_saved)
+            } catch (e: Exception) {
+                Log.e(TAG, "Diagnostics save failed", e)
+                appContext.getString(R.string.settings_file_error)
+            }
+            withContext(Dispatchers.Main) { showWarning(message) }
+        }
+    }
+
+    /** Settings > About > Reset settings: pick a category, confirm, then reset it. */
+    internal fun resetCategoryPopup(anchor: View) {
+        val categories = SettingsReset.CATEGORIES
+        SharedScrollViewPopup(
+                container = requireContainerView(),
+                anchorView = anchor,
+                menuItems = categories.map { PopupMenuItem(title = getString(resetCategoryName(it))) },
+                onMenuItemClick = { index ->
+                    val category = categories.getOrNull(index)
+                    if (category != null) {
+                        withSureDialog { sure ->
+                            if (sure) {
+                                val removed = SettingsReset.reset(category)
+                                Log.i(TAG, "Reset category $category: $removed settings")
+                                showWarning(getString(R.string.settings_reset_done, removed))
+                                refreshPreferences()
+                            }
+                        }
+                    }
+                },
+                onDismiss = {}
+        ).show()
+    }
+
+    internal fun resetCategoryName(category: Int): Int = when (category) {
+        SettingsReset.CATEGORY_EQUALIZER -> R.string.reset_category_equalizer
+        SettingsReset.CATEGORY_PLAYBACK -> R.string.reset_category_playback
+        else -> R.string.reset_category_audio
     }
 
     private fun exportSettingsTo(uri: Uri) {

@@ -39,3 +39,9 @@
 -dontwarn javax.imageio.stream.ImageInputStream
 -dontwarn javax.imageio.stream.ImageOutputStream
 -dontwarn javax.swing.filechooser.FileFilter
+# Settings > About > Reset settings and Save diagnostics read the setting names from these
+# objects' String constants by reflection (SettingsReset.names).
+-keepclassmembers class com.madmax.player.preferences.AudioPreferences { static java.lang.String *; }
+-keepclassmembers class com.madmax.player.preferences.EqualizerPreferences { static java.lang.String *; }
+-keepclassmembers class com.madmax.player.preferences.EffectsPreferences { static java.lang.String *; }
+-keepclassmembers class com.madmax.player.preferences.PlaybackPreferences { static java.lang.String *; }

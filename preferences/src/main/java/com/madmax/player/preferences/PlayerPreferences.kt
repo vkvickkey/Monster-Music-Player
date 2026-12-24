@@ -1,6 +1,7 @@
 package com.madmax.player.preferences
 
 import androidx.core.content.edit
+import com.madmax.player.core.playback.SleepFade
 import com.madmax.player.manager.SharedPreferences
 
 /**
@@ -125,6 +126,18 @@ object PlayerPreferences {
 
     fun getSleepTimerAction(): Int {
         return SharedPreferences.getSharedPreferences().getInt(SLEEP_TIMER_ACTION, SLEEP_TIMER_ACTION_PAUSE)
+    }
+
+    /** Sleep timer fade-out length in seconds, one of `SleepFade.CHOICES_SEC` (core.playback). */
+    const val SLEEP_TIMER_FADE = "sleep_timer_fade_seconds"
+
+    fun getSleepTimerFadeSeconds(): Int {
+        val v = SharedPreferences.getSharedPreferences().getInt(SLEEP_TIMER_FADE, SleepFade.DEFAULT_SEC)
+        return if (v in SleepFade.CHOICES_SEC) v else SleepFade.DEFAULT_SEC
+    }
+
+    fun setSleepTimerFadeSeconds(seconds: Int) {
+        SharedPreferences.getSharedPreferences().edit { putInt(SLEEP_TIMER_FADE, seconds) }
     }
 
     fun isQueueLocked(): Boolean {

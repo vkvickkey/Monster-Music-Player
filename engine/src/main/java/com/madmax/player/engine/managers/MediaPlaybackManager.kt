@@ -10,15 +10,16 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.session.MediaController
+import com.madmax.player.core.playback.AlbumShuffle
+import com.madmax.player.core.playback.QueuePolicy
+import com.madmax.player.core.playback.QueueSync
+import com.madmax.player.core.playback.ShuffleRandomness
+import com.madmax.player.core.playback.SleepFade
 import com.madmax.player.engine.managers.MediaPlaybackManager._songPositionFlow
 import com.madmax.player.engine.managers.MediaPlaybackManager.currentSongPosition
 import com.madmax.player.engine.managers.MediaPlaybackManager.mediaController
 import com.madmax.player.engine.managers.MediaPlaybackManager.originalQueue
 import com.madmax.player.engine.managers.MediaPlaybackManager.pendingSeekPositions
-import com.madmax.player.core.playback.AlbumShuffle
-import com.madmax.player.core.playback.QueuePolicy
-import com.madmax.player.core.playback.QueueSync
-import com.madmax.player.core.playback.ShuffleRandomness
 import com.madmax.player.preferences.PlaybackPreferences
 import com.madmax.player.preferences.PlayerPreferences
 import com.madmax.player.preferences.ShufflePreferences
@@ -30,6 +31,9 @@ import com.madmax.player.repository.utils.AudioUtils.getProperAlbum
 import com.madmax.player.repository.utils.AudioUtils.getProperArtists
 import com.madmax.player.repository.utils.AudioUtils.getProperTitle
 import com.madmax.player.shared.utils.ProcessUtils.ensureOnMainThread
+import java.util.Locale
+import kotlin.math.max
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -44,9 +48,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Locale
-import kotlin.math.max
-import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Builds a [MediaItem] for this audio track with essential metadata for the system notification.
@@ -1696,6 +1697,7 @@ object MediaPlaybackManager {
     }
 
     fun stopSleepTimer() {
+        PlaybackVolumeManager.cancelSleepFade()
         sleepTimer?.cancel()
         sleepTimer = null
         sleepTimerRemainingMs = 0L
@@ -1726,6 +1728,12 @@ object MediaPlaybackManager {
                 override fun onTick(millisUntilFinished: Long) {
                     sleepTimerRemainingMs = millisUntilFinished
                     updateSleepTimerRemaining(millisUntilFinished)
+                    val window = SleepFade.windowMs(PlayerPreferences.getSleepTimerFadeSeconds(),
+                            PlayerPreferences.isFinishLastSong())
+                    if (SleepFade.shouldStart(millisUntilFinished, window,
+                                    PlaybackVolumeManager.isSleepFading, isPlaying())) {
+                        PlaybackVolumeManager.startSleepFade(millisUntilFinished)
+                    }
                 }
 
                 override fun onFinish() {
@@ -1738,6 +1746,7 @@ object MediaPlaybackManager {
                         _sleepTimerStateFlow.value = false
                         handleSleepTimerAction()
                     }
+                    PlaybackVolumeManager.endSleepFade()
                 }
             }.start()
             _sleepTimerStateFlow.value = true

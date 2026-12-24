@@ -143,4 +143,18 @@
 
     <!-- Folder hierarchy sort -->
     <string name="number_of_songs_folders">Number of songs (folders)</string>
+
+    <!-- Sleep timer fade-out, reset one category, diagnostics -->
+    <string name="sleep_fade">Fade out</string>
+    <string name="sleep_fade_summary">Lower the volume slowly before the timer ends. Tap to change</string>
+    <string name="reset_settings">Reset settings</string>
+    <string name="reset_settings_summary">Put one group of settings back to its defaults</string>
+    <string name="reset_settings_choose">Choose</string>
+    <string name="reset_category_audio">Audio engine and output</string>
+    <string name="reset_category_equalizer">Equalizer and effects</string>
+    <string name="reset_category_playback">Playback, volume and fades</string>
+    <string name="settings_reset_done">%1$d settings reset</string>
+    <string name="save_diagnostics">Save diagnostics</string>
+    <string name="save_diagnostics_summary">A text file with device, output and audio settings for bug reports. File paths are left out</string>
+    <string name="diagnostics_saved">Diagnostics saved</string>
 </resources>

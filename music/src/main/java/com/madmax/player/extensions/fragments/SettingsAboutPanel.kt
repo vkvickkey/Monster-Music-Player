@@ -67,11 +67,29 @@ internal fun BasePreferenceFragment.buildAboutPanel(): List<Preference> {
             }
     )
 
+    val resetSettings = Preference(
+            title = R.string.reset_settings,
+            summary = R.string.reset_settings_summary,
+            icon = -1,
+            type = PreferenceType.NORMAL,
+            onPreferenceAction = { view, _ -> resetCategoryPopup(view) }
+    )
+
+    val saveDiagnostics = Preference(
+            title = R.string.save_diagnostics,
+            summary = R.string.save_diagnostics_summary,
+            icon = -1,
+            type = PreferenceType.NORMAL,
+            onPreferenceAction = { _, _ -> diagnosticsLauncher.launch("madmax-diagnostics.txt") }
+    )
+
     preferences.add(appHeader)
     preferences.add(appVersion)
     preferences.add(backupHeader)
     preferences.add(exportSettings)
     preferences.add(importSettings)
+    preferences.add(resetSettings)
+    preferences.add(saveDiagnostics)
     preferences.add(socials)
     preferences.add(sourceCode)
 

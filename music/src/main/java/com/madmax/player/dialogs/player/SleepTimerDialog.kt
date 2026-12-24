@@ -11,6 +11,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.madmax.player.R
+import com.madmax.player.core.playback.SleepFade
 import com.madmax.player.databinding.DialogSleepTimerBinding
 import com.madmax.player.decorations.toggles.MadMaxButtonGroup.Companion.Button
 import com.madmax.player.decorations.views.RollingTimePicker
@@ -36,6 +37,7 @@ class SleepTimerDialog : ScopedBottomSheetFragment() {
 
         updateFinalAction()
         updateFinishLastSongToggle()
+        updateSleepFadeValue()
 
         val isRunning = MediaPlaybackManager.isSleepTimerRunning()
 
@@ -192,6 +194,22 @@ class SleepTimerDialog : ScopedBottomSheetFragment() {
         binding.finishLastSongToggle.isChecked = PlayerPreferences.isFinishLastSong()
         binding.finishLastSongToggle.setOnCheckedChangeListener { _, isChecked ->
             PlayerPreferences.setFinishLastSong(isChecked)
+        }
+    }
+
+    /** Tapping the value cycles Off, 10 s, 30 s, 1 min. */
+    private fun updateSleepFadeValue() {
+        val choices = SleepFade.CHOICES_SEC
+        fun show() {
+            val seconds = PlayerPreferences.getSleepTimerFadeSeconds()
+            binding.sleepFadeValue.text = if (seconds <= 0) getString(R.string.off)
+            else SleepFade.label(seconds)
+        }
+        show()
+        binding.sleepFadeValue.setOnClickListener {
+            val next = choices[(choices.indexOf(PlayerPreferences.getSleepTimerFadeSeconds()) + 1) % choices.size]
+            PlayerPreferences.setSleepTimerFadeSeconds(next)
+            show()
         }
     }
 

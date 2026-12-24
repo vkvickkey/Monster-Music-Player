@@ -47,6 +47,9 @@ object PlaybackVolumeManager {
      */
     private const val PAUSE_TAIL_MS = 250L
 
+    /** How fast the volume comes back when a sleep timer is stopped during its fade. */
+    private const val SLEEP_FADE_CANCEL_MS = 400
+
     /** Extra wait after the nominal fade length in case the processor never reports back. */
     private const val PAUSE_SAFETY_MS = 1000L
 
@@ -321,7 +324,40 @@ object PlaybackVolumeManager {
      */
     fun onPlaybackStarted() {
         cancelPendingFadeOut()
+        // Playing again (e.g. resumed during a sleep fade): full volume; the sleep timer's
+        // next tick starts its fade again from here if it is still inside the window.
+        isSleepFading = false
         fadeIn(fromSilence = true)
+    }
+
+    // ------------------------------------------------------------------------------------------ //
+    // Sleep timer fade-out
+    // ------------------------------------------------------------------------------------------ //
+
+    /** True while the sleep timer's fade to silence is running. Main thread. */
+    var isSleepFading: Boolean = false
+        private set
+
+    /** Fades to silence over [remainingMs], ending as the sleep timer runs out. */
+    fun startSleepFade(remainingMs: Long) {
+        isSleepFading = true
+        processor.requestFade(0.0, remainingMs.coerceIn(1L, Int.MAX_VALUE.toLong()).toInt(),
+                PlaybackPreferences.getFadeCurve())
+    }
+
+    /** The timer was stopped during the fade: bring the volume back up. */
+    fun cancelSleepFade() {
+        if (!isSleepFading) return
+        isSleepFading = false
+        processor.requestFade(1.0, SLEEP_FADE_CANCEL_MS, PlaybackPreferences.CURVE_LINEAR)
+    }
+
+    /**
+     * The timer ran out: the fade has done its job. The volume stays down while the player
+     * pauses; the next play fades back in ([onPlaybackStarted]).
+     */
+    fun endSleepFade() {
+        isSleepFading = false
     }
 
     /**
