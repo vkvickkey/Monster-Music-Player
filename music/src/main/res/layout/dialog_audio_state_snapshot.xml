@@ -30,6 +30,14 @@
                 app:textColorStyle="heading" />
 
             <com.madmax.player.decorations.ripple.DynamicRippleImageButton
+                android:id="@+id/audio_copy"
+                android:layout_width="@dimen/button_size"
+                android:layout_height="@dimen/button_size"
+                android:contentDescription="@string/ai_copy_all"
+                android:src="@drawable/ic_copy_16dp"
+                app:drawableTintStyle="accent" />
+
+            <com.madmax.player.decorations.ripple.DynamicRippleImageButton
                 android:id="@+id/audio_settings"
                 android:layout_width="@dimen/button_size"
                 android:layout_height="@dimen/button_size"

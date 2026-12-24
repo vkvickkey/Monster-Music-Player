@@ -4,7 +4,7 @@ import com.madmax.player.core.audioinfo.AudioInfoLabels
 import com.madmax.player.engine.model.AudioPipelineSnapshot
 
 /** Icon shown in the left column next to a stage. */
-enum class StageIcon { LIBRARY, TRACK, DECODER, RESAMPLER, DSP, OUTPUT, SPEAKER, WIRED, BLUETOOTH, USB }
+enum class StageIcon { FILE, LIBRARY, TRACK, DECODER, RESAMPLER, DSP, OUTPUT, SPEAKER, WIRED, BLUETOOTH, USB }
 
 /** The setting a tappable line opens. */
 enum class Target { NONE, FADE, RG, TONE, RESAMPLER, DVC, OUTPUT, DECODER, VISUALIZER, EQUALIZER }
@@ -39,8 +39,38 @@ object AudioInfoStages {
     private fun group(heading: String?, vararg l: Line?): Group? =
         lines(*l).takeIf { it.isNotEmpty() }?.let { Group(heading, it) }
 
+    private const val NOT_REPORTED = AudioInfoLabels.NOT_REPORTED
+
     fun build(s: AudioPipelineSnapshot): List<Stage> = listOfNotNull(
-            library(s), track(s), decoder(s), resampler(s), dsp(s), output(s), device(s))
+            file(s), library(s), track(s), decoder(s), resampler(s), dsp(s), output(s), device(s))
+
+    /**
+     * Plain text of every stage, for "Copy all": the stage title, then its lines indented, with
+     * group headings one step in and their lines two steps in.
+     */
+    fun toText(stages: List<Stage>): String = buildString {
+        append("MadMax Audio Info\n")
+        for (st in stages) {
+            append('\n').append(st.title).append('\n')
+            for (g in st.groups) {
+                val indent = if (g.heading != null) "    " else "  "
+                if (g.heading != null) append("  ").append(g.heading).append('\n')
+                for (l in g.lines) append(indent).append(l.text).append('\n')
+            }
+        }
+    }
+
+    private fun file(s: AudioPipelineSnapshot): Stage? {
+        if (s.fileName.isBlank()) return null
+        val sizeAndLength = listOf(s.fileSizeLabel, s.durationLabel).filter { it.isNotBlank() }.joinToString(" · ")
+        val groups = listOfNotNull(
+                group(null, Line(s.fileName), Line(sizeAndLength), Line(s.compression), Line(s.filePath)),
+                group("Tags",
+                        if (s.replayGainTagsLabel.isNotBlank()) Line("ReplayGain: ${s.replayGainTagsLabel}", Target.RG) else null,
+                        if (s.artworkLabel.isNotBlank()) Line("Artwork: ${s.artworkLabel}") else null,
+                        if (s.lyricsLabel.isNotBlank()) Line("Lyrics: ${s.lyricsLabel}") else null))
+        return Stage(StageIcon.FILE, "File", Target.NONE, groups)
+    }
 
     private fun library(s: AudioPipelineSnapshot): Stage? =
         if (s.libraryLabel.isBlank()) null
@@ -64,7 +94,7 @@ object AudioInfoStages {
 
     private fun decoder(s: AudioPipelineSnapshot) =
         Stage(StageIcon.DECODER, "Decoder", Target.DECODER,
-                listOf(Group(null, listOf(Line(s.decoderName.ifBlank { "—" })))))
+                listOf(Group(null, lines(Line(s.decoderName.ifBlank { NOT_REPORTED }), Line(s.decoderReason)))))
 
     private fun resampler(s: AudioPipelineSnapshot): Stage {
         val resampling = s.inputSampleRate > 0 && s.outputSampleRate > 0 && s.inputSampleRate != s.outputSampleRate
@@ -98,10 +128,10 @@ object AudioInfoStages {
             groups += group("Volume Control", Line(s.volumeControlLabel, Target.DVC))
         }
         groups += group("Crossfade", Line(s.crossfadeLabel, Target.FADE))
-        if (s.buffers.isNotBlank() && s.buffers != "—") {
-            groups += group("Buffers", Line(s.buffers + if (s.buffersMeasured) "" else " (estimate)", Target.OUTPUT))
-        }
-        groups += group("Latency", if (s.latencyMs > 0) Line(ms(s.latencyMs)) else null)
+        groups += if (s.buffers.isNotBlank() && s.buffers != "—") {
+            group("Buffers", Line(s.buffers + if (s.buffersMeasured) "" else " (estimate)", Target.OUTPUT))
+        } else group("Buffers", Line(NOT_REPORTED, Target.OUTPUT))
+        groups += group("Latency", Line(if (s.latencyMs > 0) ms(s.latencyMs) else NOT_REPORTED))
         return Stage(StageIcon.DSP, "DSP", Target.NONE, groups.filterNotNull())
     }
 
@@ -112,8 +142,9 @@ object AudioInfoStages {
                         rate(s.outputSampleRate)),
                 group("Flags", Line(s.outputFlags)),
                 group("Latency",
-                        if (s.outputLatencyMs > 0) Line(ms(s.outputLatencyMs)) else null,
-                        Line("Visualization/lyrics delay: ${s.vizDelayMs} ms", Target.VISUALIZER)))
+                        Line(if (s.outputLatencyMs > 0) ms(s.outputLatencyMs) else NOT_REPORTED),
+                        Line("Visualization/lyrics delay: ${s.vizDelayMs} ms", Target.VISUALIZER)),
+                group("Underruns", Line(AudioInfoLabels.underruns(s.underruns))))
         return Stage(StageIcon.OUTPUT, "Output", Target.OUTPUT, groups)
     }
 

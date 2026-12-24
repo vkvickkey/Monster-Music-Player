@@ -113,6 +113,61 @@ class AudioInfoLabelsTest {
     }
 
     @Test
+    fun fileSizeAndDurationReadLikeAFileManager() {
+        assertEquals("34.2 MB", L.fileSize(35_862_118))
+        assertEquals("879 KB", L.fileSize(900_000))
+        assertEquals("1.25 GB", L.fileSize(1_342_177_280))
+        assertEquals(null, L.fileSize(0))
+        assertEquals("4:12", L.duration(252_000))
+        assertEquals("1:02:03", L.duration(3_723_000))
+        assertEquals(null, L.duration(0))
+    }
+
+    @Test
+    fun compressionComesFromTheCodecNotTheFileName() {
+        assertEquals("Lossless", L.compression("FLAC"))
+        assertEquals("Lossless", L.compression("ALAC"))
+        assertEquals("Lossless", L.compression("dsd"))
+        assertEquals("Lossy", L.compression("MP3"))
+        assertEquals("Lossy", L.compression("OPUS"))
+        assertEquals("Lossless or hybrid (WavPack)", L.compression("WAVPACK"))
+        assertEquals(null, L.compression("WMA"))
+        assertEquals(null, L.compression("Unknown"))
+    }
+
+    @Test
+    fun replayGainTagsShowWhatTheFileCarries() {
+        assertEquals("Track -7.20 dB · Album -6.90 dB", L.replayGainTags("-7.20 dB", "-6.90 dB"))
+        assertEquals("Track +1.5 dB", L.replayGainTags("+1.5 dB", null))
+        assertEquals("None in the file", L.replayGainTags(null, " "))
+    }
+
+    @Test
+    fun underrunsSayNotReportedWhenTheOutputCannotCount() {
+        assertEquals("Not reported", L.underruns(-1))
+        assertEquals("None", L.underruns(0))
+        assertEquals("3", L.underruns(3))
+    }
+
+    @Test
+    fun decoderReasonExplainsWhyThisDecoderRuns() {
+        val ff = "MadMax Native FFmpeg Decoder"
+        val an = "c2.android.flac.decoder"
+        assertEquals("Android's decoder failed on this file, so FFmpeg took over",
+                L.decoderReason(L.DECODER_ANDROID, ff, fallbackActive = true))
+        assertEquals("Your setting: Android decoders only", L.decoderReason(L.DECODER_ANDROID, an, false))
+        assertEquals("Android can't open this format, so FFmpeg is used", L.decoderReason(L.DECODER_ANDROID, ff, false))
+        assertEquals("Your setting: FFmpeg first", L.decoderReason(L.DECODER_FFMPEG, ff, false))
+        assertEquals("FFmpeg has no decoder for this format, so Android's is used",
+                L.decoderReason(L.DECODER_FFMPEG, an, false))
+        assertEquals("Automatic: Android has a decoder for this format", L.decoderReason(L.DECODER_AUTOMATIC, an, false))
+        assertEquals("Automatic: Android has no decoder for this format, so FFmpeg is used",
+                L.decoderReason(L.DECODER_AUTOMATIC, ff, false))
+        assertEquals("Uncompressed PCM: no decoder needed", L.decoderReason(L.DECODER_AUTOMATIC, "PCM Bypass (Direct)", false))
+        assertEquals("", L.decoderReason(L.DECODER_AUTOMATIC, "Unknown", false))
+    }
+
+    @Test
     fun aResamplerTypeMissingFromTheBuildFallsBackToBuiltIn() {
         assertEquals(L.RESAMPLER_SOX, L.effectiveResampler(L.RESAMPLER_SOX) { true })
         assertEquals(L.RESAMPLER_BUILT_IN, L.effectiveResampler(L.RESAMPLER_SWR) { it != L.RESAMPLER_SWR })

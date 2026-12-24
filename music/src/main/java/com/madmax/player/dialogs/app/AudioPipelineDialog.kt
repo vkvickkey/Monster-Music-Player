@@ -1,5 +1,10 @@
 package com.madmax.player.dialogs.app
 
+import com.madmax.player.core.audioinfo.AudioInfoLabels
+import android.widget.Toast
+import android.content.Context
+import android.content.ClipboardManager
+import android.content.ClipData
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -350,6 +355,7 @@ class AudioPipelineDialog : MediaBottomDialogFragment() {
         b.audioSettings.setOnClickListener {
             if (parentFragment is AudioEngine) dismiss() else openFromInfo(AudioEngine.newInstance(), AudioEngine.TAG)
         }
+        b.audioCopy.setOnClickListener { copyAll(s) }
 
         plainRow(b.valueLibrary, R.string.ai_library, s.libraryLabel)
         linkRow(b.valueGapless, R.string.ai_gapless,
@@ -566,8 +572,27 @@ class AudioPipelineDialog : MediaBottomDialogFragment() {
         Target.VISUALIZER -> openSection(AudioSubPanel.SECTION_VISUALIZER)
     }
 
+    /** Puts every stage, plus the two scores, on the clipboard as plain text. */
+    private fun copyAll(s: AudioPipelineSnapshot) {
+        val text = buildString {
+            append(AudioInfoStages.toText(AudioInfoStages.build(s)))
+            append('\n').append(getString(R.string.ai_fidelity)).append(": ")
+                .append(if (s.fidelityScore >= 0) "${s.fidelityScore}/100" else AudioInfoLabels.NOT_REPORTED)
+            append('\n').append(getString(R.string.ai_dsp)).append(": ")
+                .append(if (s.dspScore >= 0) "${s.dspScore}/100" else AudioInfoLabels.NOT_REPORTED)
+            append('\n')
+        }
+        val clipboard = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.ai_title), text))
+        // Android 13+ shows its own "Copied" bubble.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            Toast.makeText(requireContext(), R.string.ai_copied, Toast.LENGTH_SHORT).show()
+        }
+    }
+
     @DrawableRes
     private fun iconFor(icon: StageIcon): Int = when (icon) {
+        StageIcon.FILE -> R.drawable.ic_file_info
         StageIcon.LIBRARY -> R.drawable.ic_library
         StageIcon.TRACK -> R.drawable.ic_audio_file
         StageIcon.DECODER -> R.drawable.ic_memory

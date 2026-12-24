@@ -12,7 +12,9 @@ data class SinkStats(
         val bufferCount: Int,
         val framesPerBuffer: Int,
         val sampleRate: Int,
-        val outputLatencyMs: Int
+        val outputLatencyMs: Int,
+        /** Underruns since the output opened; -1 when the output can't count them. */
+        val underruns: Int = -1
 ) {
     private val count get() = bufferCount.coerceAtLeast(1)
 

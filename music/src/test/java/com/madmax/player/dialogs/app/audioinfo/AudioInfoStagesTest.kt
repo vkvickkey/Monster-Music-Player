@@ -12,7 +12,8 @@ class AudioInfoStagesTest {
             inRate: Int = 88200, outRate: Int = 192000, bitPerfect: Boolean = false,
             measured: Boolean = true, kind: String = "speaker", library: String = "Queue - 1 / 111",
             outputLatency: Int = 120, connection: String = "", androidResampling: String = "",
-            dspRate: Int = outRate, buffers: String = "2x (80 ms, 15360 frames)", latency: Int = 160
+            dspRate: Int = outRate, buffers: String = "2x (80 ms, 15360 frames)", latency: Int = 160,
+            fileName: String = "", underruns: Int = 0
     ) = AudioPipelineSnapshot(
             trackFormat = "FLAC", bitDepth = 24, sampleRateHz = 88200, bitrateKbps = 2823, channels = 2,
             decoderName = "Android (hardware)", inputSampleRate = inRate, outputSampleRate = outRate,
@@ -30,7 +31,11 @@ class AudioInfoStagesTest {
             rgPreampLabel = "0.0 dB", volumeControlLabel = "DVC", crossfadeLabel = "No fading",
             outputFlags = "FLOAT", rateChain = "192 kHz → 96 kHz", bitsChain = "32 bit → 24 bit", dspScore = 12,
             deviceKind = kind, resamplerSetting = "Built-in sinc – high quality", resamplerCutoffPercent = 97,
-            androidResampling = androidResampling)
+            androidResampling = androidResampling,
+            fileName = fileName, filePath = "/storage/emulated/0/Music/$fileName", fileSizeLabel = "34.2 MB",
+            durationLabel = "4:12", compression = "Lossless", replayGainTagsLabel = "Track -7.20 dB",
+            artworkLabel = "Embedded", lyricsLabel = "Not found",
+            decoderReason = "Automatic: Android has a decoder for this format", underruns = underruns)
 
     private fun stage(s: List<Stage>, title: String) = s.first { it.title == title }
     private fun headings(st: Stage) = st.groups.map { it.heading }
@@ -73,6 +78,46 @@ class AudioInfoStagesTest {
     }
 
     @Test
+    fun fileStageComesFirstWithSizeLengthCompressionAndTags() {
+        val st = AudioInfoStages.build(snapshot(fileName = "01 Song.flac"))
+        assertEquals("File", st.first().title)
+        val f = st.first()
+        assertEquals(listOf("01 Song.flac", "34.2 MB · 4:12", "Lossless", "/storage/emulated/0/Music/01 Song.flac"),
+                f.groups[0].lines.map { it.text })
+        assertEquals(listOf("ReplayGain: Track -7.20 dB", "Artwork: Embedded", "Lyrics: Not found"),
+                f.groups.first { it.heading == "Tags" }.lines.map { it.text })
+    }
+
+    @Test
+    fun noFileStageBeforeATrackIsKnown() {
+        assertFalse(AudioInfoStages.build(snapshot()).any { it.title == "File" })
+    }
+
+    @Test
+    fun decoderStageSaysWhyThatDecoderRuns() {
+        assertEquals(listOf("Android (hardware)", "Automatic: Android has a decoder for this format"),
+                stage(AudioInfoStages.build(snapshot()), "Decoder").groups.single().lines.map { it.text })
+    }
+
+    @Test
+    fun outputShowsUnderrunsAndNotReportedForUnknowns() {
+        val out = stage(AudioInfoStages.build(snapshot(underruns = -1, outputLatency = 0)), "Output")
+        assertEquals("Not reported", out.groups.first { it.heading == "Underruns" }.lines.single().text)
+        assertTrue(out.groups.first { it.heading == "Latency" }.lines.any { it.text == "Not reported" })
+        assertEquals("None", stage(AudioInfoStages.build(snapshot()), "Output")
+                .groups.first { it.heading == "Underruns" }.lines.single().text)
+    }
+
+    @Test
+    fun copyTextListsEveryStageHeadingAndLine() {
+        val text = AudioInfoStages.toText(AudioInfoStages.build(snapshot(fileName = "01 Song.flac")))
+        assertTrue(text.startsWith("MadMax Audio Info\n\nFile\n  01 Song.flac\n"))
+        assertTrue(text.contains("\nDSP\n  Float32\n"))
+        assertTrue(text.contains("\n  Tone\n    Tone Off\n"))
+        assertTrue(text.contains("\nOutput Device\n  LinkBuds S\n"))
+    }
+
+    @Test
     fun resamplingByAndroidIsShownEvenWhenMadMaxDoesNone() {
         val lines = stage(AudioInfoStages.build(snapshot(inRate = 44100, outRate = 44100,
                 androidResampling = "44.1 kHz → 48 kHz")), "Resampler").groups.single().lines.map { it.text }
@@ -92,7 +137,7 @@ class AudioInfoStagesTest {
         val st = AudioInfoStages.build(snapshot(outRate = 0, inRate = 0, dspRate = 0, buffers = ""))
         val all = st.flatMap { s -> s.groups.flatMap { g -> g.lines.map { it.text } } }
         assertFalse(all.any { it == "—" || it.startsWith(" (") })
-        assertFalse(stage(st, "DSP").groups.any { it.heading == "Buffers" })
+        assertEquals("Not reported", stage(st, "DSP").groups.first { it.heading == "Buffers" }.lines.single().text)
     }
 
     @Test
@@ -126,17 +171,17 @@ class AudioInfoStagesTest {
         val out = stage(AudioInfoStages.build(snapshot()), "Output")
         assertEquals(Target.OUTPUT, out.titleTarget)
         assertEquals(listOf("AAudio", "24 bit", "192 kHz"), out.groups[0].lines.map { it.text })
-        assertEquals(listOf(null, "Flags", "Latency"), headings(out))
+        assertEquals(listOf(null, "Flags", "Latency", "Underruns"), headings(out))
         val latency = out.groups.first { it.heading == "Latency" }.lines
         assertEquals("120 ms", latency[0].text)
         assertEquals(Line("Visualization/lyrics delay: 300 ms", Target.VISUALIZER), latency[1])
     }
 
     @Test
-    fun outputLatencyIsLeftOutWhenNotMeasured() {
+    fun outputLatencySaysNotReportedWhenNotMeasured() {
         val latency = stage(AudioInfoStages.build(snapshot(outputLatency = -1)), "Output")
             .groups.first { it.heading == "Latency" }.lines
-        assertEquals(1, latency.size)
+        assertEquals("Not reported", latency[0].text)
     }
 
     @Test

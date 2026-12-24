@@ -39,4 +39,6 @@
     <string name="resampler_engine_sox">SoX (libsoxr)</string>
     <string name="resampler_engine_swr">FFmpeg SWR</string>
     <string name="resampler_engine_built_in">MadMax built-in sinc</string>
+    <string name="ai_copy_all">Copy all Audio Info</string>
+    <string name="ai_copied">Audio Info copied</string>
 </resources>

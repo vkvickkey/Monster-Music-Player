@@ -113,7 +113,25 @@ data class AudioPipelineSnapshot(
         /** Resampler cutoff setting as a percent of Nyquist, e.g. 97. */
         val resamplerCutoffPercent: Int = 0,
         /** "44.1 kHz → 48 kHz" when Android's mixer changes MadMax's output rate, else blank. */
-        val androidResampling: String = ""
+        val androidResampling: String = "",
+        // --- File stage: the current file, from the library and its tags ---
+        val fileName: String = "",
+        val filePath: String = "",
+        /** "34.2 MB"; blank when unknown. */
+        val fileSizeLabel: String = "",
+        /** "4:12"; blank when unknown. */
+        val durationLabel: String = "",
+        /** "Lossless" / "Lossy" / blank when the codec can't tell. */
+        val compression: String = "",
+        val replayGainTagsLabel: String = "",
+        /** "Embedded" / "None embedded" / blank while not checked yet. */
+        val artworkLabel: String = "",
+        /** "Found" / "Not found" / blank while not checked yet. */
+        val lyricsLabel: String = "",
+        /** Why this decoder runs (setting, format, fallback); blank until known. */
+        val decoderReason: String = "",
+        /** Output underruns since the output opened; -1 = the output can't report them. */
+        val underruns: Int = -1
 ) {
     override fun toString(): String {
         return "AudioPipelineSnapshot(trackFormat='$trackFormat'," +

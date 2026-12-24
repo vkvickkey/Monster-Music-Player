@@ -95,6 +95,10 @@ import com.madmax.player.preferences.VisualizerPreferences
 import com.madmax.player.repository.constants.MediaConstants
 import com.madmax.player.repository.database.instances.AudioDatabase
 import com.madmax.player.repository.models.Audio
+import android.media.MediaMetadataRetriever
+import androidx.core.net.toUri
+import com.madmax.player.repository.metadata.LyricsMetaHelper
+import com.madmax.player.repository.repositories.LrcRepository
 import com.madmax.player.repository.repositories.AudioRepository
 import com.madmax.player.repository.repositories.SongStatRepository
 import com.madmax.player.repository.utils.AudioUtils.getProperAlbum
@@ -2095,6 +2099,8 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
         // Real buffer numbers come from the output that is playing (cached on the mixer
         // thread); the AudioTrack-minimum guess is only a fallback.
         val sinkStats = playerManager.sharedMixer.hardwareSink.latestStats
+        val song = MediaPlaybackManager.getCurrentSong()
+        val extras = song?.uri?.takeIf { it.isNotBlank() }?.let { fileExtrasFor(it) }
         val measuredBuffers = sinkStats?.buffersLabel()?.takeIf { it != "—" }
         val measuredOutputLatency = sinkStats?.outputLatencyMs?.takeIf { it > 0 } ?: -1
         val bluetoothOut = outputDevice?.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
@@ -2250,11 +2256,70 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                     else -> "speaker"
                 },
                 resamplerSetting = AudioInfoLabels.resampler(AudioPreferences.getResamplerQuality(), resamplerEngine),
-                resamplerCutoffPercent = (AudioPreferences.getResamplerCutoff() * 100).roundToInt()
+                resamplerCutoffPercent = (AudioPreferences.getResamplerCutoff() * 100).roundToInt(),
+                fileName = song?.name.orEmpty(),
+                filePath = song?.path.orEmpty(),
+                fileSizeLabel = AudioInfoLabels.fileSize(song?.size ?: 0L).orEmpty(),
+                durationLabel = AudioInfoLabels.duration(song?.duration ?: 0L).orEmpty(),
+                // From the codec (not the container): ALAC sits in an .m4a like AAC does.
+                compression = AudioInfoLabels.compression(
+                        mimeTypeToFormatString(inputFormat?.sampleMimeType)).orEmpty(),
+                replayGainTagsLabel = if (song == null) "" else
+                    AudioInfoLabels.replayGainTags(song.replayGainTrackGain, song.replayGainAlbumGain),
+                artworkLabel = extras?.artwork.orEmpty(),
+                lyricsLabel = extras?.lyrics.orEmpty(),
+                decoderReason = AudioInfoLabels.decoderReason(
+                        AudioPreferences.getAudioDecoder(), decoderLabel, ffmpegFallbackActive),
+                underruns = sinkStats?.underruns ?: -1
         )
 
         AudioPipelineManager.updateSnapshot(snapshot)
         Log.v(TAG, "Pipeline snapshot updated: $trackFormat @ ${sampleRateHz}Hz via $decoderLabel → $deviceName")
+    }
+
+    /** Artwork and lyrics presence for one file, read once off the main thread. */
+    private data class FileExtras(val uri: String, val artwork: String, val lyrics: String)
+
+    @Volatile
+    private var fileExtras: FileExtras? = null
+    private var fileExtrasJob: Job? = null
+    private var fileExtrasPendingUri: String? = null
+    private val lrcRepository by lazy { LrcRepository(applicationContext) }
+
+    /**
+     * The artwork/lyrics check for [uri], or null while it runs in the background (it reads the
+     * file, so it never runs on the main thread). When it finishes, Audio Info is refreshed.
+     */
+    private fun fileExtrasFor(uri: String): FileExtras? {
+        fileExtras?.let { if (it.uri == uri) return it }
+        if (fileExtrasPendingUri == uri && fileExtrasJob?.isActive == true) return null
+        fileExtrasPendingUri = uri
+        fileExtrasJob?.cancel()
+        fileExtrasJob = serviceScope.launch(Dispatchers.IO) {
+            val artwork = try {
+                val retriever = MediaMetadataRetriever()
+                try {
+                    retriever.setDataSource(applicationContext, uri.toUri())
+                    if (retriever.embeddedPicture != null) "Embedded" else "None embedded"
+                } finally {
+                    retriever.release()
+                }
+            } catch (e: Exception) {
+                ""
+            }
+            val lyrics = try {
+                when {
+                    lrcRepository.lrcFileExists(uri) -> "Synced lyrics file next to the song"
+                    LyricsMetaHelper.extractEmbeddedLyrics(applicationContext, uri) != null -> "Embedded in the tags"
+                    else -> "Not found"
+                }
+            } catch (e: Exception) {
+                ""
+            }
+            fileExtras = FileExtras(uri, artwork, lyrics)
+            withContext(Dispatchers.Main) { buildAndPushSnapshot() }
+        }
+        return null
     }
 
     /**

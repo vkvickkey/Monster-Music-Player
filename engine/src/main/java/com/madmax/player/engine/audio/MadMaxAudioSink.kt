@@ -705,7 +705,67 @@ class MadMaxAudioSink(
      * route is selected or when ExoPlayer calls a method only [DefaultAudioSink]
      * can handle (like [supportsFormat]).
      */
-    private val defaultSinkDelegate = lazy { defaultSinkProvider() }
+    private val defaultSinkDelegate = lazy { defaultSinkProvider().also { it.setListener(defaultSinkListener) } }
+
+    /** AudioTrack underruns since that AudioTrack was made, for Audio Info. Counted on the mixer thread. */
+    @Volatile
+    private var defaultUnderruns = 0
+
+    /**
+     * Always set on the [DefaultAudioSink]: counts underruns (Android reports them only to the
+     * sink's listener) and passes every callback on to [audioSinkListener], if one was set.
+     */
+    private val defaultSinkListener = object : AudioSink.Listener {
+        override fun onPositionDiscontinuity() {
+            audioSinkListener?.onPositionDiscontinuity()
+        }
+
+        override fun onPositionAdvancing(playoutStartSystemTimeMs: Long) {
+            audioSinkListener?.onPositionAdvancing(playoutStartSystemTimeMs)
+        }
+
+        override fun onUnderrun(bufferSize: Int, bufferSizeMs: Long, elapsedSinceLastFeedMs: Long) {
+            defaultUnderruns++
+            audioSinkListener?.onUnderrun(bufferSize, bufferSizeMs, elapsedSinceLastFeedMs)
+        }
+
+        override fun onSkipSilenceEnabledChanged(skipSilenceEnabled: Boolean) {
+            audioSinkListener?.onSkipSilenceEnabledChanged(skipSilenceEnabled)
+        }
+
+        override fun onOffloadBufferEmptying() {
+            audioSinkListener?.onOffloadBufferEmptying()
+        }
+
+        override fun onOffloadBufferFull() {
+            audioSinkListener?.onOffloadBufferFull()
+        }
+
+        override fun onAudioSinkError(audioSinkError: Exception) {
+            audioSinkListener?.onAudioSinkError(audioSinkError)
+        }
+
+        override fun onAudioCapabilitiesChanged() {
+            audioSinkListener?.onAudioCapabilitiesChanged()
+        }
+
+        override fun onAudioTrackInitialized(audioTrackConfig: AudioSink.AudioTrackConfig) {
+            defaultUnderruns = 0
+            audioSinkListener?.onAudioTrackInitialized(audioTrackConfig)
+        }
+
+        override fun onAudioTrackReleased(audioTrackConfig: AudioSink.AudioTrackConfig) {
+            audioSinkListener?.onAudioTrackReleased(audioTrackConfig)
+        }
+
+        override fun onSilenceSkipped() {
+            audioSinkListener?.onSilenceSkipped()
+        }
+
+        override fun onAudioSessionIdChanged(audioSessionId: Int) {
+            audioSinkListener?.onAudioSessionIdChanged(audioSessionId)
+        }
+    }
     private val defaultSink: DefaultAudioSink by defaultSinkDelegate
 
     /** The route that is currently producing audio. Starts at DEFAULT. */
@@ -1026,7 +1086,8 @@ class MadMaxAudioSink(
         // position and state callbacks directly. We still delegate to DefaultAudioSink
         // so that the DEFAULT route works exactly as before.
         audioSinkListener = listener
-        defaultSink.setListener(listener)
+        // The DefaultAudioSink keeps [defaultSinkListener], which forwards to [listener].
+        defaultSink.setListener(defaultSinkListener)
     }
 
     override fun supportsFormat(format: Format): Boolean {
@@ -1114,7 +1175,7 @@ class MadMaxAudioSink(
         SinkType.DEFAULT -> {
             val us = defaultSink.getAudioTrackBufferSizeUs()
             val rate = currentSampleRate
-            if (us > 0 && rate > 0) SinkStats(1, (us * rate / 1_000_000L).toInt(), rate, -1) else null
+            if (us > 0 && rate > 0) SinkStats(1, (us * rate / 1_000_000L).toInt(), rate, -1, defaultUnderruns) else null
         }
         SinkType.AAUDIO -> (activeSink as? AaudioNativeSink)?.stream?.let { s ->
             statsFrom(s.getBufferInfo(), s.getLatencyMs())
@@ -1125,15 +1186,16 @@ class MadMaxAudioSink(
         SinkType.USB -> null
     }
 
-    /** {bufferSizeFrames, framesPerBurst, capacityFrames, sampleRate} → stats, or null. */
+    /** {bufferSizeFrames, framesPerBurst, capacityFrames, sampleRate, xruns} → stats, or null. */
     private fun statsFrom(info: IntArray?, latencyMs: Int): SinkStats? {
         if (info == null || info.size < 4) return null
         val size = info[0]
         val burst = info[1]
         val rate = info[3]
+        val xruns = if (info.size > 4) info[4] else -1
         if (size <= 0 || rate <= 0) return null
-        return if (burst > 0) SinkStats((size + burst - 1) / burst, burst, rate, latencyMs)
-        else SinkStats(1, size, rate, latencyMs)
+        return if (burst > 0) SinkStats((size + burst - 1) / burst, burst, rate, latencyMs, xruns)
+        else SinkStats(1, size, rate, latencyMs, xruns)
     }
 
     override fun getAudioTrackBufferSizeUs(): Long {

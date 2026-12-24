@@ -510,14 +510,17 @@ Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeGetBuffer
     std::unique_lock<std::timed_mutex> lock(ctx->streamMutex, kLockTimeout);
     if (!lock.owns_lock() || !ctx->stream) return nullptr;
 
-    const jint values[4] = {
+    // The last value is the underrun (xrun) count since the stream opened, -1 if not supported.
+    auto xruns = ctx->stream->getXRunCount();
+    const jint values[5] = {
             ctx->stream->getBufferSizeInFrames(),
             ctx->stream->getFramesPerBurst(),
             ctx->stream->getBufferCapacityInFrames(),
-            ctx->stream->getSampleRate()
+            ctx->stream->getSampleRate(),
+            xruns ? xruns.value() : -1
     };
-    jintArray out = env->NewIntArray(4);
-    if (out) env->SetIntArrayRegion(out, 0, 4, values);
+    jintArray out = env->NewIntArray(5);
+    if (out) env->SetIntArrayRegion(out, 0, 5, values);
     return out;
 }
 

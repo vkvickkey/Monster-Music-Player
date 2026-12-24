@@ -564,14 +564,16 @@ Java_com_madmax_player_engine_processors_AAudioOutputProcessor_nativeAaudioGetBu
     std::unique_lock<std::timed_mutex> lock(ctx->streamMutex, kLockTimeout);
     if (!lock.owns_lock() || !ctx->stream) return nullptr;
 
-    const jint values[4] = {
+    // The last value is the underrun (xrun) count since the stream opened.
+    const jint values[5] = {
             AAudioStream_getBufferSizeInFrames(ctx->stream),
             AAudioStream_getFramesPerBurst(ctx->stream),
             AAudioStream_getBufferCapacityInFrames(ctx->stream),
-            AAudioStream_getSampleRate(ctx->stream)
+            AAudioStream_getSampleRate(ctx->stream),
+            AAudioStream_getXRunCount(ctx->stream)
     };
-    jintArray out = env->NewIntArray(4);
-    if (out) env->SetIntArrayRegion(out, 0, 4, values);
+    jintArray out = env->NewIntArray(5);
+    if (out) env->SetIntArrayRegion(out, 0, 5, values);
     return out;
 }
 

@@ -118,6 +118,90 @@ object AudioInfoLabels {
     }
 
     /** The resampler as set: MadMax's windowed-sinc resampler and its tap count. */
+    /** "34.2 MB", "879 KB", "1.25 GB" (1024-based, like Android's file manager); null when unknown. */
+    fun fileSize(bytes: Long): String? {
+        if (bytes <= 0) return null
+        val kb = bytes / 1024.0
+        val mb = kb / 1024.0
+        val gb = mb / 1024.0
+        return when {
+            gb >= 1.0 -> String.format(Locale.US, "%.2f GB", gb)
+            mb >= 1.0 -> String.format(Locale.US, "%.1f MB", mb)
+            else -> String.format(Locale.US, "%.0f KB", kb)
+        }
+    }
+
+    /** "4:12" or "1:02:03"; null when unknown. */
+    fun duration(ms: Long): String? {
+        if (ms <= 0) return null
+        val total = ms / 1000
+        val h = total / 3600
+        val m = total % 3600 / 60
+        val s = total % 60
+        return if (h > 0) String.format(Locale.US, "%d:%02d:%02d", h, m, s)
+        else String.format(Locale.US, "%d:%02d", m, s)
+    }
+
+    private val LOSSLESS = setOf("FLAC", "ALAC", "WAV", "PCM", "AIFF", "AIFC", "APE", "TTA", "TAK", "DSD")
+    private val LOSSY = setOf("MP3", "AAC", "OGG", "VORBIS", "OPUS", "MPC", "AC3", "EAC3", "AMR")
+
+    /**
+     * Lossless or lossy, from the codec (not the file name). Null when the codec alone can't
+     * tell: WMA has both kinds under one name.
+     */
+    fun compression(codec: String): String? {
+        val c = codec.trim().uppercase(Locale.US)
+        return when {
+            c in LOSSLESS -> "Lossless"
+            c in LOSSY -> "Lossy"
+            c == "WAVPACK" -> "Lossless or hybrid (WavPack)"
+            else -> null
+        }
+    }
+
+    /** The ReplayGain values stored in the file's tags, as written there. */
+    fun replayGainTags(trackGain: String?, albumGain: String?): String {
+        val parts = listOfNotNull(
+                trackGain?.trim()?.takeIf { it.isNotEmpty() }?.let { "Track $it" },
+                albumGain?.trim()?.takeIf { it.isNotEmpty() }?.let { "Album $it" })
+        return if (parts.isEmpty()) "None in the file" else parts.joinToString(" · ")
+    }
+
+    /** Underrun count from the output; -1 = the output can't report it. */
+    fun underruns(count: Int): String = when {
+        count < 0 -> NOT_REPORTED
+        count == 0 -> "None"
+        else -> count.toString()
+    }
+
+    /** Shown wherever Android or the device gives no value, instead of 0 or a guess. */
+    const val NOT_REPORTED = "Not reported"
+
+    /** Decoder settings, the same numbers as AudioPreferences (LOCAL_DECODER, FFMPEG, AUTOMATIC_DECODER). */
+    const val DECODER_ANDROID = 0
+    const val DECODER_FFMPEG = 1
+    const val DECODER_AUTOMATIC = 2
+
+    /**
+     * Why the running decoder was picked: the user's decoder setting, what Android can open, and
+     * whether MadMax switched to FFmpeg after Android's decoder failed. Blank until known.
+     */
+    fun decoderReason(setting: Int, runningDecoder: String, fallbackActive: Boolean): String {
+        val d = runningDecoder.trim()
+        if (d.isEmpty() || d == "Unknown" || d.contains("pending", ignoreCase = true)) return ""
+        if (d.contains("PCM Bypass", ignoreCase = true)) return "Uncompressed PCM: no decoder needed"
+        val ffmpeg = d.contains("ffmpeg", ignoreCase = true)
+        if (fallbackActive && ffmpeg) return "Android's decoder failed on this file, so FFmpeg took over"
+        return when (setting) {
+            DECODER_ANDROID -> if (ffmpeg) "Android can't open this format, so FFmpeg is used"
+            else "Your setting: Android decoders only"
+            DECODER_FFMPEG -> if (ffmpeg) "Your setting: FFmpeg first"
+            else "FFmpeg has no decoder for this format, so Android's is used"
+            else -> if (ffmpeg) "Automatic: Android has no decoder for this format, so FFmpeg is used"
+            else "Automatic: Android has a decoder for this format"
+        }
+    }
+
     /** Resampler types, the same numbers as AudioPreferences.RESAMPLER_TYPE_* and the native code. */
     const val RESAMPLER_BUILT_IN = 0
     const val RESAMPLER_SOX = 1
