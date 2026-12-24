@@ -331,4 +331,10 @@ Open Audio Info (player menu, or Settings > Audio > Audio Info) while a song pla
 - [ ] System effects: Settings > Audio > Playback > Allow system effects ON, output AudioTrack, then System Equalizer. With Dolby/the maker's EQ/Wavelet, its changes are heard in MadMax. Flags show SYSTEM_FX.
 - [ ] With Allow system effects OFF the same panel no longer changes MadMax's sound.
 - [ ] On AAudio, Oboe or USB DAC, SYSTEM_FX does not show and effects do not apply (expected).
+- [ ] Audio Info now opens titled **Audio Info**, with stages Library → Track → Decoder → Resampler → DSP → Output → Output Device, an icon and a down-arrow line on the left of each.
+- [ ] The Output Device icon matches the output: speaker, wired headphones, Bluetooth, USB.
+- [ ] Underlined lines are big enough to tap; each opens its page. The gear opened from Settings > Audio just closes the dialog.
+- [ ] Fidelity and DSP show as big numbers; **Show all details** reveals the old technical list and **Hide details** hides it again.
+- [ ] In bit-perfect mode the DSP stage says "Bypassed for bit-perfect output" and Volume Control "No DVC (bit-perfect)".
+- [ ] Light theme: icons, arrows and links are readable.
 

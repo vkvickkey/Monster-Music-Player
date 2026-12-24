@@ -155,6 +155,11 @@ pass. Latest build: both app versions build, 250 test runs, 0 failures.
 
 # Part 2 — Not done yet: the plan
 
+**Where it stands (2026-12-24), counting the rows in Part 1:** about 18 ✅, 49 🟡, 15 ⏳, 4 ✖.
+So roughly **4 of every 5 Poweramp features are built** (✅ + 🟡), but only **about 1 in 5 is proven
+on a phone** (✅). The biggest gap is not code: it is phone testing (Step 0). "100%" is not possible:
+the ✖ rows need things Android or the licences don't allow.
+
 Work in this order. Each step ends with a build, unit tests and the phone checklist.
 
 ### Step 0 — Test on a real phone (most important)
@@ -176,10 +181,15 @@ Work in this order. Each step ends with a build, unit tests and the phone checkl
 - **Note:** another program is editing these files right now. Only one tool should work on the UI.
 - **Size:** large (several passes).
 
-### Step 2 — Review the other program's uncommitted work
-- **Why:** it changed the settings screen, 9 layouts, the theme and the resampler defaults, and
-  added `AudioSubPanel.kt` and `strings_poweramp_menu.xml`. None of it is reviewed or committed.
-- **How:** read the diff, build, keep what's good in its own commit, drop the rest.
+### Step 2 — Review the other program's uncommitted work — done
+- Reviewed, built and committed in `3f04b32` (Audio menu sub-pages, soft-accent tiles, theme colours).
+
+### Step 2b — Audio Info like Poweramp — done (🟡, not phone-tested)
+- Stages Library → Track → Decoder → Resampler → DSP → Output → Output Device with icons and
+  arrows, tap-to-open setting links, real buffer/latency numbers, flags, rate chain, Fidelity and
+  DSP scores, Allow system effects (MusicFX/Dolby on the AudioTrack output).
+- Not possible like Poweramp: "Float64" (needs Step 7), vendor "Direct HD"/UHQA names, setting the
+  Bluetooth codec. Plan and file map: `AUDIO_INFO_AND_MUSICFX_PLAN.md`.
 
 ### Step 3 — SoX resampler
 - **Why:** Poweramp's recommended resampler; the article sets it.
@@ -200,7 +210,8 @@ Work in this order. Each step ends with a build, unit tests and the phone checkl
 - **Files:** `AudioDatabaseService`, new `LibraryChangeWatcher.kt`, list adapters, `MediaPlaybackManager`.
 
 ### Step 6 — Player extras
-- Star ratings (stored in the database, optional write to tags), custom player buttons,
+- Star ratings are done on the Card player (saved per song fingerprint); still to do: write to tags,
+  show in lists. Custom player buttons,
   launcher icon choice (needs icon artwork), SYLT synced lyrics from MP3 tags.
 
 ### Step 7 — Big engine work (after phone testing)
