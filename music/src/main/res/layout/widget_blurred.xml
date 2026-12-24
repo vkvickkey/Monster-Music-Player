@@ -61,6 +61,7 @@
 
             <ImageButton
                 android:id="@+id/widget_prev"
+                android:contentDescription="@string/cd_widget_prev"
                 android:layout_width="0dp"
                 android:layout_height="48dp"
                 android:layout_weight="1"
@@ -70,6 +71,7 @@
 
             <ImageButton
                 android:id="@+id/widget_play_pause"
+                android:contentDescription="@string/cd_widget_play_pause"
                 android:layout_width="0dp"
                 android:layout_height="48dp"
                 android:layout_weight="1"
@@ -79,6 +81,7 @@
 
             <ImageButton
                 android:id="@+id/widget_next"
+                android:contentDescription="@string/cd_widget_next"
                 android:layout_width="0dp"
                 android:layout_height="48dp"
                 android:layout_weight="1"

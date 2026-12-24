@@ -35,6 +35,7 @@
 
         <com.madmax.player.decorations.ripple.DynamicRippleImageButton
             android:id="@+id/search"
+            android:contentDescription="@string/cd_search"
             android:layout_gravity="center_vertical"
             android:layout_width="@dimen/button_size"
             android:src="@drawable/ic_search"

@@ -31,6 +31,7 @@
 
         <com.madmax.player.decorations.ripple.DynamicRippleImageButton
             android:id="@+id/search"
+            android:contentDescription="@string/cd_search"
             android:layout_gravity="center_vertical"
             android:layout_width="@dimen/min_touch_target_size"
             android:layout_height="@dimen/min_touch_target_size"
@@ -46,6 +47,7 @@
 
         <com.madmax.player.decorations.ripple.DynamicRippleImageButton
             android:id="@+id/server_toggle"
+            android:contentDescription="@string/cd_server_toggle"
             android:layout_gravity="center_vertical"
             android:layout_width="@dimen/min_touch_target_size"
             android:layout_height="@dimen/min_touch_target_size"
@@ -53,6 +55,7 @@
 
         <com.madmax.player.decorations.ripple.DynamicRippleImageButton
             android:id="@+id/menu"
+            android:contentDescription="@string/cd_menu"
             android:layout_gravity="center_vertical"
             android:layout_width="@dimen/min_touch_target_size"
             android:layout_height="@dimen/min_touch_target_size"

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Screen-reader labels for icon-only buttons (UI-11). -->
+<resources>
+    <string name="cd_add">Add</string>
+    <string name="cd_add_lyrics">Add lyrics</string>
+    <string name="cd_arrow_left">Previous</string>
+    <string name="cd_arrow_right">Next</string>
+    <string name="cd_bookmark_delete">Delete bookmark</string>
+    <string name="cd_clear_button">Clear search</string>
+    <string name="cd_close">Close</string>
+    <string name="cd_equalizer">Equalizer</string>
+    <string name="cd_filter">Filter</string>
+    <string name="cd_lyrics">Lyrics</string>
+    <string name="cd_menu">More options</string>
+    <string name="cd_next">Next</string>
+    <string name="cd_previous">Previous</string>
+    <string name="cd_refresh_mixes">Refresh mixes</string>
+    <string name="cd_remove">Remove</string>
+    <string name="cd_repeat">Repeat</string>
+    <string name="cd_scroll">Scroll to top</string>
+    <string name="cd_search">Search</string>
+    <string name="cd_search_button">Search</string>
+    <string name="cd_server_toggle">Start or stop the server</string>
+    <string name="cd_settings">Settings</string>
+    <string name="cd_sleep_timer">Sleep timer</string>
+    <string name="cd_visualizer_button">Visualizer</string>
+    <string name="cd_widget_next">Next</string>
+    <string name="cd_widget_play_pause">Play or pause</string>
+    <string name="cd_widget_prev">Previous</string>
+</resources>

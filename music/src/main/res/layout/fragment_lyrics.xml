@@ -114,6 +114,7 @@
 
             <com.madmax.player.decorations.ripple.DynamicRippleImageButton
                 android:id="@+id/settings"
+                android:contentDescription="@string/cd_settings"
                 android:layout_width="@dimen/button_size"
                 android:layout_height="@dimen/button_size"
                 android:layout_marginEnd="@dimen/padding_1"
@@ -131,6 +132,7 @@
 
             <com.madmax.player.decorations.ripple.DynamicRippleImageButton
                 android:id="@+id/search"
+                android:contentDescription="@string/cd_search"
                 android:layout_width="@dimen/button_size"
                 android:layout_height="@dimen/button_size"
                 android:layout_gravity="center_vertical"

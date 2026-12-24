@@ -11,6 +11,7 @@
 
     <ImageView
         android:id="@+id/album_art"
+        android:importantForAccessibility="no"
         android:layout_width="@dimen/album_art_dimen"
         android:layout_height="@dimen/album_art_dimen"
         app:layout_constraintBottom_toBottomOf="parent"

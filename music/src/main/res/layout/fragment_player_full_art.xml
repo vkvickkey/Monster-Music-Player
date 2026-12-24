@@ -168,6 +168,7 @@
 
             <com.madmax.player.decorations.ripple.DynamicRippleImageButton
                 android:id="@+id/repeat"
+                android:contentDescription="@string/cd_repeat"
                 android:layout_width="@dimen/button_size"
                 android:layout_height="@dimen/button_size"
                 android:src="@drawable/ic_repeat"
@@ -220,18 +221,21 @@
 
             <com.madmax.player.decorations.ripple.DynamicRippleImageButton
                 android:id="@+id/visualizer_button"
+                android:contentDescription="@string/cd_visualizer_button"
                 android:layout_width="@dimen/button_size"
                 android:layout_height="@dimen/button_size"
                 android:src="@drawable/ic_graphic_eq" />
 
             <com.madmax.player.decorations.ripple.DynamicRippleImageButton
                 android:id="@+id/sleepTimer"
+                android:contentDescription="@string/cd_sleep_timer"
                 android:layout_width="@dimen/button_size"
                 android:layout_height="@dimen/button_size"
                 android:src="@drawable/ic_timer" />
 
             <com.madmax.player.decorations.ripple.DynamicRippleImageButton
                 android:id="@+id/lyrics"
+                android:contentDescription="@string/cd_lyrics"
                 android:layout_width="@dimen/button_size"
                 android:layout_height="@dimen/button_size"
                 android:src="@drawable/ic_lyrics" />

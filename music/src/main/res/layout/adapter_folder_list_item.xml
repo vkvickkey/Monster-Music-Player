@@ -50,6 +50,7 @@
 
     <com.madmax.player.decorations.ripple.DynamicRippleImageButton
         android:id="@+id/remove"
+        android:contentDescription="@string/cd_remove"
         android:layout_width="@dimen/button_size"
         android:layout_height="@dimen/button_size"
         android:src="@drawable/ic_close"

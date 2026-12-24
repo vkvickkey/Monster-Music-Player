@@ -23,6 +23,7 @@
 
         <com.madmax.player.decorations.ripple.DynamicRippleImageButton
             android:id="@+id/close"
+            android:contentDescription="@string/cd_close"
             android:layout_gravity="center_vertical"
             android:layout_width="@dimen/button_size"
             android:src="@drawable/ic_clear_all"

@@ -25,6 +25,7 @@
 
         <com.madmax.player.decorations.ripple.DynamicRippleImageButton
             android:id="@+id/add"
+            android:contentDescription="@string/cd_add"
             android:layout_gravity="center_vertical"
             android:layout_width="@dimen/button_size"
             android:src="@drawable/ic_add_circle"

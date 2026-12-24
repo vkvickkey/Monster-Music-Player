@@ -48,6 +48,7 @@
 
             <com.madmax.player.decorations.ripple.DynamicRippleImageButton
                 android:id="@+id/add_lyrics"
+                android:contentDescription="@string/cd_add_lyrics"
                 android:layout_width="@dimen/button_size"
                 android:layout_height="@dimen/button_size"
                 android:src="@drawable/ic_lyrics_add"

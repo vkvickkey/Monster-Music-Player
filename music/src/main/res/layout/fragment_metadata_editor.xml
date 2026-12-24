@@ -730,6 +730,7 @@
 
         <com.madmax.player.decorations.ripple.DynamicRippleImageButton
             android:id="@+id/search_button"
+            android:contentDescription="@string/cd_search_button"
             android:layout_width="@dimen/button_size"
             android:layout_height="@dimen/button_size"
             android:text="@string/search_metadata"

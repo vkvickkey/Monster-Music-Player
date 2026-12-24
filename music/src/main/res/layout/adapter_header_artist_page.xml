@@ -216,6 +216,7 @@
 
             <com.madmax.player.decorations.ripple.DynamicRippleImageButton
                 android:id="@+id/menu"
+                android:contentDescription="@string/cd_menu"
                 android:layout_width="@dimen/button_size"
                 android:layout_height="@dimen/button_size"
                 android:layout_gravity="center_vertical"

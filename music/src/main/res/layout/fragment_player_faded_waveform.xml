@@ -255,6 +255,7 @@
 
                         <com.madmax.player.decorations.ripple.DynamicRippleImageButton
                             android:id="@+id/repeat"
+                            android:contentDescription="@string/cd_repeat"
                             android:layout_width="@dimen/button_size"
                             android:layout_height="@dimen/button_size"
                             android:layout_gravity="center_vertical"
@@ -272,6 +273,7 @@
 
                         <com.madmax.player.decorations.ripple.DynamicRippleImageButton
                             android:id="@+id/lyrics"
+                            android:contentDescription="@string/cd_lyrics"
                             android:layout_width="@dimen/button_size"
                             android:layout_height="@dimen/button_size"
                             android:layout_gravity="center_vertical"
@@ -306,6 +308,7 @@
 
             <com.madmax.player.decorations.ripple.DynamicRippleImageButton
                 android:id="@+id/visualizer_button"
+                android:contentDescription="@string/cd_visualizer_button"
                 android:layout_width="0dp"
                 android:layout_height="@dimen/min_touch_target_size"
                 android:layout_gravity="center_vertical"
@@ -316,6 +319,7 @@
 
             <com.madmax.player.decorations.ripple.DynamicRippleImageButton
                 android:id="@+id/equalizer"
+                android:contentDescription="@string/cd_equalizer"
                 android:layout_width="0dp"
                 android:layout_height="@dimen/min_touch_target_size"
                 android:layout_marginEnd="@dimen/padding_1"
@@ -325,6 +329,7 @@
 
             <com.madmax.player.decorations.ripple.DynamicRippleImageButton
                 android:id="@+id/search"
+                android:contentDescription="@string/cd_search"
                 android:layout_width="0dp"
                 android:layout_height="@dimen/min_touch_target_size"
                 android:layout_marginEnd="@dimen/padding_1"
@@ -334,6 +339,7 @@
 
             <com.madmax.player.decorations.ripple.DynamicRippleImageButton
                 android:id="@+id/sleepTimer"
+                android:contentDescription="@string/cd_sleep_timer"
                 android:layout_width="0dp"
                 android:layout_height="@dimen/min_touch_target_size"
                 android:layout_marginEnd="@dimen/padding_1"
@@ -343,6 +349,7 @@
 
             <com.madmax.player.decorations.ripple.DynamicRippleImageButton
                 android:id="@+id/menu"
+                android:contentDescription="@string/cd_menu"
                 android:layout_width="0dp"
                 android:layout_height="@dimen/min_touch_target_size"
                 android:layout_weight="1"

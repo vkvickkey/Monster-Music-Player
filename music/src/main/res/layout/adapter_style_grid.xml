@@ -8,6 +8,7 @@
 
     <com.madmax.player.decorations.views.SquareImageView
         android:id="@+id/album_art"
+        android:importantForAccessibility="no"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         app:layout_constraintEnd_toEndOf="parent"
