@@ -19,9 +19,9 @@ class AudioInfoLabelsTest {
 
     @Test
     fun eqBandsReadCountRangeAndQ() {
-        assertEquals("10 (31 - 16K, Q 1.50)", L.eqBands(10, 31f, 16000f, 1.5f))
-        assertEquals("5 (60 - 14K, Q 0.90)", L.eqBands(5, 60f, 14000f, 0.9f))
-        assertEquals("15 (25 - 1.3K, Q 2.00)", L.eqBands(15, 25f, 1250f, 2f))
+        assertEquals("10 (31 - 16K, Q: 1.50)", L.eqBands(10, 31f, 16000f, 1.5f))
+        assertEquals("5 (60 - 14K, Q: 0.90)", L.eqBands(5, 60f, 14000f, 0.9f))
+        assertEquals("15 (25 - 1.3K, Q: 2.00)", L.eqBands(15, 25f, 1250f, 2f))
     }
 
     @Test
@@ -38,15 +38,17 @@ class AudioInfoLabelsTest {
     }
 
     @Test
-    fun toneIsOffWhenBothShelvesAreFlat() {
-        assertEquals("Tone Off", L.tone(0f, 90, 0.8f, 0.01f, 10000, 0.6f))
+    fun toneShowsBothShelvesOnTheirOwnLinesEvenWhenFlat() {
+        assertEquals("Bass 90 Hz, Q: 0.80 (flat)\nTreble 10K, Q: 0.60 (flat)",
+                L.tone(0f, 90, 0.8f, 0.01f, 10000, 0.6f))
     }
 
     @Test
-    fun toneShowsEachShelfThatIsNotFlat() {
-        assertEquals("Bass +3.0 dB, 90 Hz, Q 0.80 · Treble -2.5 dB, 10K, Q 0.60",
+    fun toneShowsFrequencyQAndGainOfEachShelf() {
+        assertEquals("Bass 90 Hz, Q: 0.80 (+3.0 dB)\nTreble 10K, Q: 0.60 (-2.5 dB)",
                 L.tone(3f, 90, 0.8f, -2.5f, 10000, 0.6f))
-        assertEquals("Treble +1.0 dB, 12K, Q 0.70", L.tone(0f, 90, 0.8f, 1f, 12000, 0.7f))
+        assertEquals("Bass 150 Hz, Q: 0.80 (flat)\nTreble 12K, Q: 0.70 (+1.0 dB)",
+                L.tone(0f, 150, 0.8f, 1f, 12000, 0.7f))
     }
 
     @Test
@@ -70,6 +72,17 @@ class AudioInfoLabelsTest {
         assertEquals("No DVC (Bluetooth absolute volume)",
                 L.volumeControl(dvc = true, bluetooth = true, dvcOnBluetooth = false, usbDirect = false))
         assertEquals("DVC", L.volumeControl(dvc = true, bluetooth = true, dvcOnBluetooth = true, usbDirect = false))
+    }
+
+    @Test
+    fun volumeControlAddsThePhonesVolumeStepsWhenKnown() {
+        assertEquals("No DVC, Volume levels (15)",
+                L.volumeControl(dvc = false, bluetooth = false, dvcOnBluetooth = false, usbDirect = false, levels = 15))
+        assertEquals("DVC, Volume levels (150)",
+                L.volumeControl(dvc = true, bluetooth = false, dvcOnBluetooth = false, usbDirect = false, levels = 150))
+        // The DAC's own volume: Android's steps don't describe it.
+        assertEquals("USB DAC volume",
+                L.volumeControl(dvc = true, bluetooth = false, dvcOnBluetooth = false, usbDirect = true, levels = 15))
     }
 
     @Test

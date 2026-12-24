@@ -121,7 +121,8 @@ object AudioInfoStages {
                     Line(s.eqBandsLabel, Target.EQUALIZER),
                     Line(s.eqStateLabel, Target.EQUALIZER),
                     Line(s.effectsLabel, Target.EQUALIZER))
-            groups += group("Tone", Line(s.toneLabel, Target.TONE))
+            // Bass and Treble on their own rows, each opening the Tone settings.
+            groups += group("Tone", *s.toneLabel.lines().map { Line(it.trim(), Target.TONE) }.toTypedArray())
             groups += group("Preamp", Line(s.preampLabel, Target.EQUALIZER))
             groups += group("RG preamp", Line(s.rgPreampLabel, Target.RG),
                     if (s.appliedReplayGainDb != 0f) Line("Applied: ${AudioInfoLabels.db(s.appliedReplayGainDb)}") else null)

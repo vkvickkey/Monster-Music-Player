@@ -488,3 +488,12 @@ With Skin = Proxima-inspired, Settings › Appearance shows nine options under S
 - [ ] Without touching any option the mini player and library icons look as before. Mini player shape Pill vs Like the rest of the app; also with "Margin around mini player" off.
 - [ ] Switch Skin to Poweramp-style: the options disappear from the list, the mini player goes back to the app's corners.
 
+
+## 35. Audio Info: Tone and Volume Control rows (2026-12-24)
+
+- [ ] Audio Info › DSP › Tone shows two rows: `Bass 90 Hz, Q: 0.80 (flat)` and `Treble 10K, Q: 0.60 (flat)` (your values).
+- [ ] Turn the Bass knob up: the Bass row shows the gain, e.g. `(+3.0 dB)`. Change the bass frequency and Q in Audio › Tone: the row follows.
+- [ ] Tap either Tone row: Tone settings open.
+- [ ] Volume Control shows `No DVC, Volume levels (N)` (or `DVC, …`); N is your phone's number of volume-key steps.
+- [ ] With a USB DAC on the direct path it shows `USB DAC volume`.
+- [ ] Equalizer bands read `10 (31 - 16K, Q: 1.50)` (your band count).

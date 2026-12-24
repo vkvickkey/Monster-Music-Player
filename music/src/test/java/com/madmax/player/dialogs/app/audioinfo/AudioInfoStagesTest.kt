@@ -13,7 +13,8 @@ class AudioInfoStagesTest {
             measured: Boolean = true, kind: String = "speaker", library: String = "Queue - 1 / 111",
             outputLatency: Int = 120, connection: String = "", androidResampling: String = "",
             dspRate: Int = outRate, buffers: String = "2x (80 ms, 15360 frames)", latency: Int = 160,
-            fileName: String = "", underruns: Int = 0, streamFormat: String = ""
+            fileName: String = "", underruns: Int = 0, streamFormat: String = "",
+            tone: String = "Bass 90 Hz, Q: 0.80 (flat)\nTreble 10K, Q: 0.60 (flat)"
     ) = AudioPipelineSnapshot(
             trackFormat = "FLAC", bitDepth = 24, sampleRateHz = 88200, bitrateKbps = 2823, channels = 2,
             decoderName = "Android (hardware)", inputSampleRate = inRate, outputSampleRate = outRate,
@@ -26,8 +27,8 @@ class AudioInfoStagesTest {
             deviceName = "LinkBuds S", deviceBitDepthIn = 32, deviceBitDepthOut = 24, deviceSampleRate = 96000,
             outputConnection = connection, bitPerfect = bitPerfect, fidelityScore = 80, buffersMeasured = measured,
             outputLatencyMs = outputLatency, vizDelayMs = 300, libraryLabel = library, gapless = true,
-            eqMode = "graphic", eqBandsLabel = "10 (31 - 16K, Q 1.50)", eqStateLabel = "Equ Off",
-            effectsLabel = "Balance (0%)", toneLabel = "Tone Off", preampLabel = "0.0 dB",
+            eqMode = "graphic", eqBandsLabel = "10 (31 - 16K, Q: 1.50)", eqStateLabel = "Equ Off",
+            effectsLabel = "Balance (0%)", toneLabel = tone, preampLabel = "0.0 dB",
             rgPreampLabel = "0.0 dB", volumeControlLabel = "DVC", crossfadeLabel = "No fading",
             outputFlags = "FLOAT", rateChain = "192 kHz → 96 kHz", bitsChain = "32 bit → 24 bit", dspScore = 12,
             deviceKind = kind, resamplerSetting = "Built-in sinc – high quality", resamplerCutoffPercent = 97,
@@ -118,11 +119,20 @@ class AudioInfoStagesTest {
     }
 
     @Test
+    fun toneShowsBassAndTrebleAsTwoRowsThatOpenTheToneSettings() {
+        val tone = stage(AudioInfoStages.build(snapshot(
+                tone = "Bass 90 Hz, Q: 0.80 (+3.0 dB)\nTreble 10K, Q: 0.60 (flat)")), "DSP")
+            .groups.single { it.heading == "Tone" }.lines
+        assertEquals(listOf("Bass 90 Hz, Q: 0.80 (+3.0 dB)", "Treble 10K, Q: 0.60 (flat)"), tone.map { it.text })
+        assertTrue(tone.all { it.target == Target.TONE })
+    }
+
+    @Test
     fun copyTextListsEveryStageHeadingAndLine() {
         val text = AudioInfoStages.toText(AudioInfoStages.build(snapshot(fileName = "01 Song.flac")))
         assertTrue(text.startsWith("MadMax Audio Info\n\nFile\n  01 Song.flac\n"))
         assertTrue(text.contains("\nDSP\n  Float32\n"))
-        assertTrue(text.contains("\n  Tone\n    Tone Off\n"))
+        assertTrue(text.contains("\n  Tone\n    Bass 90 Hz, Q: 0.80 (flat)\n    Treble 10K, Q: 0.60 (flat)\n"))
         assertTrue(text.contains("\nOutput Device\n  LinkBuds S\n"))
     }
 
@@ -154,7 +164,7 @@ class AudioInfoStagesTest {
         val dsp = stage(AudioInfoStages.build(snapshot()), "DSP")
         assertEquals(listOf(null, "Equalizer", "Tone", "Preamp", "RG preamp", "Volume Control", "Crossfade",
                 "Buffers", "Latency"), headings(dsp))
-        assertEquals(Target.TONE, dsp.groups.first { it.heading == "Tone" }.lines.single().target)
+        assertTrue(dsp.groups.first { it.heading == "Tone" }.lines.all { it.target == Target.TONE })
         assertEquals(Target.DVC, dsp.groups.first { it.heading == "Volume Control" }.lines.single().target)
         assertEquals(Line("Equalizer mode: graphic", Target.EQUALIZER),
                 dsp.groups.first { it.heading == "Equalizer" }.lines.first())

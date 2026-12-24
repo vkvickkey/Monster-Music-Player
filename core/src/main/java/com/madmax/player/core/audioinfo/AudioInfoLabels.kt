@@ -33,7 +33,7 @@ object AudioInfoLabels {
 
     /** `10 (31 - 16K, Q 1.50)`. */
     fun eqBands(count: Int, firstHz: Float, lastHz: Float, q: Float): String =
-        "$count (${hzShort(firstHz)} - ${hzShort(lastHz)}, Q ${fmt("%.2f", q)})"
+        "$count (${hzShort(firstHz)} - ${hzShort(lastHz)}, Q: ${fmt("%.2f", q)})"
 
     fun eqState(enabled: Boolean, presetName: String?): String = when {
         !enabled -> "Equ Off"
@@ -53,17 +53,17 @@ object AudioInfoLabels {
     fun db(value: Float): String =
         if (abs(value) < FLAT_DB) "0.0 dB" else fmt("%+.1f dB", value)
 
-    /** `Tone Off`, or each shelf that is not flat: `Bass +3.0 dB, 90 Hz, Q 0.80`. */
-    fun tone(bassDb: Float, bassHz: Int, bassQ: Float, trebleDb: Float, trebleHz: Int, trebleQ: Float): String {
-        val parts = mutableListOf<String>()
-        if (abs(bassDb) >= FLAT_DB) parts += shelf("Bass", bassDb, bassHz, bassQ)
-        if (abs(trebleDb) >= FLAT_DB) parts += shelf("Treble", trebleDb, trebleHz, trebleQ)
-        return if (parts.isEmpty()) "Tone Off" else parts.joinToString(" · ")
-    }
+    /**
+     * Both shelves, one per line, like Poweramp's Tone block:
+     * `Bass 90 Hz, Q: 0.80 (+3.0 dB)` / `Treble 10K, Q: 0.60 (flat)`.
+     */
+    fun tone(bassDb: Float, bassHz: Int, bassQ: Float, trebleDb: Float, trebleHz: Int, trebleQ: Float): String =
+        shelf("Bass", bassDb, bassHz, bassQ) + "\n" + shelf("Treble", trebleDb, trebleHz, trebleQ)
 
     private fun shelf(name: String, db: Float, hz: Int, q: Float): String {
         val freq = if (hz >= 1000) hzShort(hz.toFloat()) else "$hz Hz"
-        return "$name ${db(db)}, $freq, Q ${fmt("%.2f", q)}"
+        val gain = if (abs(db) < FLAT_DB) "flat" else db(db)
+        return "$name $freq, Q: ${fmt("%.2f", q)} ($gain)"
     }
 
     fun crossfade(enabled: Boolean, durationMs: Long, manualSkip: Boolean): String {
@@ -73,11 +73,19 @@ object AudioInfoLabels {
         return "Crossfade $text" + if (manualSkip) ", manual skips too" else ""
     }
 
-    fun volumeControl(dvc: Boolean, bluetooth: Boolean, dvcOnBluetooth: Boolean, usbDirect: Boolean): String = when {
-        usbDirect -> "USB DAC volume"
-        !dvc -> "No DVC"
-        bluetooth && !dvcOnBluetooth -> "No DVC (Bluetooth absolute volume)"
-        else -> "DVC"
+    /**
+     * Who controls the volume, plus the phone's volume steps when known ([levels] > 0):
+     * `No DVC, Volume levels (15)`. The USB DAC path uses the DAC's own volume.
+     */
+    fun volumeControl(dvc: Boolean, bluetooth: Boolean, dvcOnBluetooth: Boolean, usbDirect: Boolean,
+                      levels: Int = 0): String {
+        val who = when {
+            usbDirect -> return "USB DAC volume"
+            !dvc -> "No DVC"
+            bluetooth && !dvcOnBluetooth -> "No DVC (Bluetooth absolute volume)"
+            else -> "DVC"
+        }
+        return if (levels > 0) "$who, Volume levels ($levels)" else who
     }
 
     /**

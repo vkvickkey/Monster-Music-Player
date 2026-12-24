@@ -2249,7 +2249,11 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 rgPreampLabel = AudioInfoLabels.db(EqualizerPreferences.getReplayGainPreamp()),
                 volumeControlLabel = AudioInfoLabels.volumeControl(
                         dvc = PlaybackPreferences.isDvcEnabled(), bluetooth = bluetoothOut,
-                        dvcOnBluetooth = PlaybackPreferences.isDvcBluetoothEnabled(), usbDirect = isDirectUsbPath),
+                        dvcOnBluetooth = PlaybackPreferences.isDvcBluetoothEnabled(), usbDirect = isDirectUsbPath,
+                        // The phone's media volume steps (what the volume keys move through).
+                        levels = runCatching {
+                            (getSystemService(AUDIO_SERVICE) as AudioManager).getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                        }.getOrDefault(0)),
                 crossfadeLabel = AudioInfoLabels.crossfade(
                         AudioPreferences.isCrossfadeEnabled(), AudioPreferences.getCrossfadeDuration(),
                         AudioPreferences.isCrossfadeManualSkipEnabled()),

@@ -82,7 +82,8 @@ pass. Latest build (2026-12-24): both app versions build, 377 test runs, 0 failu
 |---|---|---|
 | Graphic + parametric EQ, presets, AutoEq | Yes (up to 64 bands) | ✅ |
 | Bass / treble with frequency | Yes | 🟡 |
-| Tone Q / slope, AutoEq suggestions | No | ⏳ |
+| Tone Q (bass/treble frequency and Q) | Yes: Audio › Tone (frequency choices, Q 0.30–4.00) | 🟡 |
+| AutoEq suggestions | No | ⏳ |
 | Reverb, stereo width, balance, tempo | Yes | ✅ |
 
 ## 6. Audio Info
@@ -90,7 +91,7 @@ pass. Latest build (2026-12-24): both app versions build, 377 test runs, 0 failu
 | Poweramp has | MadMax | Mark |
 |---|---|---|
 | Processing chain (file → decoder → resampler → DSP → output) | Yes + fidelity score, meters, spectrogram; now names OpenSL ES | ✅ 🟡 |
-| Poweramp-style rows: EQ mode/bands, tone, preamp, volume control, crossfade, flags, rate chain | Yes (2026-12-23), tap a row to open its setting | 🟡 |
+| Poweramp-style rows: EQ mode/bands, tone, preamp, volume control, crossfade, flags, rate chain | Yes (2026-12-23), tap a row to open its setting. 2026-12-24: Tone shows Bass and Treble on two rows with frequency, Q and gain; Volume Control adds the phone's volume steps (`No DVC, Volume levels (15)`) | 🟡 |
 | Real buffer and latency numbers | Yes for AudioTrack, AAudio, Oboe; USB DAC still an estimate | 🟡 |
 | DSP score | Yes, MadMax's own 0–100 | 🟡 |
 | System effects (MusicFX, Dolby, maker EQ) | Allow switch + panel on MadMax's session; AudioTrack output only | 🟡 |
@@ -104,7 +105,8 @@ pass. Latest build (2026-12-24): both app versions build, 377 test runs, 0 failu
 | Ignore The/A/An, hide Unknown | Yes | 🟡 |
 | Tag text encoding (fix garbled tags) | Yes, Auto + 15 sets | 🟡 |
 | Auto-scan when files change | **New** Library > Scan When Music Files Change (off by default) | 🟡 |
-| Track numbers in lists, join albums | No | ⏳ |
+| Track numbers in lists | Yes (2026-12-24, Library › Track numbers) | 🟡 |
+| Join albums with the same name | No | ⏳ |
 | Mixes / smart lists | 3 mixes, **up to 200 songs** (Mix size setting) | 🟡 |
 
 ## 8. Queue, playlists, shuffle
@@ -126,7 +128,8 @@ pass. Latest build (2026-12-24): both app versions build, 377 test runs, 0 failu
 | Library list with tinted icon tiles, settings with dividers, Audio menu with sub-screens | Yes | 🟡 |
 | Star ratings | Yes, on the Card player (tap to rate, tap again to clear; kept per song) | 🟡 |
 | Volume slider on the player | Yes, Card player (optional) | 🟡 |
-| Skin extras: 68 accent colours, font styles, navigation styles, linear EQ / spectrum, Material You | No | ⏳ |
+| Skin extras: live EQ spectrum, 6 more accents, Proxima-inspired skin with 9 options | Yes (2026-12-24) | 🟡 |
+| Skin extras: many more accent colours, font styles, Material You | No | ⏳ |
 | Custom player buttons | No | ⏳ |
 | Launcher icon choice | No | ⏳ |
 | Skins | MadMax themes instead | ✖ (different system) |
