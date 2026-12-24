@@ -7,6 +7,7 @@ import androidx.annotation.WorkerThread
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
 import com.madmax.player.core.cue.CueLibrary
+import com.madmax.player.core.library.MissingSongPolicy
 import com.madmax.player.preferences.LibraryPreferences
 import com.madmax.player.repository.database.dao.AudioDao
 import com.madmax.player.repository.database.instances.AudioDatabase
@@ -180,9 +181,17 @@ class AudioDatabaseLoader @Inject constructor(private val context: Context) {
             val allSAFFiles = mutableListOf<SAFFile>()
             val scanner = AudioScanner()
             var foundCount = 0
+            // Granted folders that can't be reached now (SD card or USB drive out): their songs
+            // are hidden, not deleted (MissingSongPolicy).
+            val unreachableTreeIds = HashSet<String>()
             for (uriStr in treeUriStrings) {
                 myScope.coroutineContext.ensureActive()
                 val treeUri = uriStr.toUri()
+                if (!isTreeReachable(treeUri)) {
+                    runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull()?.let { unreachableTreeIds.add(it) }
+                    Log.w(TAG, "Folder can't be reached (card or drive out?), keeping its songs hidden: $uriStr")
+                    continue
+                }
                 val collectStart = System.currentTimeMillis()
                 val files = scanner.getAudioFiles(context, treeUri) {
                     notification.updateFound(notificationGeneration, ++foundCount)
@@ -197,7 +206,7 @@ class AudioDatabaseLoader @Inject constructor(private val context: Context) {
 
             val allAudio = dao?.getAllAudioListAll() ?: emptyList()
 
-            reconcileDatabase(treeUriStrings, discoveredUris, allAudio)
+            reconcileDatabase(treeUriStrings, discoveredUris, allAudio, unreachableTreeIds)
 
             Log.d(TAG, "Indexing existing audio files in the database...")
             notification.setPhase(notificationGeneration, LoaderNotification.Phase.CHECKING)
@@ -398,7 +407,15 @@ class AudioDatabaseLoader @Inject constructor(private val context: Context) {
      * - If the SAF tree that granted us access has been revoked entirely, we remove
      *   everything that lived inside that tree so the library doesn't ghost.
      */
-    private suspend fun reconcileDatabase(grantedTreeUriStrings: Set<String>, discoveredUris: Set<String>, allAudio: List<Audio>) {
+    private fun isTreeReachable(treeUri: android.net.Uri): Boolean =
+        runCatching { DocumentFile.fromTreeUri(context, treeUri)?.exists() == true }.getOrDefault(false)
+
+    private suspend fun reconcileDatabase(
+            grantedTreeUriStrings: Set<String>,
+            discoveredUris: Set<String>,
+            allAudio: List<Audio>,
+            unreachableTreeIds: Set<String> = emptySet()
+    ) {
         val dao = audioDatabase.audioDao() ?: return
 
         dao.deleteStalePathDuplicates()
@@ -455,24 +472,24 @@ class AudioDatabaseLoader @Inject constructor(private val context: Context) {
                     }
                 }
 
-                when {
-                    !isTreeStillGranted -> {
-                        Log.d(TAG, "SAF tree revoked, removing: $path")
+                val treeReachable = runCatching {
+                    DocumentsContract.getTreeDocumentId(path.toUri()) !in unreachableTreeIds
+                }.getOrDefault(true)
+                // Only ask the provider when the answer matters (it is a slow IPC call).
+                val fileExists = isTreeStillGranted && treeReachable &&
+                        DocumentFile.fromSingleUri(context, path.toUri())?.exists() == true
+                when (MissingSongPolicy.decide(isTreeStillGranted, treeReachable, fileExists, audio.isAvailable)) {
+                    MissingSongPolicy.Action.DELETE -> {
+                        Log.d(TAG, "SAF document gone or folder revoked, deleting: $path")
                         toDelete.add(audio)
                         indexedMap.remove(path)
                     }
-                    else -> {
-                        // The tree is still granted, but the file wasn't discovered.
-                        // We do one final fallback exists() check just to be safe (e.g. for files that were renamed/hidden).
-                        val docFile = DocumentFile.fromSingleUri(context, path.toUri())
-                        if (docFile == null || !docFile.exists()) {
-                            if (audio.isAvailable) {
-                                Log.d(TAG, "SAF document gone, deleting: $path")
-                                toDelete.add(audio)
-                                indexedMap.remove(path)
-                            }
-                        }
+                    MissingSongPolicy.Action.MARK_UNAVAILABLE -> {
+                        Log.d(TAG, "Folder unreachable, hiding: $path")
+                        audio.isAvailable = false
+                        toUpdate.add(audio)
                     }
+                    MissingSongPolicy.Action.KEEP -> Unit
                 }
             }
         }

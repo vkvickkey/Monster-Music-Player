@@ -85,7 +85,7 @@ Paths shortened: `…` = `src/main/java/com/madmax/player`.
 | MediaStore + folder access, chosen music folders | Built | |
 | Artists, albums, songs, genres, years, playlists | Built | Composers as a list: Partial |
 | Search, sort, group, filter | Built | |
-| Rescan / incremental scan / missing-file cleanup | Partial | Auto-scan on change is Step 5 in the status doc |
+| Rescan / incremental scan / missing-file cleanup | Built | Incremental scan and removal of missing files existed; 2026-12-24 adds Library > Scan When Music Files Change (off by default) and a scan after "file not found"; not phone-tested |
 | Album artist, compilations, duplicates | Partial | |
 | CUE sheets | Built | Plays CUE tracks |
 | Playlist import (M3U, M3U8, PLS, WPL) and M3U export | Built | |
@@ -172,7 +172,7 @@ Each item ends with build, unit tests and new phone-checklist lines. Nothing is 
 | 3 | Buffer size choices and 24/32-bit output (status doc Step 4) — **Built 2026-12-24** | Medium | Plan §5.4 |
 | 4 | DSP gaps: channel swap, limiter ceiling/release, live peak meter, user compressor — **Built 2026-12-24** | Medium | Plan §6.2–6.3 |
 | 5 | Diagnostic report export, reset-a-category, sleep-timer fade-out — **Built 2026-12-24** | Small | Plan §8 |
-| 6 | Library extras (auto-scan, missing-file cleanup) | Medium | Status doc Step 5 |
+| 6 | Library extras (auto-scan, missing-file cleanup) — **Built 2026-12-24** | Medium | Status doc Step 5 |
 | 7 | Headphone correction only if a database with a usable licence is found | Medium | Licence first |
 
 Not planned: copying Poweramp code, its `.so` files, `auto_eq.db`, skins or branding; Bluetooth codec choice;

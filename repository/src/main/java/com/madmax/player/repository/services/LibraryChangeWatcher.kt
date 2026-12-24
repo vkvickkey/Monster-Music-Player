@@ -8,6 +8,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.util.Log
+import androidx.documentfile.provider.DocumentFile
 import com.madmax.player.core.library.LibraryWatchPolicy
 import com.madmax.player.preferences.LibraryPreferences
 import com.madmax.player.preferences.SAFPreferences
@@ -16,8 +17,9 @@ import com.madmax.player.preferences.SAFPreferences
  * Settings > Library > Scan When Music Files Change: watches Android's media store for audio
  * files being added, changed or deleted, and runs the normal library scan once the changes
  * settle ([LibraryWatchPolicy]). That scan only reads new or changed files and drops songs
- * whose files are gone. Attached while the main screen or the player service is alive
- * (reference counted). Main thread.
+ * whose files are gone (songs on a card that is out are hidden, not dropped). Attached while
+ * the main screen or the player service is alive (reference counted). A scan Android doesn't
+ * let start (app in the background) waits for the next attach. Main thread.
  */
 object LibraryChangeWatcher {
 
@@ -29,6 +31,9 @@ object LibraryChangeWatcher {
     private var lastChangeAt = LibraryWatchPolicy.NEVER
     private var lastScanAt = LibraryWatchPolicy.NEVER
 
+    /** A change that couldn't be scanned yet; scanned on the next [attach]. */
+    private var pending = false
+
     private val observer = object : ContentObserver(handler) {
         override fun onChange(selfChange: Boolean, uri: Uri?) {
             onFilesChanged()
@@ -36,37 +41,64 @@ object LibraryChangeWatcher {
     }
 
     private val runScan = Runnable {
-        val context = appContext ?: return@Runnable
         if (!LibraryPreferences.isScanOnFileChange() || !SAFPreferences.hasAnyTreeUri()) return@Runnable
-        lastScanAt = SystemClock.uptimeMillis()
+        val context = appContext
+        if (context == null) {
+            pending = true
+            return@Runnable
+        }
         Log.i(TAG, "Music files changed: scanning the library")
-        // Skips by itself when a scan is already running.
-        AudioDatabaseService.startScan(context)
+        // Restarts a running scan, which may already have passed the changed folder.
+        if (AudioDatabaseService.refreshScan(context)) {
+            lastScanAt = SystemClock.uptimeMillis()
+            pending = false
+        } else {
+            pending = true
+        }
     }
 
     fun attach(context: Context) {
-        if (users++ > 0) return
-        appContext = context.applicationContext
-        runCatching {
-            context.applicationContext.contentResolver.registerContentObserver(
-                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, true, observer)
-        }.onFailure { Log.w(TAG, "Could not watch the media store", it) }
+        if (users++ == 0) {
+            appContext = context.applicationContext
+            runCatching {
+                context.applicationContext.contentResolver.registerContentObserver(
+                        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, true, observer)
+            }.onFailure { Log.w(TAG, "Could not watch the media store", it) }
+        }
+        // Coming back to the app (or the player starting): scan what was missed meanwhile.
+        if (pending) {
+            pending = false
+            onFilesChanged()
+        }
     }
 
+    /** A scheduled scan is kept: it runs on the next attach (e.g. after a screen rotation). */
     fun detach(context: Context) {
         if (users == 0 || --users > 0) return
-        handler.removeCallbacks(runScan)
         runCatching { context.applicationContext.contentResolver.unregisterContentObserver(observer) }
         appContext = null
     }
 
-    /** A song failed to play because its file is gone: let the scan remove it. */
-    fun onMissingFile() {
-        onFilesChanged()
+    /**
+     * A song failed to play with a read error. If its file is really gone, the scan removes it.
+     * Android reports a deleted file inside a granted folder as several different errors, so
+     * the file itself is checked (off the main thread: it is an IPC call).
+     */
+    fun onPlaybackReadError(context: Context, uri: Uri?) {
+        if (uri == null || uri.scheme != "content" || !LibraryPreferences.isScanOnFileChange()) return
+        val app = context.applicationContext
+        Thread({
+            val gone = runCatching { DocumentFile.fromSingleUri(app, uri)?.exists() != true }.getOrDefault(false)
+            if (gone) handler.post { onFilesChanged() }
+        }, "MissingFileCheck").start()
     }
 
     private fun onFilesChanged() {
-        if (appContext == null || !LibraryPreferences.isScanOnFileChange()) return
+        if (!LibraryPreferences.isScanOnFileChange()) return
+        if (appContext == null) {
+            pending = true
+            return
+        }
         lastChangeAt = SystemClock.uptimeMillis()
         handler.removeCallbacks(runScan)
         handler.postAtTime(runScan, LibraryWatchPolicy.scanAt(lastChangeAt, lastScanAt))

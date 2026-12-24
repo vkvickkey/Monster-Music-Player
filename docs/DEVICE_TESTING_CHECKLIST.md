@@ -410,3 +410,16 @@ Use the test files from section 26.
 - [ ] Equalizer on a 31-band layout with a curve, Reset > Equalizer and effects: back to a flat 10-band EQ, and the EQ screen shows it.
 - [ ] Resampler set to SoX, Reset > Audio engine: Audio Info shows the built-in resampler without restarting the app.
 
+## 30. Scan when music files change (2026-12-24)
+
+Settings > Library > Scan When Music Files Change on.
+- [ ] With MadMax open, copy an album into a music folder (USB from a PC, or a file manager): about 10 s after the copy ends, the album shows in the library. Only one scan notification for the whole album.
+- [ ] Delete a song with a file manager while MadMax is open: it leaves the library within about a minute.
+- [ ] Delete the next song in the queue, then skip to it: playback moves on, and the song leaves the library shortly after.
+- [ ] With the setting off: none of the above happens until a manual rescan.
+- [ ] Music playing while a scan runs: no glitches or dropouts.
+- [ ] Leave the phone idle for an hour with MadMax paused in the background: no repeating scan notifications.
+- [ ] **Card out:** favourite a song on the SD card (or USB drive), take the card out, copy any audio file to the phone so a scan runs: the card's songs disappear from the library. Put the card back and rescan: they return, still favourited.
+- [ ] Delete files while MadMax is in the background, come back a few minutes later: the library updates within about 10 s.
+- [ ] Rotate the screen right after copying files: the scan still runs.
+

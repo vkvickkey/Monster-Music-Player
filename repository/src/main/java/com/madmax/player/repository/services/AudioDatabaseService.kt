@@ -82,17 +82,19 @@ class AudioDatabaseService : Service() {
          * Use this on app resume so a zombie scan never blocks the refresh.
          */
         @Keep
-        fun refreshScan(context: Context) {
-            runCatching {
+        fun refreshScan(context: Context): Boolean {
+            return runCatching {
                 val intent = Intent(context, AudioDatabaseService::class.java).apply {
                     action = ACTION_REFRESH_SCAN
                 }
 
                 context.startService(intent)
+                true
             }.getOrElse {
-                it.printStackTrace()
+                // Android refuses to start a service while the app is in the background.
                 Log.i(TAG, "Failed to start AudioDatabaseService for refreshScan: ${it.message}")
                 Log.v(TAG, "We can safely ignore this, the user can manually scan if required.")
+                false
             }
         }
 

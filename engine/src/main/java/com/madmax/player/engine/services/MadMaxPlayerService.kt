@@ -1167,9 +1167,10 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                     || error.errorCode == PlaybackException.ERROR_CODE_IO_UNSPECIFIED) {
                 systemEventReceiver.waitingForStorage = playerManager.activePlayer?.playWhenReady == true
             }
-            // The file is gone (not just a card still mounting): the next scan removes the song.
-            if (error.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND) {
-                LibraryChangeWatcher.onMissingFile()
+            // If the file is really gone, the next scan removes the song.
+            if (error.errorCode in PlaybackException.ERROR_CODE_IO_UNSPECIFIED..PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE) {
+                LibraryChangeWatcher.onPlaybackReadError(applicationContext,
+                        playerManager.activePlayer?.currentMediaItem?.localConfiguration?.uri)
             }
             when (error.errorCode) {
                 PlaybackException.ERROR_CODE_DECODING_FAILED,

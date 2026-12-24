@@ -14,7 +14,7 @@ text or artwork is copied.
 | ✖ | Not possible on Android for a normal app |
 
 Honest note: nothing marked 🟡 is proven until the phone checks in `DEVICE_TESTING_CHECKLIST.md`
-pass. Latest build: both app versions build, 250 test runs, 0 failures.
+pass. Latest build (2026-12-24): both app versions build, 377 test runs, 0 failures.
 
 ---
 
@@ -103,7 +103,7 @@ pass. Latest build: both app versions build, 250 test runs, 0 failures.
 | Folder hierarchy | Yes, **number-aware sorting now** (1, 2 … 10) | 🟡 |
 | Ignore The/A/An, hide Unknown | Yes | 🟡 |
 | Tag text encoding (fix garbled tags) | Yes, Auto + 15 sets | 🟡 |
-| Auto-scan when files change | No | ⏳ |
+| Auto-scan when files change | **New** Library > Scan When Music Files Change (off by default) | 🟡 |
 | Track numbers in lists, join albums | No | ⏳ |
 | Mixes / smart lists | 3 mixes, **up to 200 songs** (Mix size setting) | 🟡 |
 
@@ -161,7 +161,7 @@ pass. Latest build: both app versions build, 250 test runs, 0 failures.
 
 # Part 2 — Not done yet: the plan
 
-**Where it stands (2026-12-24), counting the rows in Part 1:** about 18 ✅, 49 🟡, 15 ⏳, 4 ✖.
+**Where it stands (2026-12-24), counting the rows in Part 1:** 82 rows: 17 ✅, 56 🟡, 12 ⏳, 6 ✖ (some rows carry two marks).
 So roughly **4 of every 5 Poweramp features are built** (✅ + 🟡), but only **about 1 in 5 is proven
 on a phone** (✅). The biggest gap is not code: it is phone testing (Step 0). "100%" is not possible:
 the ✖ rows need things Android or the licences don't allow.
@@ -218,8 +218,11 @@ Work in this order. Each step ends with a build, unit tests and the phone checkl
 - **Files:** `core/output/OutputBuffer.kt`, `oboe-player.cpp`, `aaudio-player.cpp`, `MadMaxAudioSink.kt`.
 
 ### Step 5 — Library extras
-- Auto-scan when files change: watch Android's media store; rescan changed folders only.
-- Track numbers in lists, join albums with the same name, category shuffle.
+- **Built 2026-12-24, not phone-tested:** Library > Scan When Music Files Change (off by default)
+  watches Android's media store and runs the normal incremental scan 8 s after changes stop (at
+  most once a minute); a song that fails with "file not found" schedules the same scan, which
+  removes songs whose files are gone. Files: `LibraryChangeWatcher.kt`, `core/library/LibraryWatchPolicy.kt`.
+- Still to do: track numbers in lists, join albums with the same name, category shuffle.
 - **Files:** `AudioDatabaseService`, new `LibraryChangeWatcher.kt`, list adapters, `MediaPlaybackManager`.
 
 ### Step 6 — Player extras
