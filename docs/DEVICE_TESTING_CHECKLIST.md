@@ -392,3 +392,21 @@ Use the test files from section 26.
 - [ ] Compressor threshold -40 dB, ratio 20:1: heavily squeezed but no distortion; makeup 0 dB makes it quieter.
 - [ ] Audio Info's live meter moves with the music, L and R differ on `tone_16bit_44k1_stereo.wav`, and falls to "—" within a second of pausing.
 
+## 29. Sleep timer fade-out, reset settings, save diagnostics (2026-12-24)
+
+- [ ] Sleep timer 1 min, Fade out 30 s, music playing: at 0:30 left the volume starts falling, reaches silence as the timer ends, and playback pauses. Press play: full volume again (fades in).
+- [ ] Same, but stop the timer at 0:15 left: the volume comes back within half a second.
+- [ ] Pause at 0:20 left, resume at 0:10 left: it continues fading and still ends silent.
+- [ ] "Finish last song" on: no fade; the song plays to its end, then pauses.
+- [ ] Fade out Off: the old behaviour (no fade).
+- [ ] Do the first check on AAudio, on AudioTrack and on a USB DAC.
+- [ ] Settings > About > Reset settings > Equalizer and effects, confirm: EQ bands flat, effects off, while playing the sound changes at once; Audio engine settings unchanged.
+- [ ] Reset > Audio engine and output: Output sink, resampler, buffer back to defaults; playback keeps going (one output restart is fine). Output profiles still listed.
+- [ ] Reset > Playback: fades, DVC and headset settings back to defaults; the phone's volume isn't changed.
+- [ ] Save diagnostics: the file opens as text, has App, Device, Audio output, Audio Info and Audio settings, and has no `/storage`, `content://` or Bluetooth device names in it.
+- [ ] Sleep fade running, seek: the volume dips and comes back, and the fade carries on from about where it was.
+- [ ] Sleep fade running, turn Fade out to Off (or Finish last song on): the volume comes back.
+- [ ] After the timer has paused playback, unplug and replug headphones or take a call, then let it resume: the music is not silent.
+- [ ] Equalizer on a 31-band layout with a curve, Reset > Equalizer and effects: back to a flat 10-band EQ, and the EQ screen shows it.
+- [ ] Resampler set to SoX, Reset > Audio engine: Audio Info shows the built-in resampler without restarting the app.
+

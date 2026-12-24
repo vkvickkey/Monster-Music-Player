@@ -8,10 +8,20 @@ object DiagnosticsReport {
 
     const val REMOVED = "[path removed]"
 
-    private val uri = Regex("""\b(content|file)://\S+""")
-    private val path = Regex("""(?<![\w.])/(storage|sdcard|mnt|data)/[^\n]*""")
+    /** Any URI or URL (content://, file://, https://user:pass@…?token=…). */
+    private val uri = Regex("""\b[a-zA-Z][a-zA-Z0-9+.-]*://\S+""")
+    /** URL-encoded paths, as in SAF tree URIs stored in settings. */
+    private val encoded = Regex("""\S*%2[Ff]\S*""")
+    /** SAF document ids: "primary:Music/…" or an SD card's "1A2B-3C4D:…". */
+    private val safId = Regex("""\b(primary|[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}):\S*""")
+    private val path = Regex("""/(storage|sdcard|mnt|data)/[^\n]*""")
 
-    fun redact(text: String): String = path.replace(uri.replace(text, REMOVED), REMOVED)
+    fun redact(text: String): String {
+        var out = uri.replace(text, REMOVED)
+        out = encoded.replace(out, REMOVED)
+        out = safId.replace(out, REMOVED)
+        return path.replace(out, REMOVED)
+    }
 
     /** "key = value" lines, sorted by key; sets are sorted, strings redacted. */
     fun settingsLines(values: Map<String, Any?>): String = buildString {

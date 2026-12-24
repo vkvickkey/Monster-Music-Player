@@ -15,8 +15,8 @@ import com.madmax.player.manager.SharedPreferences
 
 /**
  * Settings > About > Save diagnostics. Device and output names are left out (a Bluetooth
- * headset is often named after its owner), and so are file paths: the song's path is dropped
- * and [DiagnosticsReport] removes any path or content URI left in the text.
+ * headset is often named after its owner), and so are the song's name and path;
+ * [DiagnosticsReport] also removes any path, URL or content URI left in the text.
  */
 internal object SettingsDiagnostics {
 
@@ -50,7 +50,10 @@ internal object SettingsDiagnostics {
 
     private fun audioInfo(): String {
         val s = AudioPipelineManager.snapshotFlow.value ?: return "Nothing playing"
-        return AudioInfoStages.toText(AudioInfoStages.build(s.copy(filePath = "")))
+        // No song name or path, no output device name (often the owner's name).
+        val anonymous = s.copy(fileName = "-", filePath = "", deviceName = "",
+                presetLabel = s.presetLabel.substringBefore(" · "))
+        return AudioInfoStages.toText(AudioInfoStages.build(anonymous))
     }
 
     private fun audioSettings(): String {

@@ -28,6 +28,21 @@ class SleepFadeTest {
     }
 
     @Test
+    fun aFadeThatNoLongerAppliesIsCancelled() {
+        assertTrue(SleepFade.shouldCancel(windowMs = 0, fading = true))
+        assertFalse(SleepFade.shouldCancel(windowMs = 30_000, fading = true))
+        assertFalse(SleepFade.shouldCancel(windowMs = 0, fading = false))
+    }
+
+    @Test
+    fun restartLevelFollowsTheTimeLeft() {
+        // Resumed or seeked mid-fade: pick up where the fade would be now, not from full or zero.
+        assertEquals(0.5, SleepFade.restartGain(remainingMs = 15_000, windowMs = 30_000), 1e-9)
+        assertEquals(1.0, SleepFade.restartGain(remainingMs = 40_000, windowMs = 30_000), 1e-9)
+        assertEquals(0.0, SleepFade.restartGain(remainingMs = 0, windowMs = 30_000), 1e-9)
+    }
+
+    @Test
     fun labels() {
         assertEquals("Off", SleepFade.label(0))
         assertEquals("30 s", SleepFade.label(30))

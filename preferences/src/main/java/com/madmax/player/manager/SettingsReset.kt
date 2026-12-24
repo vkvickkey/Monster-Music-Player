@@ -54,6 +54,11 @@ object SettingsReset {
         val prefs = SharedPreferences.getSharedPreferences()
         val keys = keysToReset(category, prefs.all.keys)
         prefs.edit { keys.forEach { remove(it) } }
+        // The engine rebuilds its resampler when this counter changes (the setters bump it;
+        // removing the keys doesn't).
+        if (category == CATEGORY_AUDIO && keys.any { it.startsWith("resampler_") }) {
+            AudioPreferences.onResamplerSettingsReplaced()
+        }
         return keys.size
     }
 }

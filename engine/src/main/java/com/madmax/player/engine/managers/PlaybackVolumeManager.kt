@@ -10,6 +10,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.DeviceInfo
 import androidx.media3.common.util.UnstableApi
 import com.madmax.player.core.dsp.EqHeadroom
+import com.madmax.player.core.playback.SleepFade
 import com.madmax.player.engine.processors.VolumeFadeProcessor
 import com.madmax.player.preferences.EqualizerPreferences
 import com.madmax.player.preferences.OutputProfilePreferences
@@ -91,6 +92,7 @@ object PlaybackVolumeManager {
         pendingFadeId = -1
         mainHandler.removeCallbacks(safetyRunnable)
         action?.invoke()
+        onPaused()
     }
 
     private val safetyRunnable: Runnable = Runnable {
@@ -315,6 +317,11 @@ object PlaybackVolumeManager {
         if (pendingAction != null) return
         val ms = PlaybackPreferences.getSeekFadeDuration()
         if (ms <= 0) return
+        // The seek dip replaces a running sleep fade; the timer's next tick restarts it.
+        if (isSleepFading) {
+            isSleepFading = false
+            sleepFadeRestart = true
+        }
         processor.requestFade(1.0, ms, PlaybackPreferences.getFadeCurve(), startGain = 0.0, waitForSignal = true)
     }
 
@@ -324,9 +331,13 @@ object PlaybackVolumeManager {
      */
     fun onPlaybackStarted() {
         cancelPendingFadeOut()
-        // Playing again (e.g. resumed during a sleep fade): full volume; the sleep timer's
-        // next tick starts its fade again from here if it is still inside the window.
-        isSleepFading = false
+        restoreAfterPause = false
+        // Resumed during a sleep fade: the timer's next tick restarts the fade at the level
+        // it would have reached by now (SleepFade.restartGain).
+        if (isSleepFading) {
+            isSleepFading = false
+            sleepFadeRestart = true
+        }
         fadeIn(fromSilence = true)
     }
 
@@ -338,26 +349,54 @@ object PlaybackVolumeManager {
     var isSleepFading: Boolean = false
         private set
 
-    /** Fades to silence over [remainingMs], ending as the sleep timer runs out. */
-    fun startSleepFade(remainingMs: Long) {
+    /** A sleep fade was interrupted (resume, seek); the next start begins mid-level. */
+    private var sleepFadeRestart = false
+
+    /** Set when the timer ran out during a faded pause: restore the level once it has paused. */
+    private var restoreAfterPause = false
+
+    /**
+     * Fades to silence over [remainingMs], ending as the sleep timer runs out. Not while a
+     * faded pause/stop is running (that fade already goes to silence and owns the completion).
+     */
+    fun startSleepFade(remainingMs: Long, windowMs: Long) {
+        if (pendingAction != null) return
         isSleepFading = true
+        val start = if (sleepFadeRestart) SleepFade.restartGain(remainingMs, windowMs) else Double.NaN
+        sleepFadeRestart = false
         processor.requestFade(0.0, remainingMs.coerceIn(1L, Int.MAX_VALUE.toLong()).toInt(),
-                PlaybackPreferences.getFadeCurve())
+                PlaybackPreferences.getFadeCurve(), startGain = start)
     }
 
-    /** The timer was stopped during the fade: bring the volume back up. */
+    /** The timer was stopped, or the fade turned off, during the fade: bring the volume back. */
     fun cancelSleepFade() {
+        sleepFadeRestart = false
         if (!isSleepFading) return
         isSleepFading = false
+        // A faded pause in progress keeps going down; the next play fades in anyway.
+        if (pendingAction != null) return
         processor.requestFade(1.0, SLEEP_FADE_CANCEL_MS, PlaybackPreferences.CURVE_LINEAR)
     }
 
     /**
-     * The timer ran out: the fade has done its job. The volume stays down while the player
-     * pauses; the next play fades back in ([onPlaybackStarted]).
+     * The timer ran out and its pause/stop has been asked for (through the media controller, so
+     * it lands a moment later). Once the player has really paused ([onPaused]) the level goes
+     * back to full, so a resume that skips [onPlaybackStarted] (audio focus regained, output
+     * reconnect, headset) is not silent. The processor applies it with the next audio, which
+     * only flows again after a resume: no burst.
      */
     fun endSleepFade() {
         isSleepFading = false
+        sleepFadeRestart = false
+        restoreAfterPause = true
+    }
+
+    /** Called once the player has paused (faded or not). */
+    fun onPaused() {
+        if (restoreAfterPause) {
+            restoreAfterPause = false
+            processor.requestFade(1.0, 0, PlaybackPreferences.CURVE_LINEAR)
+        }
     }
 
     /**
@@ -370,6 +409,7 @@ object PlaybackVolumeManager {
         if (ms <= 0) {
             cancelPendingFadeOut()
             action()
+            onPaused()
             return
         }
         val alreadyFading = pendingAction != null

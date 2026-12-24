@@ -1730,9 +1730,11 @@ object MediaPlaybackManager {
                     updateSleepTimerRemaining(millisUntilFinished)
                     val window = SleepFade.windowMs(PlayerPreferences.getSleepTimerFadeSeconds(),
                             PlayerPreferences.isFinishLastSong())
-                    if (SleepFade.shouldStart(millisUntilFinished, window,
+                    if (SleepFade.shouldCancel(window, PlaybackVolumeManager.isSleepFading)) {
+                        PlaybackVolumeManager.cancelSleepFade()
+                    } else if (SleepFade.shouldStart(millisUntilFinished, window,
                                     PlaybackVolumeManager.isSleepFading, isPlaying())) {
-                        PlaybackVolumeManager.startSleepFade(millisUntilFinished)
+                        PlaybackVolumeManager.startSleepFade(millisUntilFinished, window)
                     }
                 }
 
@@ -1741,12 +1743,14 @@ object MediaPlaybackManager {
                     sleepTimer = null
                     updateSleepTimerRemaining(0L)
                     if (PlayerPreferences.isFinishLastSong()) {
+                        // The song plays on: never leave it faded.
+                        PlaybackVolumeManager.cancelSleepFade()
                         pauseAfterCurrentSong = true
                     } else {
                         _sleepTimerStateFlow.value = false
                         handleSleepTimerAction()
+                        PlaybackVolumeManager.endSleepFade()
                     }
-                    PlaybackVolumeManager.endSleepFade()
                 }
             }.start()
             _sleepTimerStateFlow.value = true

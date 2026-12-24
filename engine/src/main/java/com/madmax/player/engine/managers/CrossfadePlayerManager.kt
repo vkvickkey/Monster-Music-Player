@@ -663,6 +663,7 @@ class CrossfadePlayerManager(
             if (!internalPlayer.isPlaying) {
                 PlaybackVolumeManager.cancelPendingFadeOut()
                 super.pause()
+                PlaybackVolumeManager.onPaused()
                 return
             }
             PlaybackVolumeManager.fadeOutThen { internalPlayer.pause() }

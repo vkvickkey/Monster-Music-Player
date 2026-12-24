@@ -17,6 +17,17 @@ class DiagnosticsReportTest {
     }
 
     @Test
+    fun redactRemovesUrlsSafIdsAndEncodedPaths() {
+        assertEquals("radio [path removed]", DiagnosticsReport.redact("radio https://user:pw@host/s?token=abc"))
+        assertEquals("[path removed]", DiagnosticsReport.redact("primary:Music/Albums"))
+        assertEquals("[path removed]", DiagnosticsReport.redact("1A2B-3C4D:Music"))
+        assertEquals("uri [path removed]", DiagnosticsReport.redact("uri tree%2Fstorage%2Femulated"))
+        assertEquals("x[path removed]", DiagnosticsReport.redact("x/storage/emulated/0/a.mp3"))
+        assertEquals("Stream: 24-bit integer", DiagnosticsReport.redact("Stream: 24-bit integer"))
+        assertEquals("Latency: 12 ms", DiagnosticsReport.redact("Latency: 12 ms"))
+    }
+
+    @Test
     fun settingsAreSortedAndRedacted() {
         val text = DiagnosticsReport.settingsLines(mapOf(
                 "output_sink" to 1, "eq_enabled" to true,

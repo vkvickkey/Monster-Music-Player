@@ -17,6 +17,16 @@ object SleepFade {
     fun shouldStart(remainingMs: Long, windowMs: Long, fading: Boolean, playing: Boolean): Boolean =
         windowMs > 0 && playing && !fading && remainingMs in 1..windowMs
 
+    /** The fade is running but no longer wanted (set to Off, or "finish the last song" turned on). */
+    fun shouldCancel(windowMs: Long, fading: Boolean): Boolean = fading && windowMs <= 0
+
+    /**
+     * Where a fade restarted mid-window (after a resume or a seek) begins: the level the fade
+     * would have reached by now, so it neither jumps to full volume nor stays silent.
+     */
+    fun restartGain(remainingMs: Long, windowMs: Long): Double =
+        if (windowMs <= 0) 1.0 else (remainingMs.toDouble() / windowMs).coerceIn(0.0, 1.0)
+
     fun label(seconds: Int): String = when {
         seconds <= 0 -> "Off"
         seconds % 60 == 0 -> "${seconds / 60} min"

@@ -98,7 +98,7 @@ Paths shortened: `…` = `src/main/java/com/madmax/player`.
 | Gapless | Built | |
 | Crossfade with duration | Built | |
 | ReplayGain track/album, preamp, clip prevention | Built | |
-| Sleep timer with fade-out | Partial | Timer and "stop after this song" exist; no fade-out found |
+| Sleep timer with fade-out | Built | Fade over the last 10 s / 30 s / 1 min (default 30 s) in the sleep timer dialog, 2026-12-24; not phone-tested |
 | Resume position, per-track resume | Built | |
 | Audio focus, calls, headphone unplug | Built | |
 | MediaSession, notification, lock screen, Bluetooth buttons | Built | |
@@ -142,9 +142,9 @@ Paths shortened: `…` = `src/main/java/com/madmax/player`.
 |---|---|---|
 | Settings search | Built | |
 | Export / import settings | Built | |
-| Reset one category | **Missing** | Only per-setting defaults |
+| Reset one category | Built | Settings > About > Reset settings: audio engine, equalizer + effects, or playback, 2026-12-24 |
 | Crash reports | Built | `CrashReporterActivity` |
-| In-app diagnostic report export (engine state, no private paths) | **Missing** | |
+| In-app diagnostic report export (engine state, no private paths) | Built | Settings > About > Save diagnostics (text file; no device names, paths and content URIs removed), 2026-12-24 |
 | `CODEC_SUPPORT_MATRIX.md` | Built | Written 2026-12-24, with `scripts/make_test_audio.py` (11 WAV test files with known values) |
 
 ## 5. What this plan adds beyond `POWERAMP_VS_MADMAX_STATUS.md`
@@ -171,7 +171,7 @@ Each item ends with build, unit tests and new phone-checklist lines. Nothing is 
 | 2 | `docs/CODEC_SUPPORT_MATRIX.md` + generated test files (WAV/FLAC at 44.1/96/192 kHz, mono/stereo) | Small | Plan Phase 3 gate: claim only tested formats |
 | 3 | Buffer size choices and 24/32-bit output (status doc Step 4) — **Built 2026-12-24** | Medium | Plan §5.4 |
 | 4 | DSP gaps: channel swap, limiter ceiling/release, live peak meter, user compressor — **Built 2026-12-24** | Medium | Plan §6.2–6.3 |
-| 5 | Diagnostic report export, reset-a-category, sleep-timer fade-out | Small | Plan §8 |
+| 5 | Diagnostic report export, reset-a-category, sleep-timer fade-out — **Built 2026-12-24** | Small | Plan §8 |
 | 6 | Library extras (auto-scan, missing-file cleanup) | Medium | Status doc Step 5 |
 | 7 | Headphone correction only if a database with a usable licence is found | Medium | Licence first |
 

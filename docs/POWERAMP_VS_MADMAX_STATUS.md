@@ -152,6 +152,9 @@ pass. Latest build: both app versions build, 250 test runs, 0 failures.
 | Radio: user agent, redirects | Yes | 🟡 |
 | Scrobbling | Yes (broadcast to scrobbler apps) | 🟡 |
 | Settings backup / restore | Yes | 🟡 |
+| Reset one settings group | **New** Settings > About > Reset settings (audio engine, equalizer + effects, playback) | 🟡 |
+| Diagnostics for bug reports | **New** Settings > About > Save diagnostics (no file paths or device names) | 🟡 |
+| Sleep timer fade-out | **New** fades over the last 10 s / 30 s / 1 min (default 30 s) | 🟡 |
 | Update checker | No | ⏳ |
 
 ---

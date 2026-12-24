@@ -439,6 +439,11 @@ object AudioPreferences {
     var resamplerVersion: Int = 0
         private set
 
+    /** Resampler settings were changed without the setters (e.g. reset to defaults). */
+    fun onResamplerSettingsReplaced() {
+        resamplerVersion++
+    }
+
     /** One of the RESAMPLER_TYPE_* constants. */
     fun setResamplerType(type: Int) {
         SharedPreferences.getSharedPreferences().edit { putInt(RESAMPLER_TYPE, type) }

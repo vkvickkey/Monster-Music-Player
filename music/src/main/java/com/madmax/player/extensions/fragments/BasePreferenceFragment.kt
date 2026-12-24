@@ -21,6 +21,7 @@ import com.madmax.player.enums.PreferenceType
 import com.madmax.player.models.Preference
 import com.madmax.player.manager.SettingsBackup
 import com.madmax.player.manager.SettingsReset
+import com.madmax.player.engine.managers.EqualizerManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -91,7 +92,11 @@ abstract class BasePreferenceFragment : MediaFragment() {
                     if (category != null) {
                         withSureDialog { sure ->
                             if (sure) {
-                                val removed = SettingsReset.reset(category)
+                                val removed = if (category == SettingsReset.CATEGORY_EQUALIZER) {
+                                    EqualizerManager.reloadAfter { SettingsReset.reset(category) }
+                                } else {
+                                    SettingsReset.reset(category)
+                                }
                                 Log.i(TAG, "Reset category $category: $removed settings")
                                 showWarning(getString(R.string.settings_reset_done, removed))
                                 refreshPreferences()

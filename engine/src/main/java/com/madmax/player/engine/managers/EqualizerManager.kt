@@ -173,6 +173,7 @@ object EqualizerManager {
      * are skipped by comparing with the current flow values.
      */
     private val layoutPreferenceListener = OnSharedPreferenceChangeListener { _, key ->
+        if (reloading) return@OnSharedPreferenceChangeListener
         when {
             key == EqualizerPreferences.GRAPHIC_BAND_COUNT -> {
                 val count = EqualizerPreferences.getGraphicBandCount()
@@ -191,6 +192,43 @@ object EqualizerManager {
     // -------------------------------------------------------------------------
     // Graphic layout
     // -------------------------------------------------------------------------
+
+    /** True inside [reloadAfter]: the layout listener must not resave the old curve. */
+    private var reloading = false
+
+    /**
+     * Runs [change] (for example Settings > Reset settings > Equalizer, which removes the saved
+     * EQ values), then reloads everything from the preferences and pushes it to the engine.
+     * Without this the layout listener would rebuild the removed gains from the old curve in
+     * memory and save them back. Main thread.
+     */
+    fun <T> reloadAfter(change: () -> T): T {
+        reloading = true
+        val result = try {
+            change()
+        } finally {
+            reloading = false
+        }
+        val count = EqualizerPreferences.getGraphicBandCount()
+        val gains = EqualizerPreferences.getGraphicBandGains(count)
+        val peq = loadPeqBandsFromPreferences()
+        processor?.let { p ->
+            if (EqualizerPreferences.isParametricEqMode()) {
+                if (peq.isNotEmpty()) pushPeqBands(p, peq)
+            } else {
+                pushGraphicBands(p, count, gains)
+            }
+            p.eqEnabled = EqualizerPreferences.isEqEnabled()
+            p.setPreamp(EqualizerPreferences.getPreampDb())
+        }
+        _graphicBandCountFlow.value = count
+        _bandGainsFlow.value = gains
+        _peqBandsFlow.value = peq
+        _eqModeFlow.value = EqualizerPreferences.getEqMode()
+        _preampFlow.value = EqualizerPreferences.getPreampDb()
+        _eqEnabledFlow.value = EqualizerPreferences.isEqEnabled()
+        return result
+    }
 
     /** Returns the active graphic EQ band count (5, 10, 15 or 31). */
     fun getGraphicBandCount(): Int = _graphicBandCountFlow.value
