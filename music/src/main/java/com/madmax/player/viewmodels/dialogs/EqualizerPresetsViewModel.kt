@@ -37,6 +37,10 @@ import kotlinx.coroutines.launch
  */
 class EqualizerPresetsViewModel(application: Application) : WrappedViewModel(application) {
 
+    private companion object {
+        val sixtyRsInsertStarted = java.util.concurrent.atomic.AtomicBoolean(false)
+    }
+
     private val db: EqualizerDatabase by lazy {
         EqualizerDatabase.getInstance(getApplication())
     }
@@ -234,10 +238,16 @@ class EqualizerPresetsViewModel(application: Application) : WrappedViewModel(app
 
     init {
         // The user's FxSound "60 RS" sound, offered once as a saved preset they can pick or delete.
-        if (FxSoundPreferences.needsSixtyRsPreset()) {
-            FxSoundPreferences.markSixtyRsPresetSaved()
+        // Marked only after the row is in, so leaving the screen at once can't lose it; the
+        // in-process flag stops a second screen from adding it while the first insert runs.
+        if (FxSoundPreferences.needsSixtyRsPreset() && sixtyRsInsertStarted.compareAndSet(false, true)) {
             viewModelScope.launch(Dispatchers.IO) {
-                insertFxSound("FxSound 60 RS", FxSoundPreferences.sixtyRs(), EqualizerPreset.CATEGORY_SAVED_PRESETS)
+                try {
+                    insertFxSound("FxSound 60 RS", FxSoundPreferences.sixtyRs(), EqualizerPreset.CATEGORY_SAVED_PRESETS)
+                    FxSoundPreferences.markSixtyRsPresetSaved()
+                } finally {
+                    sixtyRsInsertStarted.set(false)
+                }
             }
         }
     }

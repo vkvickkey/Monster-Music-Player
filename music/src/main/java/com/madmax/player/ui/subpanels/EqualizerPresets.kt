@@ -19,7 +19,9 @@ import com.madmax.player.decorations.popups.PopupMenuItem
 import com.madmax.player.dialogs.player.ImportEqualizerPreset.Companion.showImportEqualizerPreset
 import com.madmax.player.engine.managers.EqualizerManager
 import com.madmax.player.extensions.fragments.MediaFragment
+import android.widget.Toast
 import com.madmax.player.core.eq.FxSoundPreset
+import com.madmax.player.core.eq.TextDecode
 import com.madmax.player.preferences.EqualizerPreferences
 import com.madmax.player.preferences.FxSoundPreferences
 import com.madmax.player.shared.models.ParsedBand
@@ -64,10 +66,10 @@ class EqualizerPresets : MediaFragment() {
         val fileName = uri.lastPathSegment?.substringAfterLast("/") ?: "Imported Preset"
         viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
             try {
+                // Windows tools (FxSound included) may write UTF-16; decode by the file's own marks.
                 val text = requireContext().contentResolver
                     .openInputStream(uri)
-                    ?.bufferedReader()
-                    ?.use { it.readText() }
+                    ?.use { TextDecode.decode(it.readBytes()) }
                     ?: throw IllegalArgumentException("Failed to read PEQ file")
 
                 if (FxSoundPreset.looksLike(text)) {
@@ -103,6 +105,9 @@ class EqualizerPresets : MediaFragment() {
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to read or parse PEQ file", e)
+                withContext(Dispatchers.Main) {
+                    context?.let { Toast.makeText(it, R.string.preset_import_failed, Toast.LENGTH_LONG).show() }
+                }
             } catch (e: NullPointerException) {
                 Log.e(TAG, "Failed to read PEQ file: URI is null", e)
             }

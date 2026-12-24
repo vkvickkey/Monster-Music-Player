@@ -1,0 +1,162 @@
+# MadMax — Poweramp-style UI: done, not done, next (2026-12-24)
+
+What this is: one plan for making MadMax look and work like Poweramp, with the real MadMax
+file names. Nothing here is phone-tested yet; every item stays 🟡 until it is.
+
+Rules that hold for every step:
+- **Own drawing, same layout ideas.** Poweramp's screen layout, order of controls and
+  gestures can be followed. Its code, icons, images, fonts, skin files and strings are not
+  copied (`D:\22\code\zmax\apk` is used only to read screen and setting names). So MadMax will
+  feel like Poweramp but not be pixel-identical.
+- **"Remove Felicity" means the look, not the credit.** No "Felicity" text is left anywhere in
+  the app's screens (checked: only `NOTICE` and `README.md` name it). MadMax is built on
+  Felicity's code under the AGPL licence, so that credit has to stay in `NOTICE`/`README.md`.
+  What goes is the Felicity-era *look*: the Dashboard/ArtFlow/Tiled home screens and the
+  Carousel/Faded/Simple players.
+- **Audio stays untouched.** The playback service, decoders, DSP, output and USB code are not
+  part of this plan; screens only read and change settings as they do today.
+- **Old screens are hidden first, deleted last.** They are removed only after the new ones
+  are checked on a phone (step UI-12), so there's always a working fallback.
+- **One tool on the UI at a time.** Two programs editing the same layouts at once lose work.
+
+Short names used below:
+`J` = `music/src/main/java/com/madmax/player/`, `L` = `music/src/main/res/layout/`,
+`DEC` = `decorations/src/main/java/com/madmax/player/decorations/`.
+
+---
+
+## 1. How Poweramp is built vs how MadMax is built
+
+| | Poweramp (`apk/resources/res/layout-sw2dp/activity_main.xml`) | MadMax today |
+|---|---|---|
+| Start screen | **The player** (`scene_playing`) | A home screen (`J/ui/home/Dashboard.kt` by default; also `SimpleHome`, `TiledHome`, `ArtFlowHome`) |
+| Library | Opens over the player (`scene_lib`): a category list, then lists | Panels opened from the home screen (`J/ui/panels/*.kt`) |
+| Bottom bar | Library · EQ · Search · Menu on the player (`merge_navbar.xml`) | Only on the new Full Art / Card players (`L/include_player_bottom_bar.xml`) |
+| Mini player | In the library (`item_miniplayer.xml`) | Everywhere (`DEC/miniplayer/MiniPlayer.kt`) |
+| EQ | Its own scene with tabs: Equalizer, Tone, Reverb, Volume (`merge_eq_*`) | `J/ui/panels/Equalizer.kt` + `L/fragment_equalizer.xml` (pages: EQ, speakers, reverb) |
+| Settings | One list (`xml/singlepane.xml`): Look and feel, Audio, Visualization, Album art bg, Album art, Library, Headset/Bluetooth, Lock screen, Misc, General | `J/ui/panels/Preferences.kt` root, panels in `J/extensions/fragments/Settings*Panel.kt` |
+| Navigation | One activity, scenes swap in place | One activity (`J/activities/MainActivity.kt`), fragments replace `fragment_container` (`J/extensions/fragments/ScopedFragment.kt` `openFragment()`) |
+
+The biggest single difference is the start screen. The plan below makes the player the start
+screen first, then reshapes each screen behind it.
+
+---
+
+## 2. Done already (🟡 = built, not phone-tested)
+
+| Area | What | Files |
+|---|---|---|
+| Players | "Full Art" and "Card" player styles: big art, left title, thin flat seek bar, format pill, 4-icon bottom bar, star rating, volume row | `J/ui/player/PlayerFullArt.kt`, `PlayerCard.kt`, `L/fragment_player_full_art.xml`, `L/fragment_player_card.xml`, `L/include_player_bottom_bar.xml`, flat bar in `DEC/seekbars/WaveformSeekbar.kt` + `core/.../ui/FlatBar.kt` |
+| Players (landscape) | Landscape versions of both — **added by the other tool, not yet committed** | `music/src/main/res/layout-land/fragment_player_full_art.xml`, `fragment_player_card.xml` |
+| Ratings | Stars per song | `core/.../library/Rating.kt`, `preferences/.../manager/RatingStore.kt`, `DEC/views/RatingBarView.kt` |
+| Library look | Tinted icon tiles in lists | commit `3f04b32` |
+| Settings look | Audio menu with sub-screens, rows with dividers | `J/ui/preferences/sub/AudioSubPanel.kt`, `J/extensions/fragments/SettingsAudioEnginePanel.kt` |
+| Audio Info | Poweramp-style stages, real buffers, decoder reason, live meter, copy all | `J/dialogs/app/AudioPipelineDialog.kt`, `J/dialogs/app/audioinfo/*`, `L/dialog_audio_state_snapshot.xml` |
+| Themes | Light, Dark, AMOLED, follow system, Material You, album-art colours (15 themes, 9 accents) | `theme/src/main/java/com/madmax/player/theme/` |
+| EQ presets | Import AutoEQ/PEQ text and FxSound `.fac` files | `J/ui/subpanels/EqualizerPresets.kt` |
+| Sleep timer | With fade-out | `J/dialogs/player/SleepTimerDialog.kt` |
+
+## 3. Not done (what makes it still look like the old app)
+
+| # | Missing | Poweramp reference (names only) |
+|---|---|---|
+| N1 | Player as the start screen; library opened from it | `activity_main.xml` scenes |
+| N2 | Library start list: Folders, All songs, Albums, Artists, Genres, Playlists, Queue, … with counts | `merge_item_aa_and_header`, `item_track`, `xml/library_lists.xml` |
+| N3 | Song rows: track numbers, disc numbers, second line choice | `library_lists.xml` (`track_num_type`, `track_disc_meta`) |
+| N4 | Queue screen: counter header, shuffle/repeat in header, save as playlist | `merge_item_queue_counter`, `xml/library_queue.xml` |
+| N5 | EQ screen with tabs Equalizer / Tone / Reverb / Volume, linear sliders with live spectrum | `merge_eq_layout`, `merge_eq_*_tab` |
+| N6 | Settings root in Poweramp's order and names | `xml/singlepane.xml` |
+| N7 | Player customisation: editable buttons, what a tap/long tap on the title does, "previous restarts song", ±10 s, seek bar style | `xml/ui_player.xml` |
+| N8 | Album-art background: blur, gradient, intensity, saturation | `xml/aa_bg.xml` |
+| N9 | Theme extras: more accents, font variants, corner rounding, Material You intensity, launcher icon choice | `xml/ui_theme.xml`, `ui_theme_opts.xml`, `ui_icon.xml` |
+| N10 | Search screen: history list, clear history | `merge_search_layout`, `item_search_history` |
+| N11 | Accessibility: 162 image buttons/images in 69 layouts have no spoken label | — |
+| N12 | Old Felicity-era screens still the defaults (Dashboard home, Carousel player) | — |
+
+---
+
+## 4. Next: the steps, in order
+
+Each step is built, unit-tested, committed and listed in `docs/DEVICE_TESTING_CHECKLIST.md`.
+The steps can run back to back; the only hard stop is UI-12, which needs a phone.
+
+### UI-1 Player as the start screen (N1, N12)
+- New home choice "Player" (`HOME_INTERFACE_PLAYER`) in
+  `preferences/.../UserInterfacePreferences.kt`; made the default for new installs, and
+  Full Art made the default player style (`PLAYER_INTERFACE_FULL_ART`).
+- `J/activities/MainActivity.kt` `showHome()`: when Home is "Player", open the player from
+  `J/ui/player/PlayerStyles.kt` as the root fragment (no back-out to an empty screen).
+- Bottom bar (`L/include_player_bottom_bar.xml`, handled in `J/extensions/fragments/BasePlayerFragment.kt`):
+  Library · Equalizer · Search · Menu, like Poweramp.
+- Mini player (`DEC/miniplayer/MiniPlayer.kt`) hidden on the player, shown in the library.
+- Old home screens stay selectable under Settings › Look and feel › Home ("Classic").
+
+### UI-2 Library start list (N2)
+- New `J/ui/home/LibraryHome.kt` + `L/fragment_home_library.xml`: one list of categories with
+  tinted tiles and counts, opening the existing panels (`Songs`, `Albums`, `Artists`,
+  `AlbumArtists`, `Genres`, `Folders`/`FoldersHierarchy`, `Playlists`, `Favorites`,
+  `RecentlyAdded`, `MostPlayed`, `PlayingQueue` in `J/ui/panels/`).
+- Order and visibility from the existing `J/ui/preferences/sub/PanelVisibility.kt`.
+- Counts from the existing view models in `J/viewmodels/panels/`.
+
+### UI-3 Song rows (N3)
+- Track/disc number options in `preferences/.../LibraryPreferences.kt`; drawn in the song
+  adapters in `J/adapters/ui/lists/` (and `J/adapters/ui/page/PageAdapter.kt` for album pages).
+
+### UI-4 Queue (N4)
+- `J/ui/panels/PlayingQueue.kt`, `L/header_playing_queue.xml`, `J/adapters/ui/lists/AdapterPlayingQueue.kt`:
+  "12 / 140" counter, shuffle and repeat in the header, "Save as playlist" in its menu.
+
+### UI-5 Equalizer screen (N5)
+- `J/ui/panels/Equalizer.kt`, `L/fragment_equalizer.xml`, `L/screen_equalizer.xml`,
+  `L/screen_reverb.xml`, `L/screen_speakers.xml`: tabs Equalizer · Tone · Reverb · Volume.
+- Linear sliders with a live spectrum behind them: new mode in `DEC/equalizer/MadMaxEqualizer.kt`,
+  spectrum from `DEC/views/SpectrumGraphView.kt`.
+- Effects (Clarity, Spatial, Bass, Leveler, Loudness) on the Tone tab.
+
+### UI-6 Settings root (N6)
+- `J/ui/panels/Preferences.kt` root list renamed and ordered as: Look and feel · Audio ·
+  Visualization · Album art · Library · Headset and Bluetooth · Lock screen and notification ·
+  Misc · About. Each row opens today's panel (`SettingsAppearancePanel`, `SettingsAudioEnginePanel`,
+  `SettingsLibraryPanel`, `SettingsBehaviorPanel`, …); settings move between panels only by
+  moving rows, keys stay the same so nobody loses a setting.
+
+### UI-7 Player customisation (N7)
+- New rows in `SettingsUserInterfacePanel.kt`, stored in `UserInterfacePreferences.kt`:
+  title tap / long tap action, "Previous restarts the song after 3 s", ±10 s buttons, seek bar
+  style (waveform / flat). Read in `BasePlayerFragment.kt`.
+
+### UI-8 Album-art background (N8)
+- Blur, gradient tint, intensity and saturation for the player and list backgrounds, using the
+  existing `blur` module; settings in `SettingsAppearancePanel.kt`.
+
+### UI-9 Theme extras (N9)
+- More accents in `theme/.../accents/`, rounding presets, Material You intensity; font
+  variants already in `DEC/typeface/TypeFace.kt` get a Poweramp-style picker; launcher icon
+  choice through `activity-alias` entries in `music/src/main/AndroidManifest.xml` with MadMax's
+  own icons.
+
+### UI-10 Search (N10)
+- `J/ui/panels/Search.kt`, `L/fragment_search.xml`: recent searches list with "Clear history".
+
+### UI-11 Accessibility (N11)
+- Spoken labels (`android:contentDescription`) on the 162 unlabelled buttons/images, or
+  `importantForAccessibility="no"` on purely decorative ones; player and bottom bar first.
+
+### UI-12 Phone check, then remove the old look (N12) — needs a phone
+- Run `docs/DEVICE_TESTING_CHECKLIST.md` on a phone. Only then delete the Felicity-era screens:
+  `J/ui/home/Dashboard.kt`, `TiledHome.kt`, `ArtFlowHome.kt`, `J/ui/player/CarouselPlayer.kt`,
+  `PlayerFaded.kt`, their layouts, view models and settings choices. The playback, library and
+  audio code they used stays.
+
+---
+
+## 5. Not about the look, found while checking (other tool's list, verified 2026-12-24)
+
+| Item | Status |
+|---|---|
+| Audio Info dialog kept updating after its view was gone | Fixed by the other tool in `AudioPipelineDialog.kt` (correct; **not committed yet**) |
+| Removing one copy of a song that is twice in a playlist removed both | Database half added by the other tool (`PlaylistDao.kt`, `PlaylistRepository.kt`, **not committed**); the playlist screen still calls the old delete |
+| Debug builds are signed with your release key when it's present (`music/build.gradle` `buildTypes.debug`) | Needs your decision: keep (debug installs over release) or use the normal debug key |
+| `-XXLanguage:+PropertyParamAnnotationDefaultTargetMode` compiler flag (`music/build.gradle`) | Gives a warning every build; removing it needs a check that annotations still compile |
+| 162 unlabelled images/buttons | Step UI-11 |

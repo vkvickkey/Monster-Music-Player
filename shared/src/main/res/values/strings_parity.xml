@@ -157,4 +157,5 @@
     <string name="save_diagnostics">Save diagnostics</string>
     <string name="save_diagnostics_summary">A text file with device, output and audio settings for bug reports. File paths are left out</string>
     <string name="diagnostics_saved">Diagnostics saved</string>
+    <string name="preset_import_failed">This file isn\'t a preset MadMax can read</string>
 </resources>

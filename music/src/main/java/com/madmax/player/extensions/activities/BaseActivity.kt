@@ -101,7 +101,7 @@ open class BaseActivity : AppCompatActivity(), SharedPreferences.OnSharedPrefere
         MadMaxSharedPreferences.initEncrypted(newBase)
         // Settings > Audio shows the decoder before the player service may have started.
         AudioPreferences.migrateDecoderToAutomaticOnce()
-        FxSoundPreferences.applyDefaultOnce()
+        FxSoundPreferences.applyDefaultOnce(isFreshInstall(newBase))
         registerSharedPreferenceChangeListener()
         registerEncryptedSharedPreferencesListener()
 
@@ -778,5 +778,13 @@ open class BaseActivity : AppCompatActivity(), SharedPreferences.OnSharedPrefere
 
     companion object {
         const val TAG = "BaseActivity"
+    }
+
+    /** True on the first version installed (never updated), so a default sound can't change under an existing user. */
+    private fun isFreshInstall(context: Context): Boolean = try {
+        val info = context.packageManager.getPackageInfo(context.packageName, 0)
+        info.firstInstallTime == info.lastUpdateTime
+    } catch (_: Exception) {
+        false
     }
 }

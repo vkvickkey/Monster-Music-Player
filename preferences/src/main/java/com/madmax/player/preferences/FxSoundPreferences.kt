@@ -19,15 +19,6 @@ object FxSoundPreferences {
     private const val DEFAULT_APPLIED = "fxsound_default_applied"
     private const val SIXTY_RS_SAVED = "fxsound_60rs_saved"
 
-    /** Effect settings the default would overwrite; if the user set any of them, it doesn't. */
-    private val EFFECT_KEYS = listOf(
-            EffectsPreferences.CLARITY_ENABLED, EffectsPreferences.CLARITY_AMOUNT,
-            EffectsPreferences.SPATIAL_ENABLED, EffectsPreferences.SPATIAL_AMOUNT,
-            EffectsPreferences.LEVELER_ENABLED, EffectsPreferences.LEVELER_AMOUNT,
-            EffectsPreferences.BASS_ENHANCE_ENABLED, EffectsPreferences.BASS_ENHANCE_AMOUNT,
-            EqualizerPreferences.REVERB_MIX
-    )
-
     fun setEffectsFor(presetId: Long, sound: FxSoundSound) {
         SharedPreferences.getSharedPreferences().edit { putString(EFFECTS_PREFIX + presetId, sound.encodeEffects()) }
     }
@@ -57,15 +48,17 @@ object FxSoundPreferences {
     fun sixtyRs(): FxSoundSound = FxSoundPreset.toSound(FxSoundPreset.parse(FxSoundPreset.SIXTY_RS_FAC)!!)
 
     /**
-     * Once per install: makes "60 RS" the starting sound, unless the user already set any of
-     * the effects (their choice wins). Its EQ is flat, so the EQ is left as it is.
+     * Once, on a fresh install only: makes "60 RS" the starting sound unless an effect or reverb
+     * setting is already stored (see [FxSoundPreset.shouldApplyDefault]). Its EQ is flat, so the
+     * EQ is left as it is. On an app update nothing changes; "FxSound 60 RS" is in the presets.
      */
-    fun applyDefaultOnce() {
+    fun applyDefaultOnce(freshInstall: Boolean) {
         val prefs = SharedPreferences.getSharedPreferences()
-        if (prefs.getBoolean(DEFAULT_APPLIED, false)) return
+        val applied = prefs.getBoolean(DEFAULT_APPLIED, false)
+        if (applied) return
+        val apply = FxSoundPreset.shouldApplyDefault(false, freshInstall, prefs.all.keys)
         prefs.edit { putBoolean(DEFAULT_APPLIED, true) }
-        if (EFFECT_KEYS.any { prefs.contains(it) }) return
-        applyEffects(sixtyRs())
+        if (apply) applyEffects(sixtyRs())
     }
 
     /** True until the "60 RS" entry has been added to the saved presets once. */

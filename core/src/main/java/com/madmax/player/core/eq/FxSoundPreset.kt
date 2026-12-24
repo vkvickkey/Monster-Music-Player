@@ -41,7 +41,7 @@ data class FxSoundPreset(
         /** Ambience 100 % becomes this much reverb (wet share). Full FxSound ambience is a room, not a hall. */
         const val REVERB_AT_FULL_AMBIENCE = 0.25f
 
-        private val LINE = Regex("""^\s*(-?\d+(?:\.\d+)?)\s*:\s*(.+?)\s*$""")
+        private val LINE = Regex("""^\s*([-+]?\d+(?:[.,]\d+)?)\s*:\s*(.+?)\s*$""")
         private val MAIN = Regex("""Main (\d)""")
         private val INTEGER = Regex("""Integer\[(\d)]""")
 
@@ -64,25 +64,29 @@ data class FxSoundPreset(
             var name: String? = null
             val bands = ArrayList<Pair<Float, Float>>()
             var pendingCf: Float? = null
-            text.lineSequence().forEachIndexed { index, raw ->
-                val line = raw.trim()
-                if (line.isEmpty()) return@forEachIndexed
+            var seenHeader = false
+            text.lineSequence().forEach { raw ->
+                val line = raw.trim().trimStart('\uFEFF')
+                if (line.isEmpty()) return@forEach
                 val m = LINE.matchEntire(line)
                 if (m == null) {
-                    // The third line is the preset's name ("60 RS"); band headers ("Band 3") are skipped.
-                    if (index == 2 && name == null) name = line
-                    return@forEachIndexed
+                    // After the "CLASS1 : Effect Type" header comes the preset's name ("60 RS");
+                    // band headers ("Band 3") are skipped.
+                    if (!seenHeader) seenHeader = true
+                    else if (name == null && !line.startsWith("Band ")) name = line
+                    return@forEach
                 }
-                val value = m.groupValues[1].toFloatOrNull() ?: return@forEachIndexed
+                seenHeader = true
+                val value = m.groupValues[1].replace(',', '.').removePrefix("+").toFloatOrNull() ?: return@forEach
                 val label = m.groupValues[2]
                 MAIN.matchEntire(label)?.let {
                     mains[it.groupValues[1].toInt()] = value.toInt().coerceIn(0, MAX_VALUE)
-                    return@forEachIndexed
+                    return@forEach
                 }
                 INTEGER.matchEntire(label)?.let {
                     val i = it.groupValues[1].toInt()
                     if (i < flags.size) flags[i] = value.toInt()
-                    return@forEachIndexed
+                    return@forEach
                 }
                 when (label) {
                     "On/Off Flag" -> eqOn = value.toInt() != 0
@@ -110,6 +114,15 @@ data class FxSoundPreset(
                     bands = bands
             )
         }
+
+        /**
+         * Whether to make "60 RS" the starting sound: only once, only on a fresh install (an app
+         * update must not switch effects on mid-song), and only if no effect or reverb setting
+         * was ever stored (the user's own choice wins).
+         */
+        fun shouldApplyDefault(alreadyApplied: Boolean, freshInstall: Boolean, storedKeys: Collection<String>): Boolean =
+            !alreadyApplied && freshInstall &&
+                    storedKeys.none { it.startsWith("effects_") || it.startsWith("eq_reverb_") }
 
         private fun percent(v: Int): Int = (v * 100f / MAX_VALUE).roundToInt().coerceIn(0, 100)
 

@@ -252,6 +252,7 @@ player, notification colour on Android 13+, Poweramp skins.
   Dynamic Boost / Bass Boost become Clarity / Spatial / Reverb / Volume leveler / Bass enhance.
   Picking the saved preset later sets the EQ and the effects.
 - The user's own "60 RS" preset is saved once as "FxSound 60 RS", and is the starting sound
-  on a phone where the effects were never changed.
+  on a fresh install (not on an app update: pick "FxSound 60 RS" in Presets there).
+- UTF-16 preset files are read too; a file MadMax can't read shows a message.
 - MadMax's effects are its own, so the sound is close to FxSound, not identical; tune by ear.
 
