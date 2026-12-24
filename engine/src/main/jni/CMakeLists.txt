@@ -81,18 +81,40 @@ target_link_libraries(madmax_usb_dac
         usb-1.0          # target name exposed by libusb's own CMakeLists.txt
         ${log-lib-usb})
 
+# ---------------------------------------------------------------------------
+# libsoxr 0.1.3 (SoX Resampler Library, LGPL v2.1; see soxr/README.madmax.md) — the "SoX"
+# resampler type. Plain C paths only (no SIMD), the same set its own CMake build compiles.
+# ---------------------------------------------------------------------------
+add_library(madmax_soxr STATIC
+        soxr/src/soxr.c
+        soxr/src/data-io.c
+        soxr/src/dbesi0.c
+        soxr/src/filter.c
+        soxr/src/fft4g64.c
+        soxr/src/cr.c
+        soxr/src/cr32.c
+        soxr/src/fft4g32.c
+        soxr/src/cr64.c
+        soxr/src/vr32.c)
+target_include_directories(madmax_soxr PRIVATE soxr soxr/src)
+target_compile_definitions(madmax_soxr PRIVATE SOXR_LIB)
+target_compile_options(madmax_soxr PRIVATE -std=gnu89 -O2 -fPIC -w)
+set_target_properties(madmax_soxr PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 # JNI bridge code
 add_library(madmax_audio_engine SHARED
         dsp/visualizer-fft.cpp
         dsp/dsp-engine.cpp
         resampler/native_resampler.cpp
         resampler/native_resampler_jni.cpp
+        resampler/resampler_factory.cpp
+        resampler/soxr_resampler.cpp
         aaudio/aaudio-player.cpp
         oboe/oboe-player.cpp)
 
 # Explicitly add pffft's source root so that #include "pffft.h" resolves
 # correctly regardless of how the PFFFT::PFFFT target exposes its headers.
-target_include_directories(madmax_audio_engine PRIVATE ${pffft_SOURCE_DIR})
+target_include_directories(madmax_audio_engine PRIVATE ${pffft_SOURCE_DIR} soxr/src)
 
 # Enforce no __DATE__ / __TIME__ macros in our own source only.
 # Applying this globally would break Oboe's internal files that we don't control.
@@ -106,6 +128,7 @@ find_library(opensl-lib OpenSLES)
 # we use the namespace PFFFT::PFFFT provided by their CMakeLists
 target_link_libraries(madmax_audio_engine
                       PFFFT::PFFFT
+        madmax_soxr
         oboe
                       ${log-lib}
                       ${aaudio-lib}
@@ -139,4 +162,20 @@ if (EXISTS "${MADMAX_FFMPEG_DIR}/lib/libavformat.a"
     target_link_options(madmax_ffmpeg PRIVATE "-Wl,-Bsymbolic")
 else ()
     message(STATUS "MadMax FFmpeg demuxer: not built for ${ANDROID_ABI} (run scripts/build-ffmpeg-android.sh)")
+endif ()
+
+# FFmpeg's resampler (libswresample, LGPL) — the "SWR" resampler type. Linked into the audio
+# engine with its symbols hidden, so it can't clash with the demuxer's own copy of libavutil.
+if (EXISTS "${MADMAX_FFMPEG_DIR}/lib/libswresample.a"
+        AND EXISTS "${MADMAX_FFMPEG_DIR}/lib/libavutil.a")
+    message(STATUS "MadMax SWR resampler: enabled for ${ANDROID_ABI}")
+    target_sources(madmax_audio_engine PRIVATE resampler/swr_resampler.cpp)
+    target_include_directories(madmax_audio_engine PRIVATE "${MADMAX_FFMPEG_DIR}/include")
+    target_compile_definitions(madmax_audio_engine PRIVATE MADMAX_HAVE_SWR)
+    target_link_libraries(madmax_audio_engine
+            "${MADMAX_FFMPEG_DIR}/lib/libswresample.a"
+            "${MADMAX_FFMPEG_DIR}/lib/libavutil.a")
+    target_link_options(madmax_audio_engine PRIVATE "-Wl,--exclude-libs,ALL" "-Wl,-Bsymbolic")
+else ()
+    message(STATUS "MadMax SWR resampler: not built for ${ANDROID_ABI} (FFmpeg without libswresample)")
 endif ()

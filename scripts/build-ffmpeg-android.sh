@@ -140,7 +140,7 @@ for ABI in $ABIS; do
         --disable-avdevice \
         --disable-avfilter \
         --disable-swscale \
-        --disable-swresample \
+        --enable-swresample \
         --enable-avformat \
         --enable-avcodec \
         --enable-demuxer="$DEMUXERS" \
@@ -164,7 +164,7 @@ for ABI in $ABIS; do
     "$MAKE" install
     popd >/dev/null
 
-    for h in libavutil/avutil.h libavutil/samplefmt.h libavcodec/avcodec.h libavformat/avformat.h; do
+    for h in libavutil/avutil.h libavutil/samplefmt.h libavcodec/avcodec.h libavformat/avformat.h libswresample/swresample.h; do
         if [[ ! -f "$OUT/$ABI/include/$h" ]]; then
             echo "Install incomplete: $OUT/$ABI/include/$h is missing" >&2
             exit 1

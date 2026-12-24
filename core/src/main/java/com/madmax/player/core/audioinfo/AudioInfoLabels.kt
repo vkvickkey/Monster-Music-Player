@@ -118,14 +118,27 @@ object AudioInfoLabels {
     }
 
     /** The resampler as set: MadMax's windowed-sinc resampler and its tap count. */
-    fun resampler(taps: Int): String {
+    /** Resampler types, the same numbers as AudioPreferences.RESAMPLER_TYPE_* and the native code. */
+    const val RESAMPLER_BUILT_IN = 0
+    const val RESAMPLER_SOX = 1
+    const val RESAMPLER_SWR = 2
+
+    /** The type that really runs: one missing from this build falls back to the built-in one. */
+    fun effectiveResampler(chosen: Int, available: (Int) -> Boolean): Int =
+        if (chosen in RESAMPLER_BUILT_IN..RESAMPLER_SWR && available(chosen)) chosen else RESAMPLER_BUILT_IN
+
+    fun resampler(taps: Int, type: Int = RESAMPLER_BUILT_IN): String {
+        if (type == RESAMPLER_SOX) {
+            return if (taps >= 64) "SoX – very high quality (28-bit)" else "SoX – high quality (20-bit)"
+        }
         val quality = when {
             taps >= 128 -> "very high quality, more power"
             taps >= 64 -> "high quality"
             taps >= 32 -> "standard"
             else -> "fast"
         }
-        return "Built-in sinc – $quality ($taps taps)"
+        val name = if (type == RESAMPLER_SWR) "FFmpeg SWR" else "Built-in sinc"
+        return "$name – $quality ($taps taps)"
     }
 
     /** `All Songs - 1 / 111`. */

@@ -881,6 +881,9 @@ class SharedAudioMixer(
         private var mapped = FloatArray(0)
         private var resampler: NativeResampler? = null
 
+        /** AudioPreferences.resamplerVersion when [resampler] was made; a change rebuilds it. */
+        private var resamplerVersion = -1
+
         fun reset() {
             readyFrames = 0
             readyDop = false
@@ -911,6 +914,7 @@ class SharedAudioMixer(
         }
 
         private fun reconfigure(outRate: Int, outChannels: Int) {
+            resamplerVersion = AudioPreferences.resamplerVersion
             srcRate = block.sampleRate
             srcChannels = block.channels
             dstRate = outRate
@@ -922,7 +926,8 @@ class SharedAudioMixer(
                 resampler = NativeResampler(
                         srcRate, dstRate, dstChannels,
                         AudioPreferences.getResamplerQuality(),
-                        AudioPreferences.getResamplerCutoff())
+                        AudioPreferences.getResamplerCutoff(),
+                        AudioPreferences.getResamplerType())
             } else {
                 resampler?.release()
                 resampler = null
@@ -931,7 +936,8 @@ class SharedAudioMixer(
 
         fun append(outRate: Int, outChannels: Int, volume: Float) {
             if (block.sampleRate != srcRate || block.channels != srcChannels
-                    || outRate != dstRate || outChannels != dstChannels) {
+                    || outRate != dstRate || outChannels != dstChannels
+                    || resamplerVersion != AudioPreferences.resamplerVersion) {
                 reconfigure(outRate, outChannels)
             }
 

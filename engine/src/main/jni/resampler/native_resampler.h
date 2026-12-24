@@ -17,7 +17,10 @@
  * The filter needs [filterLen / 2] frames of lookahead, so output lags the input by that many
  * input frames; the unconsumed tail of each block is carried over in an internal history buffer.
  */
-class NativeResampler {
+#include "resampler.h"
+
+/** The "Built-in" resampler type: MadMax's own Kaiser-windowed sinc. */
+class NativeResampler : public Resampler {
 public:
     /**
      * @param quality One of 16 (fast, 80 dB), 32 (standard, 100 dB), 64 (high, 120 dB) or
@@ -26,16 +29,16 @@ public:
      */
     NativeResampler(int srcRate, int dstRate, int channels, int quality, float cutoff);
 
-    ~NativeResampler() = default;
+    ~NativeResampler() override = default;
 
-    int process(const float *input, int inFrames, float *output, int maxOutFrames, float gain);
+    int process(const float *input, int inFrames, float *output, int maxOutFrames, float gain) override;
 
-    void reset();
+    void reset() override;
 
     /** Upper bound on the frames a single process() call can produce for [inFrames] of input. */
-    int maxOutputFrames(int inFrames) const;
+    int maxOutputFrames(int inFrames) const override;
 
-    int channelCount() const { return channels; }
+    int channelCount() const override { return channels; }
 
 private:
     int srcRate;

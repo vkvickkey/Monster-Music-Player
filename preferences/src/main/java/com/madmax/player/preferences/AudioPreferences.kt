@@ -47,6 +47,12 @@ object AudioPreferences {
     const val DSD_OUTPUT_DOP = 1
     const val RESAMPLER_QUALITY = "resampler_quality"
     const val RESAMPLER_CUTOFF = "resampler_cutoff"
+    const val RESAMPLER_TYPE = "resampler_type"
+
+    /** Resampler engines (same numbers as the native code): MadMax's own sinc, SoX (libsoxr), FFmpeg SWR. */
+    const val RESAMPLER_TYPE_BUILT_IN = 0
+    const val RESAMPLER_TYPE_SOX = 1
+    const val RESAMPLER_TYPE_SWR = 2
 
     /** Default resampler passband edge: 97% of the lower Nyquist frequency (Poweramp build-893 match). */
     const val DEFAULT_RESAMPLER_CUTOFF = 0.97f
@@ -378,9 +384,28 @@ object AudioPreferences {
         }
     }
 
+    /**
+     * Goes up on every resampler setting change, so the audio thread can notice with one read
+     * and rebuild its resampler without looking at the preferences on every buffer.
+     */
+    @Volatile
+    var resamplerVersion: Int = 0
+        private set
+
+    /** One of the RESAMPLER_TYPE_* constants. */
+    fun setResamplerType(type: Int) {
+        SharedPreferences.getSharedPreferences().edit { putInt(RESAMPLER_TYPE, type) }
+        resamplerVersion++
+    }
+
+    fun getResamplerType(): Int {
+        return SharedPreferences.getSharedPreferences().getInt(RESAMPLER_TYPE, RESAMPLER_TYPE_BUILT_IN)
+    }
+
     /** One of the RESAMPLER_QUALITY_* constants. */
     fun setResamplerQuality(quality: Int) {
         SharedPreferences.getSharedPreferences().edit { putInt(RESAMPLER_QUALITY, quality) }
+        resamplerVersion++
     }
 
     fun getResamplerQuality(): Int {
@@ -390,6 +415,7 @@ object AudioPreferences {
     /** Passband edge as a fraction of the lower Nyquist frequency, 0.80..0.995. */
     fun setResamplerCutoff(cutoff: Float) {
         SharedPreferences.getSharedPreferences().edit { putFloat(RESAMPLER_CUTOFF, cutoff.coerceIn(0.80f, 0.995f)) }
+        resamplerVersion++
     }
 
     fun getResamplerCutoff(): Float {

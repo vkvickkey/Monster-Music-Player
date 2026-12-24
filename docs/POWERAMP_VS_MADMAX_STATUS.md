@@ -28,7 +28,7 @@ pass. Latest build: both app versions build, 250 test runs, 0 failures.
 | Float (32-bit) processing | Hi-Res Output (float) | ✅ |
 | 64-bit processing option | Not yet | ⏳ |
 | Resampler with quality and cutoff (97%) | Own resampler, 4 qualities, cutoff 90–99% | ✅ 🟡 |
-| SoX resampler choice | Not yet (own resampler instead) | ⏳ |
+| SoX resampler choice | Settings > Audio > Resampler > Resampler: SoX (libsoxr) / FFmpeg SWR / built-in sinc; built, not phone-tested | 🟡 |
 | Dither: none + several types | 9 types incl. Shibata noise shaping | 🟡 |
 | Limiter, no clipping | Output limiter, now fades on/off | 🟡 |
 | Crossfeed, mono | Yes, now fade on/off over 20 ms (no clicks) | 🟡 |
@@ -191,12 +191,15 @@ Work in this order. Each step ends with a build, unit tests and the phone checkl
 - Not possible like Poweramp: "Float64" (needs Step 7), vendor "Direct HD"/UHQA names, setting the
   Bluetooth codec. Plan and file map: `AUDIO_INFO_AND_MUSICFX_PLAN.md`.
 
-### Step 3 — SoX resampler
-- **Why:** Poweramp's recommended resampler; the article sets it.
-- **How:** cross-compile `libsoxr` (LGPL) with the NDK like FFmpeg; add a native path next to the own
-  resampler; add a "Resampler type: Built-in / SoX" setting; credit it in `NOTICE`.
-- **Files:** `engine/src/main/jni/resampler/`, `NativeResampler.kt`, `AudioPreferences`, settings panel.
-- **Size:** medium.
+### Step 3 — SoX resampler — built (🟡, not phone-tested)
+- libsoxr 0.1.3 (official release, SHA-256 checked) is compiled from `engine/src/main/jni/soxr/`;
+  FFmpeg's libswresample is now built too (`scripts/build-ffmpeg-android.sh`).
+- New setting **Resampler**: SoX (libsoxr) / FFmpeg SWR / MadMax built-in sinc (default stays built-in).
+  Quality picks SoX HQ (20-bit) or VHQ (28-bit, at 64+ taps), SWR filter size; Cutoff applies to all.
+  Changing it rebuilds the resampler at once. Audio Info shows the engine that really runs.
+- Files: `jni/resampler/{resampler.h,buffered_resampler.h,soxr_resampler.cpp,swr_resampler.cpp,
+  resampler_factory.cpp}`, `NativeResampler.kt`, `AudioPreferences`, `SettingsAudioEnginePanel.kt`, `NOTICE`.
+- Not done: SoX's own steep/"aliasing allowed" options and phase choice (MadMax uses linear phase).
 
 ### Step 4 — Finer output buffer and 24/32-bit on normal outputs
 - **Why:** Poweramp lets you pick buffer ms × count and integer 24/32-bit on every output.

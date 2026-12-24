@@ -1,14 +1,20 @@
 #include <jni.h>
-#include "native_resampler.h"
+#include "resampler.h"
 
 extern "C"
 JNIEXPORT jlong JNICALL
 Java_com_madmax_player_engine_audio_NativeResampler_nativeCreate(
         JNIEnv *env, jobject thiz,
         jint srcRate, jint dstRate,
-        jint channels, jint quality, jfloat cutoff) {
-    auto *resampler = new NativeResampler(srcRate, dstRate, channels, quality, cutoff);
-    return reinterpret_cast<jlong>(resampler);
+        jint channels, jint quality, jfloat cutoff, jint type) {
+    return reinterpret_cast<jlong>(createResampler(type, srcRate, dstRate, channels, quality, cutoff));
+}
+
+extern "C"
+JNIEXPORT jboolean JNICALL
+Java_com_madmax_player_engine_audio_NativeResampler_00024Companion_nativeTypeAvailable(
+        JNIEnv *env, jobject thiz, jint type) {
+    return resamplerTypeAvailable(type) ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C"
@@ -23,7 +29,7 @@ Java_com_madmax_player_engine_audio_NativeResampler_nativeProcess(
         jint maxOutFrames,
         jfloat gain) {
     if (handle == 0 || input == nullptr || output == nullptr) return 0;
-    auto *resampler = reinterpret_cast<NativeResampler *>(handle);
+    auto *resampler = reinterpret_cast<Resampler *>(handle);
 
     const jlong channels = resampler->channelCount();
     if (inFrames <= 0 || maxOutFrames <= 0 || outOffsetFloats < 0) return 0;
@@ -55,7 +61,7 @@ Java_com_madmax_player_engine_audio_NativeResampler_nativeMaxOutputFrames(
         jlong handle,
         jint inFrames) {
     if (handle == 0) return 0;
-    return reinterpret_cast<NativeResampler *>(handle)->maxOutputFrames(inFrames);
+    return reinterpret_cast<Resampler *>(handle)->maxOutputFrames(inFrames);
 }
 
 extern "C"
@@ -64,7 +70,7 @@ Java_com_madmax_player_engine_audio_NativeResampler_nativeReset(
         JNIEnv *env, jobject thiz,
         jlong handle) {
     if (handle != 0) {
-        reinterpret_cast<NativeResampler *>(handle)->reset();
+        reinterpret_cast<Resampler *>(handle)->reset();
     }
 }
 
@@ -74,6 +80,6 @@ Java_com_madmax_player_engine_audio_NativeResampler_nativeDestroy(
         JNIEnv *env, jobject thiz,
         jlong handle) {
     if (handle != 0) {
-        delete reinterpret_cast<NativeResampler *>(handle);
+        delete reinterpret_cast<Resampler *>(handle);
     }
 }

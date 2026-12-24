@@ -33,4 +33,10 @@
     <string name="ai_show_details">Show all details</string>
     <string name="ai_hide_details">Hide details</string>
     <string name="ai_title">Audio Info</string>
+    <!-- Resampler type (SoX / FFmpeg SWR / built-in) -->
+    <string name="resampler_engine">Resampler</string>
+    <string name="resampler_engine_summary">Which engine converts the sample rate when the track and the output differ</string>
+    <string name="resampler_engine_sox">SoX (libsoxr)</string>
+    <string name="resampler_engine_swr">FFmpeg SWR</string>
+    <string name="resampler_engine_built_in">MadMax built-in sinc</string>
 </resources>

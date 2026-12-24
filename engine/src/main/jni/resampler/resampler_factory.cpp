@@ -1,0 +1,41 @@
+#include "resampler.h"
+#include "native_resampler.h"
+#include <android/log.h>
+
+Resampler *createSoxrResampler(int srcRate, int dstRate, int channels, int quality, float cutoff);
+#if defined(MADMAX_HAVE_SWR)
+Resampler *createSwrResampler(int srcRate, int dstRate, int channels, int quality, float cutoff);
+#endif
+
+bool resamplerTypeAvailable(int type) {
+    switch (type) {
+        case RESAMPLER_TYPE_BUILT_IN:
+        case RESAMPLER_TYPE_SOX:
+            return true;
+        case RESAMPLER_TYPE_SWR:
+#if defined(MADMAX_HAVE_SWR)
+            return true;
+#else
+            return false;
+#endif
+        default:
+            return false;
+    }
+}
+
+Resampler *createResampler(int type, int srcRate, int dstRate, int channels, int quality, float cutoff) {
+    Resampler *r = nullptr;
+    if (type == RESAMPLER_TYPE_SOX) {
+        r = createSoxrResampler(srcRate, dstRate, channels, quality, cutoff);
+    }
+#if defined(MADMAX_HAVE_SWR)
+    if (type == RESAMPLER_TYPE_SWR) {
+        r = createSwrResampler(srcRate, dstRate, channels, quality, cutoff);
+    }
+#endif
+    if (r == nullptr && type != RESAMPLER_TYPE_BUILT_IN) {
+        __android_log_print(ANDROID_LOG_WARN, "MadMaxResampler",
+                            "Resampler type %d unavailable for %d -> %d Hz; using built-in", type, srcRate, dstRate);
+    }
+    return r != nullptr ? r : new NativeResampler(srcRate, dstRate, channels, quality, cutoff);
+}

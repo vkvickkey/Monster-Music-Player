@@ -105,6 +105,21 @@ class AudioInfoLabelsTest {
     }
 
     @Test
+    fun resamplerTypeNamesSoxAndSwrLikePoweramp() {
+        assertEquals("SoX – very high quality (28-bit)", L.resampler(64, L.RESAMPLER_SOX))
+        assertEquals("SoX – high quality (20-bit)", L.resampler(32, L.RESAMPLER_SOX))
+        assertEquals("FFmpeg SWR – high quality (64 taps)", L.resampler(64, L.RESAMPLER_SWR))
+        assertEquals("Built-in sinc – fast (16 taps)", L.resampler(16, L.RESAMPLER_BUILT_IN))
+    }
+
+    @Test
+    fun aResamplerTypeMissingFromTheBuildFallsBackToBuiltIn() {
+        assertEquals(L.RESAMPLER_SOX, L.effectiveResampler(L.RESAMPLER_SOX) { true })
+        assertEquals(L.RESAMPLER_BUILT_IN, L.effectiveResampler(L.RESAMPLER_SWR) { it != L.RESAMPLER_SWR })
+        assertEquals(L.RESAMPLER_BUILT_IN, L.effectiveResampler(7) { false })
+    }
+
+    @Test
     fun libraryShowsSourceAndPosition() {
         assertEquals("All Songs - 1 / 111", L.library("All Songs", 1, 111))
         assertEquals("Queue", L.library("Queue", 0, 0))

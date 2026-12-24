@@ -338,3 +338,12 @@ Open Audio Info (player menu, or Settings > Audio > Audio Info) while a song pla
 - [ ] In bit-perfect mode the DSP stage says "Bypassed for bit-perfect output" and Volume Control "No DVC (bit-perfect)".
 - [ ] Light theme: icons, arrows and links are readable.
 
+## 24. Resampler engines: SoX and FFmpeg SWR (2026-12-24)
+
+- [ ] Settings > Audio > Resampler shows a **Resampler** row with SoX (libsoxr), FFmpeg SWR and MadMax built-in sinc.
+- [ ] With the output at 48 kHz, play a 44.1 kHz track and switch between the three while it plays: sound continues (a tiny click at the switch is fine), no crackle, no speed or pitch change.
+- [ ] Audio Info > Resampler says "SoX – very high quality (28-bit)" at High/Very High quality, "SoX – high quality (20-bit)" at Fast/Standard.
+- [ ] Seek many times with SoX on: no old sound replays after the seek.
+- [ ] Gapless album at a different rate from the output: no gaps or clicks between tracks with SoX and with SWR.
+- [ ] CPU/battery: SoX at Very High stays smooth with the screen off.
+

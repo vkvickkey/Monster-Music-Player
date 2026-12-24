@@ -83,6 +83,7 @@ import com.madmax.player.core.audioinfo.OutputFlags
 import com.madmax.player.shared.models.GraphicEqLayout
 import kotlin.math.abs
 import com.madmax.player.core.dsp.EqHeadroom
+import com.madmax.player.engine.audio.NativeResampler
 import com.madmax.player.engine.effects.SessionAnnouncer
 import com.madmax.player.engine.effects.SystemEffectsBridge
 import com.madmax.player.preferences.OutputProfilePreferences
@@ -2025,9 +2026,15 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
             hwResampling -> "Hardware (HAL)"
             else -> "None"
         }
+        val resamplerEngine = NativeResampler.effectiveType(AudioPreferences.getResamplerType())
+        val swName = when (resamplerEngine) {
+            AudioInfoLabels.RESAMPLER_SOX -> "SoX (libsoxr)"
+            AudioInfoLabels.RESAMPLER_SWR -> "FFmpeg SWR"
+            else -> "MadMax Native Sinc"
+        }
         val resamplerQuality = when {
-            swResampling && hwResampling -> "Kaiser Sinc + HAL"
-            swResampling -> "MadMax Native Sinc"
+            swResampling && hwResampling -> "$swName + HAL"
+            swResampling -> swName
             hwResampling -> "HAL Native"
             else -> "Passthrough"
         }
@@ -2242,7 +2249,7 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                             || outputDevice?.type == AudioDeviceInfo.TYPE_AUX_LINE -> "wired"
                     else -> "speaker"
                 },
-                resamplerSetting = AudioInfoLabels.resampler(AudioPreferences.getResamplerQuality()),
+                resamplerSetting = AudioInfoLabels.resampler(AudioPreferences.getResamplerQuality(), resamplerEngine),
                 resamplerCutoffPercent = (AudioPreferences.getResamplerCutoff() * 100).roundToInt()
         )
 

@@ -21,6 +21,7 @@ import com.madmax.player.manager.TrackPositionStore
 import com.madmax.player.engine.output.AudioAutoConfigurator
 import com.madmax.player.engine.output.AudioCapabilityProbe
 import com.madmax.player.engine.output.SampleRatePolicy
+import com.madmax.player.engine.audio.NativeResampler
 import com.madmax.player.preferences.AudioPreferences
 import com.madmax.player.preferences.EqualizerPreferences
 import com.madmax.player.preferences.OutputProfilePreferences
@@ -504,6 +505,41 @@ internal fun BasePreferenceFragment.buildEngineSection(section: String?): List<P
     )
 
     val audioQualityHeader = Preference(type = PreferenceType.SUB_HEADER, title = R.string.audio_quality)
+
+    // Resampler engines like Poweramp's: SoX and FFmpeg SWR, plus MadMax's own sinc. A type this
+    // build lacks (SWR needs FFmpeg's libswresample) isn't offered.
+    val resamplerTypes = listOf(
+            AudioPreferences.RESAMPLER_TYPE_SOX to R.string.resampler_engine_sox,
+            AudioPreferences.RESAMPLER_TYPE_SWR to R.string.resampler_engine_swr,
+            AudioPreferences.RESAMPLER_TYPE_BUILT_IN to R.string.resampler_engine_built_in
+    ).filter { NativeResampler.isTypeAvailable(it.first) }
+
+    fun resamplerTypeLabel(): Int {
+        val type = NativeResampler.effectiveType(AudioPreferences.getResamplerType())
+        return resamplerTypes.firstOrNull { it.first == type }?.second ?: R.string.resampler_engine_built_in
+    }
+
+    val resamplerTypePopup = Preference(
+            title = R.string.resampler_engine,
+            summary = R.string.resampler_engine_summary,
+            icon = R.drawable.ic_swap,
+            type = PreferenceType.POPUP,
+            valueProvider = { getString(resamplerTypeLabel()) },
+            onPreferenceAction = { view, _ ->
+                SharedScrollViewPopup(
+                        container = panelContainerView(),
+                        anchorView = view,
+                        menuItems = resamplerTypes.map { PopupMenuItem(title = it.second) },
+                        onMenuItemClick = { title ->
+                            val type = resamplerTypes.firstOrNull { it.second == title }?.first
+                                    ?: AudioPreferences.RESAMPLER_TYPE_BUILT_IN
+                            AudioPreferences.setResamplerType(type)
+                            (view as TextView).text = getString(resamplerTypeLabel())
+                        },
+                        onDismiss = {}
+                ).show()
+            }
+    )
 
     val resamplerQualityPopup = Preference(
             title = R.string.resampler_quality,
@@ -1050,6 +1086,7 @@ internal fun BasePreferenceFragment.buildEngineSection(section: String?): List<P
     }
     addIf(AudioSubPanel.SECTION_RESAMPLER) {
         if (section == null) preferences.add(audioQualityHeader)
+        preferences.add(resamplerTypePopup)
         preferences.add(resamplerQualityPopup)
         preferences.add(resamplerCutoffPopup)
         preferences.add(ditherToggle)
