@@ -174,6 +174,16 @@ object LibraryPreferences {
         }
     }
 
+    /** Track numbers before titles: TrackNumbers.MODE_OFF / MODE_ALBUMS (default) / MODE_ALL. */
+    const val TRACK_NUMBERS = "track_numbers_in_lists"
+
+    fun getTrackNumbersMode(): Int =
+        SharedPreferences.getSharedPreferences().getInt(TRACK_NUMBERS, 1).coerceIn(0, 2)
+
+    fun setTrackNumbersMode(mode: Int) {
+        SharedPreferences.getSharedPreferences().edit { putInt(TRACK_NUMBERS, mode.coerceIn(0, 2)) }
+    }
+
     /** Let a playlist hold the same song more than once. Off: adding a song already in it does nothing. */
     const val PLAYLIST_ALLOW_DUPLICATES = "playlist_allow_duplicates"
 

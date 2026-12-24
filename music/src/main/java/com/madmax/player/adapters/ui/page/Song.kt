@@ -1,5 +1,7 @@
 package com.madmax.player.adapters.ui.page
 
+import com.madmax.player.core.library.TrackNumbers
+import com.madmax.player.preferences.LibraryPreferences
 import com.madmax.player.R
 import com.madmax.player.core.playback.AlbumShuffle
 import com.madmax.player.databinding.AdapterStyleListBinding
@@ -36,10 +38,16 @@ class Song(val binding: AdapterStyleListBinding) : VerticalListViewHolder(bindin
      */
     fun bind(audio: Audio, showTrackInfo: Boolean = false, totalSongs: Int = 0, showDisc: Boolean = false) {
         binding.apply {
-            title.setTextOrUnknown(audio.getProperTitle())
+            // Poweramp-style "03. Title" (Settings > Library > Track numbers); when the number is
+            // in front of the title, the second detail line doesn't repeat it.
+            val properTitle = audio.getProperTitle()
+            val numbered = TrackNumbers.title(properTitle, audio.trackNumber, audio.discNumber,
+                    LibraryPreferences.getTrackNumbersMode(),
+                    if (showTrackInfo) TrackNumbers.WHERE_ALBUM else TrackNumbers.WHERE_LIST)
+            title.setTextOrUnknown(numbered)
             title.addAudioQualityIcon(audio)
             secondaryDetail.setTextOrUnknown(audio.getProperArtists())
-            if (showTrackInfo && totalSongs > 0) {
+            if (showTrackInfo && totalSongs > 0 && numbered == properTitle) {
                 // trackNumber may be stored as "N/total" by the tag reader, so extract
                 // only the part before the slash to avoid showing "N/total/total".
                 val rawPart = audio.trackNumber?.trim()?.split("/")?.firstOrNull()?.trim() ?: ""

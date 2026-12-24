@@ -3,6 +3,7 @@ package com.madmax.player.extensions.fragments
 import com.madmax.player.R
 import com.madmax.player.core.library.LibraryNames
 import com.madmax.player.core.library.TagEncoding
+import com.madmax.player.core.library.TrackNumbers
 import com.madmax.player.core.playback.AlbumShuffle
 import com.madmax.player.core.playback.ShuffleRandomness
 import com.madmax.player.decorations.toggles.MadMaxSwitch
@@ -98,7 +99,15 @@ internal fun BasePreferenceFragment.libraryMetadataExtraRows(): List<Preference>
         choicePopup(R.string.artist_split_mode, R.string.artist_split_mode_summary, LibraryNames.SPLIT_MODES,
                 { artistSplitLabel(it) },
                 LibraryPreferences::getArtistSplitMode, LibraryPreferences::setArtistSplitMode),
-        tagEncodingRow()
+        tagEncodingRow(),
+        choicePopup(R.string.track_numbers, R.string.track_numbers_summary,
+                intArrayOf(TrackNumbers.MODE_OFF, TrackNumbers.MODE_ALBUMS, TrackNumbers.MODE_ALL),
+                { getString(when (it) {
+                    TrackNumbers.MODE_OFF -> R.string.track_numbers_off
+                    TrackNumbers.MODE_ALL -> R.string.track_numbers_all
+                    else -> R.string.track_numbers_albums
+                }) },
+                LibraryPreferences::getTrackNumbersMode, LibraryPreferences::setTrackNumbersMode)
 )
 
 /** Rescanning when a card or USB drive comes or goes, shown with the scan options. */

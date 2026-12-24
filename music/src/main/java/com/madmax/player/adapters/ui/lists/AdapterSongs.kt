@@ -1,5 +1,7 @@
 package com.madmax.player.adapters.ui.lists
 
+import com.madmax.player.core.library.TrackNumbers
+import com.madmax.player.preferences.LibraryPreferences
 import android.annotation.SuppressLint
 import android.view.LayoutInflater
 import android.view.ViewGroup
@@ -136,7 +138,8 @@ class AdapterSongs(initial: List<Audio>) : FastScrollAdapter<VerticalListViewHol
         }
 
         fun bind(audio: Audio, isLightBind: Boolean) {
-            binding.title.setTextOrUnknown(audio.getProperTitle())
+            binding.title.setTextOrUnknown(TrackNumbers.title(audio.getProperTitle(), audio.trackNumber,
+                    audio.discNumber, LibraryPreferences.getTrackNumbersMode(), TrackNumbers.WHERE_LIST))
             binding.secondaryDetail.setTextOrUnknown(audio.getProperArtists())
             binding.tertiaryDetail.setTextOrUnknown(audio.getProperAlbum())
             binding.title.addAudioQualityIcon(audio)

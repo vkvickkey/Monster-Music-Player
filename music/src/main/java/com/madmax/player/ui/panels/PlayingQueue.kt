@@ -230,7 +230,7 @@ class PlayingQueue : BasePanelFragment() {
             }
         }
 
-        headerBinding.count.text = getString(R.string.x_songs, songs.size)
+        updateCountLabel(songs.size)
         headerBinding.hours.text = songs.sumOf { it.duration }.toDynamicTimeString()
 
         headerBinding.hours.setOnClickListener {
@@ -278,6 +278,17 @@ class PlayingQueue : BasePanelFragment() {
         super.onAudio(audio)
         setDurations()
         adapterPlayingQueue?.updateCurrentPosition(MediaPlaybackManager.getCurrentSongPosition())
+        updateCountLabel(playingQueueViewModel.songs.value.size)
+    }
+
+    /** Poweramp-style "12 / 140": the playing song's place in the queue, or "140 songs". */
+    private fun updateCountLabel(total: Int) {
+        val position = MediaPlaybackManager.getCurrentSongPosition()
+        headerBinding.count.text = if (total > 0 && position in 0 until total) {
+            getString(R.string.queue_position_of, position + 1, total)
+        } else {
+            getString(R.string.x_songs, total)
+        }
     }
 
     private fun setDurations() {

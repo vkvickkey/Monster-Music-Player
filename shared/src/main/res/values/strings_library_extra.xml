@@ -36,4 +36,10 @@
     <string name="scan_on_file_change">Scan When Music Files Change</string>
     <string name="scan_on_file_change_summary">Add new songs and remove deleted ones by themselves a few seconds after files are copied, changed or deleted, and when a song can\'t be found. Works while MadMax or its player is running.</string>
     <string name="rescan_on_storage_change_summary">Update the library when an SD card or USB drive is connected or removed. Scanning large folders can take a while.</string>
+    <string name="track_numbers">Track numbers</string>
+    <string name="track_numbers_summary">Show the track number before song titles, like "03. Title".</string>
+    <string name="track_numbers_off">Off</string>
+    <string name="track_numbers_albums">Album pages and folders</string>
+    <string name="track_numbers_all">Everywhere</string>
+    <string name="queue_position_of">%1$d / %2$d</string>
 </resources>
