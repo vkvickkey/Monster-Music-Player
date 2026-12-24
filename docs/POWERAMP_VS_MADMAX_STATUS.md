@@ -245,3 +245,13 @@ Work in this order. Each step ends with a build, unit tests and the phone checkl
 ### Not planned (not possible or not allowed)
 Bluetooth codec choice, Chromecast in the free build, vendor "Direct HD" hacks, own lock-screen
 player, notification colour on Android 13+, Poweramp skins.
+
+### Step 9 — FxSound presets (built 2026-12-24, not phone-tested)
+- Equalizer > Presets > Import now also reads FxSound `.fac` files: the 10 EQ bands become
+  parametric peaks at FxSound's own frequencies (Q 1.41), and Fidelity / Surround / Ambience /
+  Dynamic Boost / Bass Boost become Clarity / Spatial / Reverb / Volume leveler / Bass enhance.
+  Picking the saved preset later sets the EQ and the effects.
+- The user's own "60 RS" preset is saved once as "FxSound 60 RS", and is the starting sound
+  on a phone where the effects were never changed.
+- MadMax's effects are its own, so the sound is close to FxSound, not identical; tune by ear.
+

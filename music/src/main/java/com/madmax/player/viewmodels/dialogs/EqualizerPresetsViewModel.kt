@@ -1,6 +1,8 @@
 package com.madmax.player.viewmodels.dialogs
 
+import com.madmax.player.core.eq.FxSoundSound
 import com.madmax.player.core.eq.HeadphoneProfileMatcher
+import com.madmax.player.preferences.FxSoundPreferences
 import android.app.Application
 import androidx.lifecycle.viewModelScope
 import com.madmax.player.extensions.viewmodels.WrappedViewModel
@@ -205,6 +207,38 @@ class EqualizerPresetsViewModel(application: Application) : WrappedViewModel(app
         if (preset.isBuiltIn) return     // Protect the factory presets at all costs.
         viewModelScope.launch(Dispatchers.IO) {
             db.equalizerPresetDao().deletePreset(preset)
+            FxSoundPreferences.removeEffectsFor(preset.id)
+        }
+    }
+
+    /**
+     * Saves an FxSound preset: its EQ as a parametric preset (peaks at FxSound's own band
+     * frequencies) and its effects next to it, so choosing it later sets both.
+     */
+    fun saveFxSoundPreset(name: String, sound: FxSoundSound, category: String = EqualizerPreset.CATEGORY_SAVED_PRESETS) {
+        viewModelScope.launch(Dispatchers.IO) {
+            insertFxSound(name.trim(), sound, category)
+        }
+    }
+
+    private suspend fun insertFxSound(name: String, sound: FxSoundSound, category: String) {
+        val color = ThemeManager.accent.primaryAccentColor
+        val bands = sound.bands.map {
+            ParsedBand(gain = it.gainDb, q = it.q, frequencyHz = it.frequencyHz, color = color,
+                    type = ParsedBand.TYPE_PEAKING)
+        }
+        val id = db.equalizerPresetDao().insertPreset(
+                EqualizerPreset.fromPeqBands(name = name, bands = bands, preampDb = 0f, category = category))
+        FxSoundPreferences.setEffectsFor(id, sound)
+    }
+
+    init {
+        // The user's FxSound "60 RS" sound, offered once as a saved preset they can pick or delete.
+        if (FxSoundPreferences.needsSixtyRsPreset()) {
+            FxSoundPreferences.markSixtyRsPresetSaved()
+            viewModelScope.launch(Dispatchers.IO) {
+                insertFxSound("FxSound 60 RS", FxSoundPreferences.sixtyRs(), EqualizerPreset.CATEGORY_SAVED_PRESETS)
+            }
         }
     }
 }

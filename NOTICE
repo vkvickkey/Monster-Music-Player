@@ -36,3 +36,12 @@ coefficients (core/.../dsp/Dither.kt and engine/src/main/jni/dsp/dsp-engine.cpp)
 are taken from SoX's dither effect (src/dither.c, https://sox.sourceforge.net),
 Copyright (c) 2008-9 robs@users.sourceforge.net, licensed under the GNU Lesser
 General Public License version 2.1 or later.
+
+FxSound preset import
+---------------------
+MadMax can read FxSound preset files (.fac). The meaning of the values in those
+files (which number is Fidelity, Surround, Ambience, Dynamic Boost and Bass
+Boost) was taken from FxSound (https://github.com/fxsound2/fxsound-app,
+Copyright (C) 2025 FxSound LLC, GNU Affero General Public License version 3).
+No FxSound code, presets or assets are included; MadMax's own effects are used.
+

@@ -432,3 +432,12 @@ Settings > Library > Scan When Music Files Change on.
 - [ ] Mono on, play a 44.1 kHz song then a 96 kHz song (gapless): no stereo blip at the start of the second song. Same with crossfeed and swap.
 - [ ] Per-output profiles on: headphones with swap on and limiter -1 dB / 300 ms, speaker with swap off: switching outputs switches these too.
 
+## 32. FxSound presets (2026-12-24)
+
+- [ ] Fresh install (or never touched the effects): open Effects: Clarity 50 %, Spatial 30 %, Volume leveler 40 %, Bass enhance 40 % are on, Reverb is light (about 12 %). EQ stays flat.
+- [ ] Equalizer > Presets lists "FxSound 60 RS" once (also after reopening the screen and restarting the app).
+- [ ] Copy an FxSound preset (e.g. from C:\Program Files\FxSound LLC\FxSound\Factsoft) to the phone, Import it: the name dialog shows the preset's name; after saving, tap it: EQ shows 10 parametric peaks at 62.5 Hz ... 13.9 kHz with the file's gains, and the effects change.
+- [ ] Pick an ordinary EQ preset afterwards: the effects stay as they were (only FxSound presets change them).
+- [ ] Delete an imported FxSound preset: it's gone; importing again works.
+- [ ] Compare with FxSound on the PC using the same song and headphones; note which effect is too strong or weak.
+
