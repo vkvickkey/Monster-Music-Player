@@ -14,10 +14,11 @@ class AudioInfoStagesTest {
             outputLatency: Int = 120, connection: String = "", androidResampling: String = "",
             dspRate: Int = outRate, buffers: String = "2x (80 ms, 15360 frames)", latency: Int = 160,
             fileName: String = "", underruns: Int = 0, streamFormat: String = "",
-            tone: String = "Bass 90 Hz, Q: 0.80 (flat)\nTreble 10K, Q: 0.60 (flat)"
+            tone: String = "Bass 90 Hz, Q: 0.80 (flat)\nTreble 10K, Q: 0.60 (flat)",
+            decoder: String = "Android (hardware)"
     ) = AudioPipelineSnapshot(
             trackFormat = "FLAC", bitDepth = 24, sampleRateHz = 88200, bitrateKbps = 2823, channels = 2,
-            decoderName = "Android (hardware)", inputSampleRate = inRate, outputSampleRate = outRate,
+            decoderName = decoder, inputSampleRate = inRate, outputSampleRate = outRate,
             resamplerType = "Software (Native)", resamplerQuality = "MadMax Native Sinc", resamplerCutoffHz = 42000,
             effectiveInputSampleRate = inRate, effectiveOutputSampleRate = outRate,
             dspFormat = "Float32", dspSampleRate = dspRate, activeEqName = null, stereoExpandPercent = 100,
@@ -46,6 +47,13 @@ class AudioInfoStagesTest {
     fun stagesComeInPowerampOrder() {
         assertEquals(listOf("Library", "Track", "Decoder", "Resampler", "DSP", "Output", "Output Device"),
                 AudioInfoStages.build(snapshot()).map { it.title })
+    }
+
+    @Test
+    fun ffmpegDecoderShowsTheFfmpegBadge() {
+        val ffmpeg = stage(AudioInfoStages.build(snapshot(decoder = "MadMax built-in FFmpeg decoder")), "Decoder")
+        assertEquals(StageIcon.FFMPEG, ffmpeg.icon)
+        assertEquals(StageIcon.DECODER, stage(AudioInfoStages.build(snapshot()), "Decoder").icon)
     }
 
     @Test

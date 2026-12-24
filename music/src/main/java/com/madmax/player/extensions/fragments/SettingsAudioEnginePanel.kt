@@ -66,6 +66,18 @@ internal fun BasePreferenceFragment.buildEngineSection(section: String?): List<P
                             childFragmentManager.showAudioPipeline()
                         }
                 ),
+                Preference(
+                        title = R.string.best_sound,
+                        summary = R.string.best_sound_summary,
+                        icon = R.drawable.ic_star_16dp,
+                        type = PreferenceType.NORMAL,
+                        onPreferenceAction = { _, _ ->
+                            val result = com.madmax.player.utils.audio.BestSound.apply(requireContext())
+                            panelRefreshPreferences()
+                            showWarning(listOfNotNull(getString(R.string.best_sound_done), result?.reasons?.joinToString("\n"))
+                                    .joinToString("\n"))
+                        }
+                ),
                 navRow(R.string.crossfade, R.string.pa_menu_fade_summary, R.drawable.ic_join_right, AudioSubPanel.SECTION_FADE),
                 navRow(R.string.replay_gain, R.string.pa_menu_rg_summary, R.drawable.ic_volume_up, AudioSubPanel.SECTION_RG),
                 navRow(R.string.audio_focus, R.string.pa_menu_focus_summary, R.drawable.ic_volume_up, AudioSubPanel.SECTION_FOCUS),

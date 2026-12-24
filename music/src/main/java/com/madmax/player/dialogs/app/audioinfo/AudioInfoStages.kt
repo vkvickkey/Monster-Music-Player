@@ -4,7 +4,7 @@ import com.madmax.player.core.audioinfo.AudioInfoLabels
 import com.madmax.player.engine.model.AudioPipelineSnapshot
 
 /** Icon shown in the left column next to a stage. */
-enum class StageIcon { FILE, LIBRARY, TRACK, DECODER, RESAMPLER, DSP, OUTPUT, SPEAKER, WIRED, BLUETOOTH, USB }
+enum class StageIcon { FILE, LIBRARY, TRACK, DECODER, FFMPEG, RESAMPLER, DSP, OUTPUT, SPEAKER, WIRED, BLUETOOTH, USB }
 
 /** The setting a tappable line opens. */
 enum class Target { NONE, FADE, RG, TONE, RESAMPLER, DVC, OUTPUT, DECODER, VISUALIZER, EQUALIZER }
@@ -93,7 +93,8 @@ object AudioInfoStages {
     }
 
     private fun decoder(s: AudioPipelineSnapshot) =
-        Stage(StageIcon.DECODER, "Decoder", Target.DECODER,
+        Stage(if (s.decoderName.contains("ffmpeg", ignoreCase = true)) StageIcon.FFMPEG else StageIcon.DECODER,
+                "Decoder", Target.DECODER,
                 listOf(Group(null, lines(Line(s.decoderName.ifBlank { NOT_REPORTED }), Line(s.decoderReason)))))
 
     private fun resampler(s: AudioPipelineSnapshot): Stage {

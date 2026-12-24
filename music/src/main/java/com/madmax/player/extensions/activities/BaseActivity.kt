@@ -104,6 +104,8 @@ open class BaseActivity : AppCompatActivity(), SharedPreferences.OnSharedPrefere
         AudioPreferences.migrateDecoderToAutomaticOnce()
         FxSoundPreferences.applyDefaultOnce(isFreshInstall(newBase))
         UserInterfacePreferences.keepOldDefaultsOnce(isFreshInstall(newBase))
+        // Best sound for every track and format: once per install and after a profile update.
+        com.madmax.player.utils.audio.BestSound.applyIfDue(newBase.applicationContext ?: newBase)
         registerSharedPreferenceChangeListener()
         registerEncryptedSharedPreferencesListener()
 

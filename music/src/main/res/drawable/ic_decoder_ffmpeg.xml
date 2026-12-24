@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MadMax's own "FF" badge for the FFmpeg decoder in Audio Info (not FFmpeg's logo artwork). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.6"
+        android:pathData="M5,3h14a2,2 0,0 1,2 2v14a2,2 0,0 1,-2 2h-14a2,2 0,0 1,-2 -2v-14a2,2 0,0 1,2 -2z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M6.5,7h4.5v1.8h-2.7v2.4h2.3v1.7h-2.3v4.1h-1.8z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M13,7h4.5v1.8h-2.7v2.4h2.3v1.7h-2.3v4.1h-1.8z" />
+</vector>

@@ -1,5 +1,7 @@
 package com.madmax.player.ui.panels
 
+import androidx.recyclerview.widget.LinearLayoutManager
+import com.madmax.player.adapters.preference.GenericPreferencesAdapter
 import android.os.Bundle
 import android.util.Log
 import android.view.LayoutInflater
@@ -316,6 +318,16 @@ class Equalizer : MediaFragment() {
         }
     }
 
+    /** Effects tab: the five FxSound-style effects as settings rows. */
+    private fun setupEffectsScreen() {
+        val list = binding.effectsScreen.effectsList
+        list.layoutManager = LinearLayoutManager(requireContext())
+        fun load() {
+            list.adapter = GenericPreferencesAdapter(FxEffectsRows.build { load() })
+        }
+        load()
+    }
+
     fun setupViewFlipper(savedInstanceState: Bundle?) {
         val initialScreen = savedInstanceState?.getInt(SCREEN_STATE_KEY) ?: 0
         binding.viewFlipper.displayedChild = initialScreen
@@ -324,9 +336,11 @@ class Equalizer : MediaFragment() {
                 listOf(
                         Button(iconResId = R.drawable.ic_tune_16dp),
                         Button(iconResId = R.drawable.ic_knob_16dp),
-                        Button(iconResId = R.drawable.ic_speaker_16dp)
+                        Button(iconResId = R.drawable.ic_speaker_16dp),
+                        Button(iconResId = R.drawable.ic_star_16dp)
                 )
         )
+        setupEffectsScreen()
 
         binding.panelGroup.setSelectedIndex(initialScreen, animate = false, notifyListener = false)
         setHeaderTitle(initialScreen)
@@ -973,6 +987,7 @@ class Equalizer : MediaFragment() {
             0 -> getString(R.string.equalizer)
             1 -> getString(R.string.eq_tab_tone)
             2 -> getString(R.string.reverb)
+            3 -> getString(R.string.effects)
             else -> ""
         }
 

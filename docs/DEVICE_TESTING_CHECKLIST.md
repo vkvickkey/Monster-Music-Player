@@ -515,3 +515,14 @@ With Skin = Proxima-inspired, Settings › Appearance shows nine options under S
 - [ ] Home (simple layout): Mixes section on top with Discover and Random Picks; each opens a list of up to 200 songs.
 - [ ] Songs / Albums / Artists rows are gone from home; Settings › Panel visibility › Library turns each back on, and Mixes can be turned off.
 - [ ] Most skipped now shows under Files when turned on.
+
+## 38. FxSound effects tab, best sound, FFmpeg badge (2026-12-24)
+
+- [ ] Equalizer page has a 4th tab (star icon) "Effects": Fidelity, Ambience, 3D Surround, Dynamic Boost, Bass Boost, each with a switch and an Amount slider; changes are heard while playing.
+- [ ] "Use my FxSound 60 RS sound" sets the five effects to 60 RS; "Turn all effects off" switches them all off (EQ stays).
+- [ ] Ambience switch off then on brings back the previous level.
+- [ ] After installing this update, once: Settings › Audio › Decoder shows FFmpeg, Resampler shows SoX at the highest quality, dither and output limiter are on, the 60 RS effects are on.
+- [ ] Settings › Audio › "Apply best sound" (second row) applies the same and shows what it set for the current output.
+- [ ] MP3, M4A (AAC and ALAC), FLAC, OGG, OPUS, WAV all play with Decoder = FFmpeg; Audio Info › Decoder shows "MadMax built-in FFmpeg decoder" and the FF badge.
+- [ ] A format FFmpeg can't decode falls back to Android's decoder and still plays (chip icon in Audio Info).
+- [ ] Settings changed by hand after that stay as set (not reset on the next start).

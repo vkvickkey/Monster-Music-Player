@@ -18,6 +18,7 @@ object FxSoundPreferences {
     private const val EFFECTS_PREFIX = "fxsound_effects_"
     private const val DEFAULT_APPLIED = "fxsound_default_applied"
     private const val SIXTY_RS_SAVED = "fxsound_60rs_saved"
+    private const val AMBIENCE_LAST = "fxsound_ambience_last"
 
     fun setEffectsFor(presetId: Long, sound: FxSoundSound) {
         SharedPreferences.getSharedPreferences().edit { putString(EFFECTS_PREFIX + presetId, sound.encodeEffects()) }
@@ -42,6 +43,29 @@ object FxSoundPreferences {
         EffectsPreferences.setLevelerEnabled(sound.levelerOn)
         EffectsPreferences.setBassEnhanceAmount(sound.bassAmount)
         EffectsPreferences.setBassEnhanceEnabled(sound.bassOn)
+    }
+
+    /** Turns every effect off (Ambience to 0), leaving the EQ as it is. */
+    fun allOff() {
+        EffectsPreferences.setClarityEnabled(false)
+        EffectsPreferences.setSpatialEnabled(false)
+        setAmbienceOn(false)
+        EffectsPreferences.setLevelerEnabled(false)
+        EffectsPreferences.setBassEnhanceEnabled(false)
+    }
+
+    /** Ambience is the reverb mix; "on" brings back the last level used (25 % the first time). */
+    fun isAmbienceOn(): Boolean = EqualizerPreferences.getReverbMix() > 0f
+
+    fun setAmbienceOn(on: Boolean) {
+        val prefs = SharedPreferences.getSharedPreferences()
+        val mix = EqualizerPreferences.getReverbMix()
+        if (on) {
+            if (mix <= 0f) EqualizerPreferences.setReverbMix(prefs.getFloat(AMBIENCE_LAST, FxSoundPreset.REVERB_AT_FULL_AMBIENCE).coerceIn(0.01f, 1f))
+        } else if (mix > 0f) {
+            prefs.edit { putFloat(AMBIENCE_LAST, mix) }
+            EqualizerPreferences.setReverbMix(0f)
+        }
     }
 
     /** The user's "60 RS" FxSound preset, as MadMax settings. */

@@ -634,6 +634,7 @@ class AudioPipelineDialog : MediaBottomDialogFragment() {
         StageIcon.LIBRARY -> R.drawable.ic_library
         StageIcon.TRACK -> R.drawable.ic_audio_file
         StageIcon.DECODER -> R.drawable.ic_memory
+        StageIcon.FFMPEG -> R.drawable.ic_decoder_ffmpeg
         StageIcon.RESAMPLER -> R.drawable.ic_swap
         StageIcon.DSP -> R.drawable.ic_graphic_eq
         StageIcon.OUTPUT -> R.drawable.ic_waves

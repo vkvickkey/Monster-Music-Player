@@ -69,6 +69,10 @@
             android:id="@+id/reverb_screen"
             layout="@layout/screen_reverb" />
 
+        <include
+            android:id="@+id/effects_screen"
+            layout="@layout/screen_effects" />
+
     </com.madmax.player.decorations.views.MadMaxViewFlipper>
 
 </com.madmax.player.decorations.padding.PaddingAwareLinearLayout>
