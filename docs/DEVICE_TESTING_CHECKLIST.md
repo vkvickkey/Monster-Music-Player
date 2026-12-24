@@ -358,4 +358,5 @@ Open Audio Info (player menu, or Settings > Audio > Audio Info) while a song pla
 - [ ] Nothing else changed: notification, seek, gapless, crossfade still work on AudioTrack output (the AudioTrack listener was changed).
 - [ ] A WMA, Musepack (.mpc) or APE file: Decoder says "MadMax built-in FFmpeg decoder" and "FFmpeg decodes this format while reading the file"; MPC says Lossy, APE Lossless, WMA no line.
 - [ ] Internet radio: no File stage, and no extra data use from opening Audio Info.
+- [ ] With a phone connected, run `gradlew :repository:connectedDebugAndroidTest`: `AudioParcelTest` passes (a song keeps its size, path and ReplayGain after being passed between app parts).
 
