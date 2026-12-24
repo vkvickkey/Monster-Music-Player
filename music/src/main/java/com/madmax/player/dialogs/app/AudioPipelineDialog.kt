@@ -608,6 +608,21 @@ class AudioPipelineDialog : MediaBottomDialogFragment() {
         Target.OUTPUT -> openSection(AudioSubPanel.SECTION_OUTPUT)
         Target.DECODER -> openSection(AudioSubPanel.SECTION_DECODER)
         Target.VISUALIZER -> openSection(AudioSubPanel.SECTION_VISUALIZER)
+        Target.APPLY_BEST -> applyBestSound()
+    }
+
+    /** "Tap here to apply best sound" in the Best sound step. */
+    private fun applyBestSound() {
+        com.madmax.player.utils.audio.BestSound.apply(requireContext())
+        Toast.makeText(requireContext(), R.string.best_sound_done, Toast.LENGTH_SHORT).show()
+        AudioPipelineManager.snapshotFlow.value?.let { s ->
+            bindSnapshot(s.copy(bestSound = com.madmax.player.core.audioinfo.BestSoundCheck.State(
+                    decoder = com.madmax.player.preferences.AudioPreferences.getAudioDecoder(),
+                    resamplerType = com.madmax.player.preferences.AudioPreferences.getResamplerType(),
+                    resamplerQuality = com.madmax.player.preferences.AudioPreferences.getResamplerQuality(),
+                    dither = com.madmax.player.preferences.AudioPreferences.isDitherEnabled(),
+                    limiter = com.madmax.player.preferences.AudioPreferences.isOutputLimiterEnabled())))
+        }
     }
 
     /** Puts every stage, plus the two scores, on the clipboard as plain text. */
@@ -635,6 +650,7 @@ class AudioPipelineDialog : MediaBottomDialogFragment() {
         StageIcon.TRACK -> R.drawable.ic_audio_file
         StageIcon.DECODER -> R.drawable.ic_memory
         StageIcon.FFMPEG -> R.drawable.ic_decoder_ffmpeg
+        StageIcon.BEST -> R.drawable.ic_star_16dp
         StageIcon.RESAMPLER -> R.drawable.ic_swap
         StageIcon.DSP -> R.drawable.ic_graphic_eq
         StageIcon.OUTPUT -> R.drawable.ic_waves

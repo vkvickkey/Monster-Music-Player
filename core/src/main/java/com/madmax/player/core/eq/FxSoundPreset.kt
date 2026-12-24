@@ -38,6 +38,32 @@ data class FxSoundPreset(
          */
         const val BAND_Q = 1.41f
 
+        /** Q for FxSound's 15-band EQ: its bands sit 2/3 octave apart, and a 2/3-octave peak has Q 2.15. */
+        const val BAND_Q_15 = 2.15f
+
+        /** FxSound shows each effect as 0..10 on screen; the preset stores 0..127. */
+        fun fromScreen(value: Int): Int = (value.coerceIn(0, 10) * MAX_VALUE / 10f).roundToInt()
+
+        /**
+         * The user's own FxSound settings from their PC (preset "General"), read off its screen:
+         * Clarity 4, Ambience 0, Surround 2, Dynamic Boost 5, Bass Boost 5, and the 15-band EQ.
+         * The screen rounds to whole dB, so bands shown as "+0" / "-0" are taken as 0 dB.
+         * MadMax's default sound; numbers only, nothing from FxSound itself.
+         */
+        val MY_PC_GENERAL: FxSoundPreset = FxSoundPreset(
+                name = "General (my PC)",
+                fidelity = fromScreen(4), surround = fromScreen(2), ambience = 0,
+                dynamicBoost = fromScreen(5), bassBoost = fromScreen(5),
+                fidelityOn = true, surroundOn = true, ambienceOn = false,
+                dynamicBoostOn = true, bassBoostOn = true,
+                eqOn = true,
+                bands = listOf(
+                        25f to 0f, 40f to 0f, 63f to 0f, 100f to 1f, 160f to 2f,
+                        250f to 2f, 400f to 0f, 630f to 0f, 1000f to -1f, 1600f to 0f,
+                        2500f to 0f, 4000f to -1f, 6300f to -2f, 10000f to -1f, 16000f to 0f
+                )
+        )
+
         /** Ambience 100 % becomes this much reverb (wet share). Full FxSound ambience is a room, not a hall. */
         const val REVERB_AT_FULL_AMBIENCE = 0.25f
 
@@ -144,7 +170,8 @@ data class FxSoundPreset(
                 bassAmount = percent(p.bassBoost),
                 eqOn = p.eqOn,
                 bands = p.bands.map { (hz, db) ->
-                    FxSoundSound.Band(hz, db.coerceIn(-MAX_GAIN_DB, MAX_GAIN_DB), BAND_Q)
+                    FxSoundSound.Band(hz, db.coerceIn(-MAX_GAIN_DB, MAX_GAIN_DB),
+                            if (p.bands.size >= 15) BAND_Q_15 else BAND_Q)
                 }
         )
 
@@ -184,6 +211,14 @@ data class FxSoundSound(
 
     /** False when every EQ band is at 0 dB (the EQ would change nothing). */
     val eqChangesSound: Boolean get() = eqOn && bands.any { it.gainDb != 0f }
+
+    /**
+     * The EQ as MadMax's parametric-band text ("gain:q:frequency:color:type" joined by "|",
+     * type 0 = peaking), the same text saved presets and the EQ screen use.
+     */
+    fun toPeqRaw(color: Int): String = bands.joinToString("|") {
+        String.format(java.util.Locale.US, "%.2f:%.2f:%.2f:%d:%d", it.gainDb, it.q, it.frequencyHz, color, 0)
+    }
 
     /** The effect part (not the EQ) as one line, stored next to a saved preset. */
     fun encodeEffects(): String = listOf(

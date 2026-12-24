@@ -92,7 +92,7 @@ object UserInterfacePreferences {
 
     fun getHomeInterface(): Int {
         return getSharedPreferences()
-            .getInt(HOME_INTERFACE, HOME_INTERFACE_PLAYER)
+            .getInt(HOME_INTERFACE, HOME_INTERFACE_DASHBOARD)
     }
 
     fun setHomeInterface(value: Int) {
@@ -369,6 +369,17 @@ object UserInterfacePreferences {
     }
 
     private const val OLD_DEFAULTS_KEPT = "ui_old_defaults_kept"
+    private const val DASHBOARD_HOME_SET = "ui_dashboard_home_set"
+
+    /** Dashboard (with Mixes) became the home; set it once on every install. Later picks stay. */
+    fun useDashboardHomeOnce() {
+        val prefs = getSharedPreferences()
+        if (prefs.getBoolean(DASHBOARD_HOME_SET, false)) return
+        prefs.edit {
+            putInt(HOME_INTERFACE, HOME_INTERFACE_DASHBOARD)
+            putBoolean(DASHBOARD_HOME_SET, true)
+        }
+    }
 
     /**
      * The defaults became Player home + Full Art player. Someone upgrading who never chose

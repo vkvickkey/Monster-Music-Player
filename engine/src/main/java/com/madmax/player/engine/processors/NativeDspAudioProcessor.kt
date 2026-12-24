@@ -1048,11 +1048,12 @@ class NativeDspAudioProcessor(
 
     /**
      * Names of the processing stages that currently change the signal, for Audio Info's chain
-     * view and fidelity score. Empty while bypassed for bit-perfect or direct output. Mirrors
+     * view and the scores. Empty only while bypassed for bit-perfect: on the direct outputs
+     * (USB DAC, AAudio, Oboe/OpenSL) the same chain runs through [processInPlace]. Mirrors
      * the native engine: the band EQ follows [eqEnabled]; tone and effects run independently.
      */
     fun activeEffectNames(): List<String> {
-        if (isBypassedForBitPerfect || isBypassedForDirectOutput) return emptyList()
+        if (isBypassedForBitPerfect) return emptyList()
         return buildList {
             if (preampLinearGain != 1f) add("Preamp")
             if (eqEnabled && (bandGains.any { it != 0f } || peqGains.any { it != 0f })) add("EQ")
@@ -1070,7 +1071,8 @@ class NativeDspAudioProcessor(
             if (channelSwap) add("L/R swapped")
             if (monoOutput) add("Mono")
             if (limiterEnabled) add("Limiter")
-            if (ditherEnabled) add("Dither")
+            // processInPlace turns dither off for the direct outputs (they take float).
+            if (ditherEnabled && !isBypassedForDirectOutput) add("Dither")
         }
     }
 

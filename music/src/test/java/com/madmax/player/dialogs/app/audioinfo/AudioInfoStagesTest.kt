@@ -1,5 +1,6 @@
 package com.madmax.player.dialogs.app.audioinfo
 
+import com.madmax.player.core.audioinfo.BestSoundCheck
 import com.madmax.player.engine.model.AudioPipelineSnapshot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -15,7 +16,8 @@ class AudioInfoStagesTest {
             dspRate: Int = outRate, buffers: String = "2x (80 ms, 15360 frames)", latency: Int = 160,
             fileName: String = "", underruns: Int = 0, streamFormat: String = "",
             tone: String = "Bass 90 Hz, Q: 0.80 (flat)\nTreble 10K, Q: 0.60 (flat)",
-            decoder: String = "Android (hardware)"
+            decoder: String = "Android (hardware)",
+            best: BestSoundCheck.State? = null
     ) = AudioPipelineSnapshot(
             trackFormat = "FLAC", bitDepth = 24, sampleRateHz = 88200, bitrateKbps = 2823, channels = 2,
             decoderName = decoder, inputSampleRate = inRate, outputSampleRate = outRate,
@@ -38,7 +40,7 @@ class AudioInfoStagesTest {
             durationLabel = "4:12", compression = "Lossless", replayGainTagsLabel = "Track -7.20 dB",
             artworkLabel = "Embedded", lyricsLabel = "Not found",
             decoderReason = "Automatic: Android has a decoder for this format", underruns = underruns,
-            streamFormatLabel = streamFormat)
+            streamFormatLabel = streamFormat, bestSound = best)
 
     private fun stage(s: List<Stage>, title: String) = s.first { it.title == title }
     private fun headings(st: Stage) = st.groups.map { it.heading }
@@ -54,6 +56,19 @@ class AudioInfoStagesTest {
         val ffmpeg = stage(AudioInfoStages.build(snapshot(decoder = "MadMax built-in FFmpeg decoder")), "Decoder")
         assertEquals(StageIcon.FFMPEG, ffmpeg.icon)
         assertEquals(StageIcon.DECODER, stage(AudioInfoStages.build(snapshot()), "Decoder").icon)
+    }
+
+    @Test
+    fun bestSoundStepComesLastAndOffersToApply() {
+        val notBest = BestSoundCheck.State(decoder = 2, resamplerType = 0, resamplerQuality = 64, dither = false, limiter = true)
+        val st = AudioInfoStages.build(snapshot(best = notBest))
+        assertEquals("Best sound", st.last().title)
+        val lines = st.last().groups.single().lines
+        assertEquals(Target.DECODER, lines[0].target)
+        assertEquals(Target.APPLY_BEST, lines.last().target)
+
+        val best = BestSoundCheck.State(decoder = 1, resamplerType = 1, resamplerQuality = 128, dither = true, limiter = true)
+        assertEquals(Target.NONE, AudioInfoStages.build(snapshot(best = best)).last().groups.single().lines.last().target)
     }
 
     @Test

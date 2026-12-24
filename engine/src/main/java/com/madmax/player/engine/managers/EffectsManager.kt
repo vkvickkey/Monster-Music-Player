@@ -77,14 +77,14 @@ object EffectsManager {
             EffectsPreferences.LEVELER_AMOUNT,
             EffectsPreferences.LEVELER_TARGET -> pushLeveler()
 
-            // A null key means the preferences were cleared; reload everything.
-            null -> pushAll()
+            // The master switch and a cleared file both reload everything.
+            EffectsPreferences.FX_ON, null -> pushAll()
         }
     }
 
     private fun pushSpatial() {
         processor?.setSpatial(
-                EffectsPreferences.isSpatialEnabled(),
+                EffectsPreferences.isFxOn() && EffectsPreferences.isSpatialEnabled(),
                 EffectsPreferences.getSpatialAmount() / 100f,
                 EffectsPreferences.getSpatialRoomSize() / 100f
         )
@@ -92,7 +92,7 @@ object EffectsManager {
 
     private fun pushBassEnhance() {
         processor?.setBassEnhance(
-                EffectsPreferences.isBassEnhanceEnabled(),
+                EffectsPreferences.isFxOn() && EffectsPreferences.isBassEnhanceEnabled(),
                 EffectsPreferences.getBassEnhanceAmount() / 100f,
                 EffectsPreferences.getBassEnhanceCutoff().toFloat()
         )
@@ -100,7 +100,7 @@ object EffectsManager {
 
     private fun pushClarity() {
         processor?.setClarity(
-                EffectsPreferences.isClarityEnabled(),
+                EffectsPreferences.isFxOn() && EffectsPreferences.isClarityEnabled(),
                 EffectsPreferences.getClarityAmount() / 100f
         )
     }
@@ -114,7 +114,7 @@ object EffectsManager {
 
     private fun pushLeveler() {
         processor?.setLeveler(
-                EffectsPreferences.isLevelerEnabled(),
+                EffectsPreferences.isFxOn() && EffectsPreferences.isLevelerEnabled(),
                 EffectsPreferences.getLevelerAmount() / 100f,
                 EffectsPreferences.getLevelerTarget().toFloat()
         )

@@ -12,6 +12,16 @@ class DspScoreTest {
             systemEffects = false)
 
     @Test
+    fun soundEffectsRaiseTheScore() {
+        val one = DspScore.evaluate(none.copy(effects = listOf("Clarity")))
+        val four = DspScore.evaluate(none.copy(effects = listOf("Clarity", "Spatial", "Leveler", "Bass")))
+        assertTrue(one > 0)
+        assertTrue(four > one)
+        // Stages counted elsewhere (EQ, limiter, dither ...) are not counted twice.
+        assertEquals(0, DspScore.evaluate(none.copy(effects = listOf("EQ", "Dither"))))
+    }
+
+    @Test
     fun noProcessingScoresZero() {
         assertEquals(0, DspScore.evaluate(none))
     }

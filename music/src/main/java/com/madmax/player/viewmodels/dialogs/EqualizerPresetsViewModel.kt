@@ -240,11 +240,18 @@ class EqualizerPresetsViewModel(application: Application) : WrappedViewModel(app
         // The user's FxSound "60 RS" sound, offered once as a saved preset they can pick or delete.
         // Marked only after the row is in, so leaving the screen at once can't lose it; the
         // in-process flag stops a second screen from adding it while the first insert runs.
-        if (FxSoundPreferences.needsSixtyRsPreset() && sixtyRsInsertStarted.compareAndSet(false, true)) {
+        if ((FxSoundPreferences.needsSixtyRsPreset() || FxSoundPreferences.needsMyPcPreset()) &&
+                sixtyRsInsertStarted.compareAndSet(false, true)) {
             viewModelScope.launch(Dispatchers.IO) {
                 try {
-                    insertFxSound("FxSound 60 RS", FxSoundPreferences.sixtyRs(), EqualizerPreset.CATEGORY_SAVED_PRESETS)
-                    FxSoundPreferences.markSixtyRsPresetSaved()
+                    if (FxSoundPreferences.needsSixtyRsPreset()) {
+                        insertFxSound("FxSound 60 RS", FxSoundPreferences.sixtyRs(), EqualizerPreset.CATEGORY_SAVED_PRESETS)
+                        FxSoundPreferences.markSixtyRsPresetSaved()
+                    }
+                    if (FxSoundPreferences.needsMyPcPreset()) {
+                        insertFxSound("FxSound General (my PC)", FxSoundPreferences.myPcGeneral(), EqualizerPreset.CATEGORY_SAVED_PRESETS)
+                        FxSoundPreferences.markMyPcPresetSaved()
+                    }
                 } finally {
                     sixtyRsInsertStarted.set(false)
                 }

@@ -77,6 +77,7 @@ import com.madmax.player.manager.SharedPreferences.initRegisterSharedPreferenceC
 import com.madmax.player.manager.SharedPreferences.unregisterSharedPreferenceChangeListener
 import com.madmax.player.preferences.AppearancePreferences
 import com.madmax.player.preferences.AudioPreferences
+import com.madmax.player.preferences.EffectsPreferences
 import com.madmax.player.preferences.EqualizerPreferences
 import com.madmax.player.core.audioinfo.AudioInfoLabels
 import com.madmax.player.core.audioinfo.DspScore
@@ -362,7 +363,7 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 audioProcessorManager.applyEqualizerState()
                 // Reverb is applied after all tone-shaping so it adds only spatial depth.
                 audioProcessorManager.applyReverb(
-                        EqualizerPreferences.getReverbMix(),
+                        ambienceMix(),
                         EqualizerPreferences.getReverbDecay(),
                         EqualizerPreferences.getReverbDamp(),
                         EqualizerPreferences.getReverbSize()
@@ -1732,8 +1733,9 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
             EqualizerPreferences.REVERB_MIX,
             EqualizerPreferences.REVERB_DECAY,
             EqualizerPreferences.REVERB_DAMP,
-            EqualizerPreferences.REVERB_SIZE -> {
-                val mix = EqualizerPreferences.getReverbMix()
+            EqualizerPreferences.REVERB_SIZE,
+            EffectsPreferences.FX_ON -> {
+                val mix = ambienceMix()
                 val decay = EqualizerPreferences.getReverbDecay()
                 val damp = EqualizerPreferences.getReverbDamp()
                 val size = EqualizerPreferences.getReverbSize()
@@ -1957,7 +1959,7 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
 
         // Decoder info
         val decoderLabel = when {
-            currentDecoderName.contains("ffmpeg", ignoreCase = true) -> "MadMax Native FFmpeg Decoder"
+            currentDecoderName.contains("ffmpeg", ignoreCase = true) -> "MadMax Native FFmpeg Decoder ($currentDecoderName)"
             currentDecoderName.contains("c2.", ignoreCase = true) -> currentDecoderName
             currentDecoderName != "Unknown" -> currentDecoderName
             AudioPreferences.getAudioDecoder() == AudioPreferences.FFMPEG -> "MadMax Native FFmpeg Decoder (pending)"
@@ -2176,7 +2178,8 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 resampling = swResampling,
                 replayGainDb = appliedRgDb,
                 dvcActive = dvcActive,
-                systemEffects = systemFx))
+                systemEffects = systemFx,
+                effects = audioProcessorManager.nativeDspProcessor.activeEffectNames()))
 
         val snapshot = AudioPipelineSnapshot(
                 trackFormat = trackFormat,
@@ -2241,7 +2244,8 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 eqBandsLabel = if (parametric) "" else AudioInfoLabels.eqBands(
                         graphicCount, graphicFreqs.first(), graphicFreqs.last(), GraphicEqLayout.qFor(graphicCount)),
                 eqStateLabel = AudioInfoLabels.eqState(eqOn, activeEqName),
-                effectsLabel = AudioInfoLabels.effects(limiterOn, stereoExpandPercent, EqualizerPreferences.getBalance()),
+                effectsLabel = AudioInfoLabels.effects(limiterOn, stereoExpandPercent, EqualizerPreferences.getBalance(),
+                        soundEffectLabels()),
                 toneLabel = AudioInfoLabels.tone(
                         bassDb, EqualizerPreferences.getBassFreqHz(), EqualizerPreferences.getBassQ(),
                         trebleDb, EqualizerPreferences.getTrebleFreqHz(), EqualizerPreferences.getTrebleQ()),
@@ -2309,6 +2313,12 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 decoderReason = AudioInfoLabels.decoderReason(
                         AudioPreferences.getAudioDecoder(), decoderLabel, ffmpegFallbackActive, ffmpegReader),
                 underruns = sinkStats?.underruns ?: -1,
+                bestSound = com.madmax.player.core.audioinfo.BestSoundCheck.State(
+                        decoder = AudioPreferences.getAudioDecoder(),
+                        resamplerType = AudioPreferences.getResamplerType(),
+                        resamplerQuality = AudioPreferences.getResamplerQuality(),
+                        dither = AudioPreferences.isDitherEnabled(),
+                        limiter = AudioPreferences.isOutputLimiterEnabled()),
                 streamFormatLabel = sinkStats?.let {
                     OutputPcmFormat.streamLabel(it.streamBits, AudioPreferences.getOutputPcmFormat())
                 }.orEmpty()
@@ -2856,5 +2866,19 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
         const val COMMAND_TOGGLE_SHUFFLE = "com.madmax.player.TOGGLE_SHUFFLE"
         const val COMMAND_SEEK_BACK = "com.madmax.player.SEEK_BACK"
         const val COMMAND_SEEK_FORWARD = "com.madmax.player.SEEK_FORWARD"
+    }
+
+    /** Reverb (Ambience) mix, silenced while the FxSound master switch is off. */
+    private fun ambienceMix(): Float = if (EffectsPreferences.isFxOn()) EqualizerPreferences.getReverbMix() else 0f
+
+    /** The FxSound-style effects that are on, for Audio Info's DSP step ("Fidelity 40%"). */
+    private fun soundEffectLabels(): List<String> = buildList {
+        if (!EffectsPreferences.isFxOn()) return@buildList
+        if (EffectsPreferences.isClarityEnabled()) add("Fidelity ${EffectsPreferences.getClarityAmount()}%")
+        val ambience = (EqualizerPreferences.getReverbMix() * 100f).roundToInt()
+        if (ambience > 0) add("Ambience $ambience%")
+        if (EffectsPreferences.isSpatialEnabled()) add("3D Surround ${EffectsPreferences.getSpatialAmount()}%")
+        if (EffectsPreferences.isLevelerEnabled()) add("Dynamic Boost ${EffectsPreferences.getLevelerAmount()}%")
+        if (EffectsPreferences.isBassEnhanceEnabled()) add("Bass Boost ${EffectsPreferences.getBassEnhanceAmount()}%")
     }
 }

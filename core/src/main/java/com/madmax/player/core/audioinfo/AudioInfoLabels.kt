@@ -42,8 +42,9 @@ object AudioInfoLabels {
     }
 
     /** `Limiter, Stereo Expand (40%), Balance (0%)`; balance is -1..1. */
-    fun effects(limiter: Boolean, stereoWidthPercent: Int, balance: Float): String {
-        val parts = mutableListOf<String>()
+    /** [sound]: the FxSound-style effects that are on, already labelled ("Fidelity 40%"). */
+    fun effects(limiter: Boolean, stereoWidthPercent: Int, balance: Float, sound: List<String> = emptyList()): String {
+        val parts = sound.toMutableList()
         if (limiter) parts += "Limiter"
         if (stereoWidthPercent != 100) parts += "Stereo Expand ($stereoWidthPercent%)"
         parts += "Balance (${(balance * 100).roundToInt()}%)"
@@ -119,12 +120,21 @@ object AudioInfoLabels {
             n.contains("pending", ignoreCase = true) ->
                 if (n.contains("ffmpeg", ignoreCase = true)) "Waiting for the FFmpeg decoder"
                 else "Waiting for the Android decoder"
-            n.contains("ffmpeg", ignoreCase = true) -> "MadMax built-in FFmpeg decoder"
+            n.contains("ffmpeg", ignoreCase = true) -> ffmpegDecoder(n)
             n.startsWith("c2.android.") || n.startsWith("OMX.google.") -> "Android software decoder ($n)"
             // Could be hardware or the maker's own software codec; the name alone can't tell.
             n.startsWith("c2.") || n.startsWith("OMX.") -> "Phone maker's decoder ($n)"
             else -> n
         }
+    }
+
+    private val FFMPEG_NAME = Regex("""ffmpeg([^\s()-]*)-([A-Za-z0-9_]+)""")
+
+    /** "MadMax built-in FFmpeg 6.0 decoder (flac)" from Media3's "ffmpeg6.0-flac"; plain when no codec. */
+    private fun ffmpegDecoder(n: String): String {
+        val m = FFMPEG_NAME.find(n) ?: return "MadMax built-in FFmpeg decoder"
+        val version = m.groupValues[1].trim().takeIf { it.isNotEmpty() }?.let { " $it" } ?: ""
+        return "MadMax built-in FFmpeg$version decoder (${m.groupValues[2]})"
     }
 
     /** "34.2 MB", "879 KB", "1.25 GB" (1024-based, like Android's file manager); null when unknown. */

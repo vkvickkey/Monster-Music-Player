@@ -20,7 +20,7 @@
         app:appFontStyle="bold"
         app:drawableTintStyle="accent"
         app:layout_constraintBottom_toTopOf="@+id/artist_name"
-        app:layout_constraintEnd_toStartOf="@+id/badges_container"
+        app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintVertical_chainStyle="packed"
@@ -30,10 +30,13 @@
         android:id="@+id/badges_container"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
         android:orientation="horizontal"
-        app:layout_constraintBottom_toBottomOf="@+id/track_name"
+        app:layout_constraintBottom_toTopOf="@+id/divider"
+        app:layout_constraintHorizontal_bias="0"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="@+id/track_name">
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/album_duration">
 
         <!-- Lights up when this result includes timestamped LRC lyrics -->
         <com.madmax.player.decorations.highlight.HighlightTextView
@@ -107,7 +110,7 @@
         android:textSize="@dimen/desc_text_size"
         app:appFontStyle="regular"
         app:drawableTintStyle="accent"
-        app:layout_constraintBottom_toTopOf="@+id/divider"
+        app:layout_constraintBottom_toTopOf="@+id/badges_container"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/artist_name"
@@ -119,7 +122,7 @@
         android:layout_height="1px"
         android:layout_marginVertical="@dimen/padding_5"
         app:layout_constraintBottom_toTopOf="@id/lyrics_preview"
-        app:layout_constraintTop_toBottomOf="@+id/album_duration" />
+        app:layout_constraintTop_toBottomOf="@+id/badges_container" />
 
     <com.madmax.player.decorations.typeface.TypeFaceTextView
         android:id="@+id/lyrics_preview"

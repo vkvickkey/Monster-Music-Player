@@ -22,8 +22,13 @@ object DspScore {
             val resampling: Boolean,
             val replayGainDb: Float,
             val dvcActive: Boolean,
-            val systemEffects: Boolean
+            val systemEffects: Boolean,
+            /** Active stage names from the DSP engine (Clarity, Spatial, Leveler, Bass, ...). */
+            val effects: List<String> = emptyList()
     )
+
+    /** Sound effects not already weighed by the fields above. */
+    private val SOUND_EFFECTS = setOf("Clarity", "Spatial", "Leveler", "Bass", "Loudness", "Reverb", "Crossfeed", "Saturation")
 
     private const val FLAT = 0.05f
 
@@ -39,6 +44,7 @@ object DspScore {
         if (abs(i.replayGainDb) >= FLAT) score += 5f
         if (i.dvcActive) score += 3f
         if (i.systemEffects) score += 15f
+        score += min(32f, 8f * i.effects.count { it in SOUND_EFFECTS })
         return score.roundToInt().coerceIn(0, 100)
     }
 }

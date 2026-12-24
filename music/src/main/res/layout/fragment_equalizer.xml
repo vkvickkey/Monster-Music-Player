@@ -24,7 +24,11 @@
             app:layout_constraintEnd_toStartOf="@+id/audio_info_btn"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent"
-            app:textColorStyle="primary" />
+            app:textColorStyle="primary"
+            android:maxLines="1"
+            app:autoSizeTextType="uniform"
+            app:autoSizeMinTextSize="20sp"
+            app:autoSizeMaxTextSize="36sp" />
 
         <com.madmax.player.decorations.ripple.DynamicRippleImageButton
             android:id="@+id/audio_info_btn"

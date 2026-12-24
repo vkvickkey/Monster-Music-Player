@@ -23,6 +23,9 @@ object FxEffectsRows {
 
     /** [refresh] redraws all rows after a change that touches several of them. */
     fun build(refresh: () -> Unit): List<Preference> = listOf(
+            // Master switch: off silences every effect at once; their settings stay for "on".
+            switchRow(R.string.fx_master, R.string.fx_master_summary, R.drawable.ic_star_16dp,
+                    EffectsPreferences::isFxOn, EffectsPreferences::setFxOn),
             Preference(type = PreferenceType.SUB_HEADER, title = R.string.fx_effects_header),
             switchRow(R.string.fx_fidelity, R.string.fx_fidelity_summary, R.drawable.ic_graphic_eq,
                     EffectsPreferences::isClarityEnabled, EffectsPreferences::setClarityEnabled),
@@ -41,6 +44,10 @@ object FxEffectsRows {
                     EffectsPreferences::isBassEnhanceEnabled, EffectsPreferences::setBassEnhanceEnabled),
             amountRow(R.drawable.ic_speaker, EffectsPreferences::getBassEnhanceAmount, EffectsPreferences::setBassEnhanceAmount),
             Preference(type = PreferenceType.SUB_HEADER, title = R.string.presets),
+            actionRow(R.string.fx_use_my_pc, R.string.fx_use_my_pc_summary, R.drawable.ic_star_16dp) {
+                FxSoundPreferences.applySound(FxSoundPreferences.myPcGeneral())
+                refresh()
+            },
             actionRow(R.string.fx_use_60rs, R.string.fx_use_60rs_summary, R.drawable.ic_star_16dp) {
                 FxSoundPreferences.applyEffects(FxSoundPreferences.sixtyRs())
                 refresh()

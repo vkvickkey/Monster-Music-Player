@@ -526,3 +526,21 @@ With Skin = Proxima-inspired, Settings › Appearance shows nine options under S
 - [ ] MP3, M4A (AAC and ALAC), FLAC, OGG, OPUS, WAV all play with Decoder = FFmpeg; Audio Info › Decoder shows "MadMax built-in FFmpeg decoder" and the FF badge.
 - [ ] A format FFmpeg can't decode falls back to Android's decoder and still plays (chip icon in Audio Info).
 - [ ] Settings changed by hand after that stay as set (not reset on the next start).
+
+## 39. FFmpeg codec name, Best sound step, Dashboard home, small APK (2026-12-24)
+
+- [ ] Audio Info › Decoder reads "MadMax built-in FFmpeg <version> decoder (<codec>)", e.g. (flac), (mp3float), (aac), with the FF badge, for MP3, M4A, FLAC.
+- [ ] Audio Info ends with "Best sound": decoder, resampler, dither, limiter each ✓ or "(best: …)"; tapping a line opens its settings.
+- [ ] When something isn't best, "Tap here to apply best sound" applies it, shows "Best sound applied" and the lines turn ✓.
+- [ ] After this update the app opens on the Dashboard (Mixes at the top); Settings › User interface › Home can still change it and the choice stays.
+- [ ] The small release APK (arm64, minified) installs over the debug one and plays, scans, shows lyrics/art, EQ, Audio Info, FFmpeg formats (APE, WavPack, DSD) without crashing.
+
+## 40. FxSound switch, PC "General" sound as default, effects in Audio Info (2026-12-24)
+
+- [ ] After this update (once): Equalizer › Effects shows Fidelity 40 %, Surround 20 %, Dynamic Boost 50 %, Bass Boost 50 %, Ambience off; the EQ is parametric with 15 bands (+1 at 100 Hz, +2 at 160/250 Hz, −1 at 1 k, −1 at 4 k, −2 at 6.3 k, −1 at 10 k).
+- [ ] Effects tab › "FxSound" switch: off makes every effect (and Ambience) stop at once while playing; on brings back the same settings.
+- [ ] Effects tab › "Use my PC FxSound sound (General)" sets the five effects and the 15-band EQ again after changing them.
+- [ ] Equalizer › Presets lists "FxSound General (my PC)" once; picking it gives the same sound and turns the FxSound switch on.
+- [ ] Audio Info on Oboe/OpenSL and USB outputs: the DSP step's Effects line lists "Fidelity 40%, 3D Surround 20%, Dynamic Boost 50%, Bass Boost 50%" (none while the switch is off).
+- [ ] The DSP number rises with effects on (about 40+ with the default sound) and falls toward 0 with the switch off and EQ off; both numbers show their one-line caption.
+- [ ] Fidelity on Bluetooth stays lower (Bluetooth −25); on wired headphones with effects off it is higher.

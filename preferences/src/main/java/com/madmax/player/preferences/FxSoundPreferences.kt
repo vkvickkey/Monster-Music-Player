@@ -32,8 +32,12 @@ object FxSoundPreferences {
         SharedPreferences.getSharedPreferences().edit { remove(EFFECTS_PREFIX + presetId) }
     }
 
-    /** Writes the effect part of [sound] (clarity, spatial, reverb, leveler, bass); the engine follows. */
+    /**
+     * Writes the effect part of [sound] (clarity, spatial, reverb, leveler, bass) and turns the
+     * FxSound switch on, so picking a sound is always heard; the engine follows.
+     */
     fun applyEffects(sound: FxSoundSound) {
+        EffectsPreferences.setFxOn(true)
         EffectsPreferences.setClarityAmount(sound.clarityAmount)
         EffectsPreferences.setClarityEnabled(sound.clarityOn)
         EffectsPreferences.setSpatialAmount(sound.spatialAmount)
@@ -68,6 +72,27 @@ object FxSoundPreferences {
         }
     }
 
+    /** Colour of the EQ bands this file writes (FxSound's pink). */
+    private const val BAND_COLOR = 0xFFE0245E.toInt()
+
+    /** The user's own FxSound "General" settings from their PC, MadMax's default sound. */
+    fun myPcGeneral(): FxSoundSound = FxSoundPreset.toSound(FxSoundPreset.MY_PC_GENERAL)
+
+    /**
+     * The whole sound: the five effects, and the EQ (as parametric bands, switched on) when the
+     * sound has one. Turns the FxSound switch on. The player follows every change at once.
+     */
+    fun applySound(sound: FxSoundSound) {
+        applyEffects(sound)
+        if (sound.eqOn && sound.bands.isNotEmpty()) {
+            // A user preset applied earlier must not get these bands auto-saved into it.
+            EqualizerPreferences.setLastPresetId(-1L)
+            EqualizerPreferences.setPeqBandsRaw(sound.toPeqRaw(BAND_COLOR))
+            EqualizerPreferences.setEqMode(EqualizerPreferences.EQ_MODE_PARAMETRIC)
+            EqualizerPreferences.setEqEnabled(true)
+        }
+    }
+
     /** The user's "60 RS" FxSound preset, as MadMax settings. */
     fun sixtyRs(): FxSoundSound = FxSoundPreset.toSound(FxSoundPreset.parse(FxSoundPreset.SIXTY_RS_FAC)!!)
 
@@ -83,6 +108,15 @@ object FxSoundPreferences {
         val apply = FxSoundPreset.shouldApplyDefault(false, freshInstall, prefs.all.keys)
         prefs.edit { putBoolean(DEFAULT_APPLIED, true) }
         if (apply) applyEffects(sixtyRs())
+    }
+
+    private const val MY_PC_SAVED = "fxsound_my_pc_saved"
+
+    /** True until the "General (my PC)" entry has been added to the saved presets once. */
+    fun needsMyPcPreset(): Boolean = !SharedPreferences.getSharedPreferences().getBoolean(MY_PC_SAVED, false)
+
+    fun markMyPcPresetSaved() {
+        SharedPreferences.getSharedPreferences().edit { putBoolean(MY_PC_SAVED, true) }
     }
 
     /** True until the "60 RS" entry has been added to the saved presets once. */

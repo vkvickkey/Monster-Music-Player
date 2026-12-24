@@ -136,7 +136,9 @@ data class AudioPipelineSnapshot(
          * Sample format the AAudio/Oboe stream opened with, e.g. "24-bit integer", or
          * "32-bit float (phone refused 24-bit integer)"; "" for other outputs.
          */
-        val streamFormatLabel: String = ""
+        val streamFormatLabel: String = "",
+        /** Current settings against the best-sound profile; null when not read. */
+        val bestSound: com.madmax.player.core.audioinfo.BestSoundCheck.State? = null
 ) {
     override fun toString(): String {
         return "AudioPipelineSnapshot(trackFormat='$trackFormat'," +

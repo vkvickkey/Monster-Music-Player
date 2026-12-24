@@ -89,6 +89,34 @@ class FxSoundPresetTest {
     }
 
     @Test
+    fun myPcGeneralSoundMatchesTheFxSoundScreen() {
+        val s = FxSoundPreset.toSound(FxSoundPreset.MY_PC_GENERAL)
+        // FxSound's sliders show 0..10: Clarity 4, Ambience 0, Surround 2, Dynamic Boost 5, Bass Boost 5.
+        assertTrue(s.clarityOn); assertEquals(40, s.clarityAmount)
+        assertEquals(0f, s.reverbMix, 0f)
+        assertTrue(s.spatialOn); assertEquals(20, s.spatialAmount)
+        assertTrue(s.levelerOn); assertEquals(50, s.levelerAmount)
+        assertTrue(s.bassOn); assertEquals(50, s.bassAmount)
+        // FxSound's 15-band EQ, 25 Hz .. 16 kHz, 2/3 octave apart.
+        assertEquals(15, s.bands.size)
+        assertEquals(25f, s.bands.first().frequencyHz, 0f)
+        assertEquals(16000f, s.bands.last().frequencyHz, 0f)
+        assertEquals(listOf(0f, 0f, 0f, 1f, 2f, 2f, 0f, 0f, -1f, 0f, 0f, -1f, -2f, -1f, 0f), s.bands.map { it.gainDb })
+        assertEquals(FxSoundPreset.BAND_Q_15, s.bands[5].q, 0.001f)
+        assertTrue(s.eqChangesSound)
+    }
+
+    @Test
+    fun soundBecomesParametricBandsText() {
+        val s = FxSoundPreset.toSound(FxSoundPreset.MY_PC_GENERAL)
+        val raw = s.toPeqRaw(color = 7)
+        val parts = raw.split("|")
+        assertEquals(15, parts.size)
+        // gain:q:frequency:color:type (0 = peaking), the same text saved presets use.
+        assertEquals("2.00:2.15:160.00:7:0", parts[4])
+    }
+
+    @Test
     fun effectSwitchedOffOrAtZeroStaysOff() {
         val text = fac("Voice", intArrayOf(72, 0, 0, 0, 95, 60), intArrayOf(1, 0, 0, 1, 0, 0, 2), 1,
                 FloatArray(10))

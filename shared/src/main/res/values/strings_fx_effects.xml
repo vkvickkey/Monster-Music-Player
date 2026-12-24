@@ -1,7 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Effects tab of the Equalizer page: the five FxSound-style effects, run by MadMax's own DSP. -->
 <resources>
+    <string name="fx_master">FxSound</string>
+    <string name="fx_master_summary">All sound effects on or off. Off keeps your settings for later.</string>
+    <string name="fx_use_my_pc">Use my PC FxSound sound (General)</string>
+    <string name="fx_use_my_pc_summary">Your PC settings: Clarity 4, Surround 2, Dynamic Boost 5, Bass Boost 5 and the 15-band EQ</string>
     <string name="fx_effects_header">Sound effects</string>
+    <string name="ai_score_fidelity_caption">How close to the file. 100 = untouched; Bluetooth costs 25</string>
+    <string name="ai_score_dsp_caption">How much MadMax changes the sound: EQ, effects, resampling</string>
     <string name="fx_fidelity">Fidelity</string>
     <string name="fx_fidelity_summary">Brings back detail and air that compressed music loses</string>
     <string name="fx_ambience">Ambience</string>

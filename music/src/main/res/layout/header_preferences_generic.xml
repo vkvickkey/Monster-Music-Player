@@ -32,7 +32,11 @@
             android:text="@string/preferences"
             android:paddingVertical="@dimen/padding_10"
             app:appFontStyle="black"
-            app:textColorStyle="primary" />
+            app:textColorStyle="primary"
+            android:maxLines="1"
+            app:autoSizeTextType="uniform"
+            app:autoSizeMinTextSize="20sp"
+            app:autoSizeMaxTextSize="36sp" />
 
     </LinearLayout>
 

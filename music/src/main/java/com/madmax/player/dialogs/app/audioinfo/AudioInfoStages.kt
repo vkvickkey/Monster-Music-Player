@@ -4,10 +4,10 @@ import com.madmax.player.core.audioinfo.AudioInfoLabels
 import com.madmax.player.engine.model.AudioPipelineSnapshot
 
 /** Icon shown in the left column next to a stage. */
-enum class StageIcon { FILE, LIBRARY, TRACK, DECODER, FFMPEG, RESAMPLER, DSP, OUTPUT, SPEAKER, WIRED, BLUETOOTH, USB }
+enum class StageIcon { FILE, LIBRARY, TRACK, DECODER, FFMPEG, BEST, RESAMPLER, DSP, OUTPUT, SPEAKER, WIRED, BLUETOOTH, USB }
 
 /** The setting a tappable line opens. */
-enum class Target { NONE, FADE, RG, TONE, RESAMPLER, DVC, OUTPUT, DECODER, VISUALIZER, EQUALIZER }
+enum class Target { NONE, FADE, RG, TONE, RESAMPLER, DVC, OUTPUT, DECODER, VISUALIZER, EQUALIZER, APPLY_BEST }
 
 data class Line(val text: String, val target: Target = Target.NONE)
 
@@ -42,7 +42,22 @@ object AudioInfoStages {
     private const val NOT_REPORTED = AudioInfoLabels.NOT_REPORTED
 
     fun build(s: AudioPipelineSnapshot): List<Stage> = listOfNotNull(
-            file(s), library(s), track(s), decoder(s), resampler(s), dsp(s), output(s), device(s))
+            file(s), library(s), track(s), decoder(s), resampler(s), dsp(s), output(s), device(s), best(s))
+
+    /** Settings against MadMax's best-sound profile; the last line applies it. */
+    private fun best(s: AudioPipelineSnapshot): Stage? {
+        val state = s.bestSound ?: return null
+        val items = com.madmax.player.core.audioinfo.BestSoundCheck.items(state)
+        val lines = items.map {
+            Line(it.text, when (it.setting) {
+                com.madmax.player.core.audioinfo.BestSoundCheck.Setting.DECODER -> Target.DECODER
+                com.madmax.player.core.audioinfo.BestSoundCheck.Setting.RESAMPLER,
+                com.madmax.player.core.audioinfo.BestSoundCheck.Setting.DITHER -> Target.RESAMPLER
+                com.madmax.player.core.audioinfo.BestSoundCheck.Setting.LIMITER -> Target.TONE
+            })
+        } + if (items.all { it.ok }) Line("Everything is at the best setting") else Line("Tap here to apply best sound", Target.APPLY_BEST)
+        return Stage(StageIcon.BEST, "Best sound", Target.NONE, listOf(Group(null, lines)))
+    }
 
     /**
      * Plain text of every stage, for "Copy all": the stage title, then its lines indented, with

@@ -22,7 +22,11 @@
             android:textSize="@dimen/text_size_36"
             android:text="@string/albums"
             app:appFontStyle="black"
-            app:textColorStyle="primary" />
+            app:textColorStyle="primary"
+            android:maxLines="1"
+            app:autoSizeTextType="uniform"
+            app:autoSizeMinTextSize="20sp"
+            app:autoSizeMaxTextSize="36sp" />
 
         <com.madmax.player.decorations.ripple.DynamicRippleImageButton
             android:id="@+id/scroll"

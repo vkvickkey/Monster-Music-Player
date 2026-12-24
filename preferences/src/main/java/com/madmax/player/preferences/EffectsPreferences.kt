@@ -52,7 +52,17 @@ object EffectsPreferences {
     const val DEFAULT_LEVELER_TARGET = -18
 
     /** Every key in this object, so listeners can cheaply ignore unrelated changes. */
+    /** Master FxSound switch: off silences every effect (and Ambience) but keeps their settings. */
+    const val FX_ON = "effects_fx_on"
+
+    fun isFxOn(): Boolean = SharedPreferences.getSharedPreferences().getBoolean(FX_ON, true)
+
+    fun setFxOn(on: Boolean) {
+        SharedPreferences.getSharedPreferences().edit { putBoolean(FX_ON, on) }
+    }
+
     val ALL_KEYS: Set<String> = setOf(
+            FX_ON,
             SPATIAL_ENABLED, SPATIAL_AMOUNT, SPATIAL_ROOM_SIZE,
             BASS_ENHANCE_ENABLED, BASS_ENHANCE_AMOUNT, BASS_ENHANCE_CUTOFF,
             CLARITY_ENABLED, CLARITY_AMOUNT,

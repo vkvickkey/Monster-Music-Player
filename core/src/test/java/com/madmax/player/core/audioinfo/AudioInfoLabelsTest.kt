@@ -35,6 +35,8 @@ class AudioInfoLabelsTest {
     fun effectsListLimiterStereoAndAlwaysBalance() {
         assertEquals("Limiter, Stereo Expand (40%), Balance (0%)", L.effects(true, 40, 0f))
         assertEquals("Balance (-92%)", L.effects(false, 100, -0.92f))
+        assertEquals("Fidelity 40%, 3D Surround 20%, Limiter, Balance (0%)",
+                L.effects(true, 100, 0f, listOf("Fidelity 40%", "3D Surround 20%")))
     }
 
     @Test
@@ -106,6 +108,9 @@ class AudioInfoLabelsTest {
         assertEquals("Android software decoder (OMX.google.mp3.decoder)", L.decoder("OMX.google.mp3.decoder"))
         assertEquals("Phone maker's decoder (c2.qti.aac.decoder)", L.decoder("c2.qti.aac.decoder"))
         assertEquals("MadMax built-in FFmpeg decoder", L.decoder("MadMax Native FFmpeg Decoder"))
+        // Media3's FFmpeg decoder reports "ffmpeg<version>-<codec>".
+        assertEquals("MadMax built-in FFmpeg 6.0 decoder (flac)", L.decoder("MadMax Native FFmpeg Decoder (ffmpeg6.0-flac)"))
+        assertEquals("MadMax built-in FFmpeg decoder (mp3float)", L.decoder("ffmpeg-mp3float"))
         assertEquals("Waiting for the Android decoder", L.decoder("Android Built-in (pending)"))
         assertEquals("Waiting for the FFmpeg decoder", L.decoder("MadMax Native FFmpeg Decoder (pending)"))
         assertEquals("—", L.decoder(""))

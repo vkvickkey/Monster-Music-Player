@@ -111,6 +111,16 @@
                             android:textSize="48sp"
                             app:appFontStyle="regular"
                             app:textColorStyle="heading" />
+                        <com.madmax.player.decorations.typeface.TypeFaceTextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="8dp"
+                            android:maxLines="2"
+                            android:ellipsize="end"
+                            android:text="@string/ai_score_fidelity_caption"
+                            android:textSize="12sp"
+                            app:appFontStyle="regular"
+                            app:textColorStyle="tertiary" />
                     </LinearLayout>
 
                     <LinearLayout
@@ -134,6 +144,16 @@
                             android:textSize="48sp"
                             app:appFontStyle="regular"
                             app:textColorStyle="heading" />
+                        <com.madmax.player.decorations.typeface.TypeFaceTextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="8dp"
+                            android:maxLines="2"
+                            android:ellipsize="end"
+                            android:text="@string/ai_score_dsp_caption"
+                            android:textSize="12sp"
+                            app:appFontStyle="regular"
+                            app:textColorStyle="tertiary" />
                     </LinearLayout>
                 </LinearLayout>
 
