@@ -1,5 +1,7 @@
 package com.madmax.player.engine.managers
 
+import com.madmax.player.core.output.OutputPcmFormat
+import com.madmax.player.engine.usb.UsbDacManager
 import androidx.annotation.OptIn
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
@@ -230,8 +232,13 @@ class AudioProcessorManager {
         nativeDspProcessor.setLimiter(AudioPreferences.isOutputLimiterEnabled())
         // Night mode runs after the native DSP and re-quantizes the audio, which would throw
         // the dither away, so dither only runs while night mode is off.
+        // A chosen 16-bit AAudio/Oboe/OpenSL ES stream dithers itself (pcm_convert.h), so the
+        // DSP's own dither would be a second pass of noise.
+        val nativeSink = !UsbDacManager.isActive &&
+                AudioPreferences.getOutputSink() != AudioPreferences.SINK_AUDIO_TRACK
         nativeDspProcessor.setDitherEnabled(
-                AudioPreferences.isDitherEnabled() && !EqualizerPreferences.isNightModeEnabled()
+                AudioPreferences.isDitherEnabled() && !EqualizerPreferences.isNightModeEnabled() &&
+                        !OutputPcmFormat.outputDithers(nativeSink, AudioPreferences.getOutputPcmFormat())
         )
         nativeDspProcessor.setDitherType(AudioPreferences.getDitherType())
     }

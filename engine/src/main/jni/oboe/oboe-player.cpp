@@ -62,10 +62,6 @@ namespace {
     constexpr auto kRecoveryLockTimeout = std::chrono::milliseconds(1000);
 }  // namespace
 
-/**
- * Returns a human-readable name for the Oboe audio API constant.
- * Used to populate [OboeContext::actualApiName] right after the stream is opened.
- */
 /** The Oboe format for a requested bit depth (0 = float). */
 static oboe::AudioFormat oboeFormatFor(int32_t bits) {
     switch (bits) {
@@ -87,6 +83,10 @@ static int32_t oboeBitsOf(oboe::AudioFormat format) {
     }
 }
 
+/**
+ * Returns a human-readable name for the Oboe audio API constant.
+ * Used to populate [OboeContext::actualApiName] right after the stream is opened.
+ */
 static const char *apiName(oboe::AudioApi api) {
     switch (api) {
         case oboe::AudioApi::AAudio:

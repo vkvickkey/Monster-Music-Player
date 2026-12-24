@@ -112,7 +112,7 @@ class AudioInfoStagesTest {
     @Test
     fun outputShowsTheStreamFormatInsteadOfTheDeviceGuessWhenKnown() {
         val known = stage(AudioInfoStages.build(snapshot(streamFormat = "24-bit integer")), "Output")
-        assertEquals(listOf("AAudio", "Stream: 24-bit integer", "192 kHz"), known.groups.first().lines.map { it.text })
+        assertEquals(listOf("AAudio", "Stream: 24-bit integer", "Device: 24 bit", "192 kHz"), known.groups.first().lines.map { it.text })
         val unknown = stage(AudioInfoStages.build(snapshot()), "Output")
         assertEquals(listOf("AAudio", "24 bit", "192 kHz"), unknown.groups.first().lines.map { it.text })
     }

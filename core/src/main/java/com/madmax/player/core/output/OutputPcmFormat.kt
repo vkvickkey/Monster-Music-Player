@@ -5,8 +5,9 @@ package com.madmax.player.core.output
  * integer, like Poweramp's output format choice. If the phone refuses the integer format, the
  * stream opens as float instead and Audio Info shows the format that really opened.
  *
- * The conversions below are the rules the native code (`jni/dsp/pcm_convert.h`) follows; they
- * live here too so they can be unit-tested. 24-bit uses 2^23 as full scale and clamps, so ±1.0
+ * The conversions below are the rules the native code (`jni/output/pcm_convert.h`) follows; they
+ * live here too so they can be unit-tested (16-bit and the dither are only in C). 24-bit uses
+ * 2^23 as full scale and clamps before rounding, so ±1.0
  * maps to the full integer range and 0.5 maps exactly. A chosen 16-bit output also gets TPDF
  * dither in native code (a 16-bit stream the phone forced on a float request does not).
  */
@@ -35,17 +36,27 @@ object OutputPcmFormat {
     fun streamLabel(actual: Int, requested: Int): String = when {
         actual < 0 -> ""
         actual == fromStored(requested) -> label(actual)
-        else -> "${label(actual)} (phone refused ${label(requested)})"
+        else -> "${label(actual)} (${label(requested)} not accepted)"
     }
 
+    /**
+     * True when the native output itself dithers (a chosen 16-bit integer stream on AAudio,
+     * Oboe or OpenSL ES). MadMax's DSP then skips its own dither, so there is only one pass.
+     */
+    fun outputDithers(nativeSink: Boolean, format: Int): Boolean = nativeSink && fromStored(format) == INT16
+
+    /** Rounds halves away from zero, like C's lround/llround in pcm_convert.h. */
+    private fun roundLikeC(v: Double): Long =
+        if (v < 0) -Math.floor(-v + 0.5).toLong() else Math.floor(v + 0.5).toLong()
+
     fun toInt24(x: Float): Int {
-        val v = Math.round(x.toDouble() * 8_388_608.0)
-        return v.coerceIn(-8_388_608L, 8_388_607L).toInt()
+        val v = (x.toDouble() * 8_388_608.0).coerceIn(-8_388_608.0, 8_388_607.0)
+        return roundLikeC(v).toInt()
     }
 
     fun toInt32(x: Float): Int {
-        val v = Math.round(x.toDouble() * 2_147_483_648.0)
-        return v.coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt()
+        val v = (x.toDouble() * 2_147_483_648.0).coerceIn(-2_147_483_648.0, 2_147_483_647.0)
+        return roundLikeC(v).toInt()
     }
 
     /** Little-endian, 3 bytes, as AAudio's PCM_I24_PACKED expects. */

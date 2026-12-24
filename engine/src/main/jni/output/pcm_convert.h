@@ -14,9 +14,16 @@ namespace madmax_pcm {
 
     inline double clean(float x) { return std::isfinite(x) ? static_cast<double>(x) : 0.0; }
 
+    /**
+     * Clamps first, then rounds, so a runaway sample can't overflow the rounding call
+     * (`long` is 32-bit on armeabi-v7a and x86).
+     */
+    inline int64_t clampRound(double v, double lo, double hi) {
+        return static_cast<int64_t>(std::llround(v < lo ? lo : (v > hi ? hi : v)));
+    }
+
     inline int16_t toI16(double v) {
-        const long r = std::lround(v);
-        return static_cast<int16_t>(r < -32768 ? -32768 : (r > 32767 ? 32767 : r));
+        return static_cast<int16_t>(clampRound(v, -32768.0, 32767.0));
     }
 
     inline void floatToI16(const float *src, int16_t *dst, int32_t n) {
@@ -37,10 +44,8 @@ namespace madmax_pcm {
     /** Little-endian, 3 bytes per sample. */
     inline void floatToI24Packed(const float *src, uint8_t *dst, int32_t n) {
         for (int32_t i = 0; i < n; ++i) {
-            long r = std::lround(clean(src[i]) * 8388608.0);
-            if (r < -8388608) r = -8388608;
-            if (r > 8388607) r = 8388607;
-            const auto v = static_cast<uint32_t>(static_cast<int32_t>(r));
+            const auto v = static_cast<uint32_t>(static_cast<int32_t>(
+                    clampRound(clean(src[i]) * 8388608.0, -8388608.0, 8388607.0)));
             dst[3 * i] = static_cast<uint8_t>(v);
             dst[3 * i + 1] = static_cast<uint8_t>(v >> 8);
             dst[3 * i + 2] = static_cast<uint8_t>(v >> 16);
@@ -49,8 +54,8 @@ namespace madmax_pcm {
 
     inline void floatToI32(const float *src, int32_t *dst, int32_t n) {
         for (int32_t i = 0; i < n; ++i) {
-            const long long r = std::llround(clean(src[i]) * 2147483648.0);
-            dst[i] = static_cast<int32_t>(r < INT32_MIN ? INT32_MIN : (r > INT32_MAX ? INT32_MAX : r));
+            dst[i] = static_cast<int32_t>(
+                    clampRound(clean(src[i]) * 2147483648.0, -2147483648.0, 2147483647.0));
         }
     }
 

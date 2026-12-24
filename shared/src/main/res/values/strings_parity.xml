@@ -104,7 +104,7 @@
     <string name="output_buffer_ms_low_latency">%1$d ms (low latency)</string>
     <string name="output_buffer_ms_recommended">%1$d ms (recommended)</string>
     <string name="output_pcm_format">Output format</string>
-    <string name="output_pcm_format_summary">For AAudio, Oboe and OpenSL ES. 24 and 32-bit integer need Android 12 and a phone that accepts them; if the phone refuses, float is used and Audio Info says so. 16-bit adds dither.</string>
+    <string name="output_pcm_format_summary">For AAudio and Oboe (OpenSL ES only takes 16-bit and float). 24 and 32-bit integer need Android 12 and a phone that accepts them; if not accepted, float is used and Audio Info says so. 16-bit adds dither.</string>
     <string name="output_pcm_format_float">32-bit float (recommended)</string>
     <string name="output_pcm_format_16">16-bit integer</string>
     <string name="output_pcm_format_24">24-bit integer</string>

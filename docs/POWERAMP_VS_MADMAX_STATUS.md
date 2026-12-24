@@ -54,11 +54,11 @@ pass. Latest build: both app versions build, 250 test runs, 0 failures.
 | AudioTrack | Yes | ✅ |
 | OpenSL ES | **New** Output Sink choice (through Oboe) | 🟡 |
 | AAudio / low-latency path | AAudio and Oboe | ✅ 🟡 |
-| Buffer size per output (e.g. 60 ms × 2) | Output buffer Normal / Low latency (not ms × count) | 🟡 / ⏳ finer presets |
+| Buffer size per output (e.g. 60 ms × 2) | Output buffer 40 / 60 / 80 / 120 / 200 / 300 / 500 ms, saved per device | 🟡 |
 | Different output engine per device (speaker vs headphones) | **New:** Output Sink + buffer saved per device | 🟡 |
 | Per-device settings (EQ, rate, No DVC, No Duck, visualizer delay…) | Yes | 🟡 |
 | Hi-Res sample rate: follow track, fixed, allowed rates | Yes + Auto-Configure | 🟡 |
-| 16/24/32-bit integer output | USB DAC only | 🟡 / ⏳ other outputs |
+| 16/24/32-bit integer output | USB DAC, and now Output format on AAudio / Oboe / OpenSL ES (float if the phone refuses) | 🟡 |
 | USB DAC exclusive / bit-perfect | Own USB driver (debug builds), Android 14 bit-perfect | 🟡 |
 | Vendor "Direct HD" tricks | No (hidden APIs, unsafe) | ✖ |
 | Bluetooth codec choice (LDAC/aptX) | Shown, not changeable | ✖ (system apps only) |
@@ -201,7 +201,11 @@ Work in this order. Each step ends with a build, unit tests and the phone checkl
   resampler_factory.cpp}`, `NativeResampler.kt`, `AudioPreferences`, `SettingsAudioEnginePanel.kt`, `NOTICE`.
 - Not done: SoX's own steep/"aliasing allowed" options and phase choice (MadMax uses linear phase).
 
-### Step 4 — Finer output buffer and 24/32-bit on normal outputs
+### Step 4 — Finer output buffer and 24/32-bit on normal outputs (built 2026-12-24, not phone-tested)
+- **Done:** Output buffer is 40/60/80/120/200/300/500 ms (old Normal/Low latency read as 200/40);
+  new Output format setting (float, 16/24/32-bit integer) for AAudio, Oboe and OpenSL ES, with a
+  float fallback when refused and TPDF dither for 16-bit; Audio Info shows the stream's real format.
+  AudioTrack still uses Media3's own buffer and float.
 - **Why:** Poweramp lets you pick buffer ms × count and integer 24/32-bit on every output.
 - **How:** replace Normal/Low latency with presets (40/60/80/120/200 ms); pass integer formats to
   AAudio/Oboe when the device accepts them (`AudioCapabilityProbe` decides), dither when reducing.

@@ -18,10 +18,10 @@ class OutputPcmFormatTest {
     @Test
     fun streamLabelSaysWhenThePhoneRefusedTheFormat() {
         assertEquals("24-bit integer", OutputPcmFormat.streamLabel(actual = 24, requested = 24))
-        assertEquals("32-bit float (phone refused 24-bit integer)",
+        assertEquals("32-bit float (24-bit integer not accepted)",
                 OutputPcmFormat.streamLabel(actual = 0, requested = 24))
         assertEquals("32-bit float", OutputPcmFormat.streamLabel(actual = 0, requested = 0))
-        assertEquals("16-bit integer (phone refused 32-bit float)",
+        assertEquals("16-bit integer (32-bit float not accepted)",
                 OutputPcmFormat.streamLabel(actual = 16, requested = 0))
         assertEquals("", OutputPcmFormat.streamLabel(actual = -1, requested = 24))
     }
@@ -34,6 +34,20 @@ class OutputPcmFormatTest {
         assertEquals(0, OutputPcmFormat.toInt24(0f))
         assertEquals(8_388_607, OutputPcmFormat.toInt24(1.7f))
         assertEquals(-8_388_608, OutputPcmFormat.toInt24(-3f))
+    }
+
+    @Test
+    fun negativeHalvesRoundAwayFromZeroLikeC() {
+        assertEquals(-1, OutputPcmFormat.toInt24(-1f / 16_777_216f))
+        assertEquals(1, OutputPcmFormat.toInt24(1f / 16_777_216f))
+    }
+
+    @Test
+    fun onlyAChosen16BitNativeStreamDithersInsteadOfTheDsp() {
+        assertEquals(true, OutputPcmFormat.outputDithers(nativeSink = true, format = 16))
+        assertEquals(false, OutputPcmFormat.outputDithers(nativeSink = false, format = 16))
+        assertEquals(false, OutputPcmFormat.outputDithers(nativeSink = true, format = 24))
+        assertEquals(false, OutputPcmFormat.outputDithers(nativeSink = true, format = 0))
     }
 
     @Test

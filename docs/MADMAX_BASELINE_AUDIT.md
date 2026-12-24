@@ -134,7 +134,7 @@ Paths shortened: `…` = `src/main/java/com/madmax/player`.
 | Resamplers: built-in, SoX, FFmpeg SWR | Built | New today |
 | Source / processing / output shown apart | Built | |
 | Buffer size choices | Partial | Status doc Step 4 |
-| 24/32-bit output on normal outputs | Partial | Status doc Step 4 |
+| 24/32-bit output on normal outputs | Built | Output format setting for AAudio/Oboe/OpenSL ES (2026-12-24); AudioTrack stays float |
 | Bluetooth codec choice | Won't do | Android gives apps no way to set it |
 
 ### Settings and diagnostics
@@ -169,7 +169,7 @@ Each item ends with build, unit tests and new phone-checklist lines. Nothing is 
 | 0 | **Phone test** of the current APK (checklist sections 23–24 first) | — | Only way to turn "Built" into "Verified" |
 | 1 | Audio Info: copy-all diagnostics, file + metadata section, underrun count, "Not reported" everywhere, decoder fallback reason | Medium | The plan's Phase 2 gate; builds on today's Audio Info work |
 | 2 | `docs/CODEC_SUPPORT_MATRIX.md` + generated test files (WAV/FLAC at 44.1/96/192 kHz, mono/stereo) | Small | Plan Phase 3 gate: claim only tested formats |
-| 3 | Buffer size choices and 24/32-bit output (status doc Step 4) | Medium | Plan §5.4 |
+| 3 | Buffer size choices and 24/32-bit output (status doc Step 4) — **Built 2026-12-24** | Medium | Plan §5.4 |
 | 4 | DSP gaps: channel swap, limiter ceiling/release, live peak meter, user compressor | Medium | Plan §6.2–6.3 |
 | 5 | Diagnostic report export, reset-a-category, sleep-timer fade-out | Small | Plan §8 |
 | 6 | Library extras (auto-scan, missing-file cleanup) | Medium | Status doc Step 5 |

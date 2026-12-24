@@ -369,3 +369,15 @@ Open Audio Info (player menu, or Settings > Audio > Audio Info) while a song pla
 - [ ] `silence_16bit_44k1_stereo.wav` with DSP off: no hiss. `full_scale_square_16bit_44k1.wav` (turn the volume down) with +6 dB EQ: no crackling.
 - [ ] Tick the "Phone test" column in `docs/CODEC_SUPPORT_MATRIX.md` for each format you play (own MP3, AAC, ALAC, FLAC, Opus, APE, WavPack, DSD files).
 
+## 27. Output buffer in ms and Output format (2026-12-24)
+
+Settings > Audio > Output, with Output Sink set to AAudio, then Oboe, then OpenSL ES.
+- [ ] Output buffer lists 40, 60, 80, 120, 200 (recommended), 300, 500 ms. An old install that had "Low latency" shows 40 ms; "Normal" shows 200 ms.
+- [ ] Changing the buffer while playing restarts the output once, and Audio Info > Output Buffers roughly matches the choice (Bluetooth: never under 80 ms).
+- [ ] 40 ms on the speaker: no crackle while scrolling the library. If it crackles, 60–80 ms should fix it.
+- [ ] Output format 24-bit integer on Android 12+: Audio Info Output says "Stream: 24-bit integer"; music plays at the right pitch and loudness (no noise burst: that would mean wrong byte packing).
+- [ ] 32-bit integer: same check, "Stream: 32-bit integer".
+- [ ] 16-bit integer: plays; fade-outs stay smooth (dither).
+- [ ] On OpenSL ES, or a phone that refuses: Audio Info says "32-bit float (phone refused 24-bit integer)" and sound still plays.
+- [ ] Save an output profile for headphones with 24-bit + 80 ms, switch to the speaker and back: the profile's values come back.
+

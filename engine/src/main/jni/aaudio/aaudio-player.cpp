@@ -55,20 +55,6 @@ namespace {
     void aaudioErrorCallback(AAudioStream *stream, void *userData, aaudio_result_t error);
 }  // namespace
 
-/**
- * Builds and opens a brand new AAudio stream using the parameters already stored
- * on [ctx] (sampleRate / channelCount / safeBufferMode), registers the disconnect
- * error callback on it, and sizes its buffer the same way [nativeAaudioCreate]
- * originally did.
- *
- * Does **not** touch `ctx->stream` itself — callers (both the initial create and
- * the disconnect-recovery path) are responsible for swapping it in under
- * [AaudioContext::streamMutex]. This separation is what lets recovery build the
- * replacement stream *before* taking the lock, so the lock is only ever held for
- * the brief pointer-swap, not for the whole (possibly slow) reopen.
- *
- * @return The freshly opened stream (caller takes ownership), or nullptr on failure.
- */
 /** The AAudio format for a requested bit depth (0 = float). */
 static aaudio_format_t aaudioFormatFor(int32_t bits) {
     switch (bits) {
@@ -90,6 +76,20 @@ static int32_t aaudioBitsOf(aaudio_format_t format) {
     }
 }
 
+/**
+ * Builds and opens a brand new AAudio stream using the parameters already stored
+ * on [ctx] (sampleRate / channelCount / safeBufferMode), registers the disconnect
+ * error callback on it, and sizes its buffer the same way [nativeAaudioCreate]
+ * originally did.
+ *
+ * Does **not** touch `ctx->stream` itself — callers (both the initial create and
+ * the disconnect-recovery path) are responsible for swapping it in under
+ * [AaudioContext::streamMutex]. This separation is what lets recovery build the
+ * replacement stream *before* taking the lock, so the lock is only ever held for
+ * the brief pointer-swap, not for the whole (possibly slow) reopen.
+ *
+ * @return The freshly opened stream (caller takes ownership), or nullptr on failure.
+ */
 static AAudioStream *openAaudioStream(AaudioContext *ctx, aaudio_format_t *outFormat) {
     AAudioStreamBuilder *builder = nullptr;
     aaudio_result_t result = AAudio_createStreamBuilder(&builder);
