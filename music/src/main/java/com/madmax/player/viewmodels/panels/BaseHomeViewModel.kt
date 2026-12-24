@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
@@ -40,12 +41,24 @@ abstract class BaseHomeViewModel(
         .flowOn(Dispatchers.IO)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    /** Counts for the library list rows (songs, albums, artists, genres, folders). */
-    val libraryCounts: StateFlow<LibraryCounts?> = allAudioFlow
-        .map { list ->
-            LibraryCounts.of(list, { it.album }, { it.artist }, { it.genre },
-                    { it.path?.substringBeforeLast('/', "") })
-        }
+    /**
+     * Counts for the library list rows. Albums and Artists come from the same lists the
+     * Albums and Artists pages show (artist tags split, unknowns hidden), so the numbers match.
+     */
+    val libraryCounts: StateFlow<LibraryCounts?> = combine(
+            allAudioFlow.map { list ->
+                LibraryCounts.of(list, { it.album }, { it.artist }, { it.genre },
+                        { it.path?.substringBeforeLast('/', "") })
+            },
+            audioRepository.getAllAlbumsWithAggregation().map { it.size }
+                .catch { e -> Log.e(TAG, "Album count failed", e); emit(-1) },
+            audioRepository.getAllArtistsWithAggregation().map { it.size }
+                .catch { e -> Log.e(TAG, "Artist count failed", e); emit(-1) }
+    ) { counts, albums, artists ->
+        counts.copy(
+                albums = if (albums >= 0) albums else counts.albums,
+                artists = if (artists >= 0) artists else counts.artists)
+    }
         .flowOn(Dispatchers.IO)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 

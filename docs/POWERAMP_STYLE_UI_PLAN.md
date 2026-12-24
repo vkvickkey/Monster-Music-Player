@@ -188,7 +188,7 @@ The steps can run back to back; the only hard stop is UI-12, which needs a phone
   the start-up player only opens over the untouched library list and retries when the app comes back;
   no mini-player flicker at start; album-flow button labelled; multi-disc albums show the disc on every
   row; folder pages get track numbers.
-- Left open (minor): headset and widget "previous" still use the fixed 3 s rule; home Artists/Albums
-  counts can differ slightly from the pages (split artists, letter case); the Queue count updates on
-  the next library change only.
+- Minors fixed too: headset, notification, Bluetooth and widget Previous follow "Previous restarts
+  song" (`CrossfadePlayerManager` session player, `PlayerTaps.previousAction`); home Albums/Artists
+  counts come from the same lists as their pages; the Queue count updates when the queue changes.
 

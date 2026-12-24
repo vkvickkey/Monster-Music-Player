@@ -28,11 +28,13 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.madmax.player.core.net.NetSettings
+import com.madmax.player.core.playback.PlayerTaps
 import com.madmax.player.engine.audio.SharedAudioMixer
 import com.madmax.player.engine.audio.VirtualAudioSink
 import com.madmax.player.engine.factories.AppExtractorsFactory
 import com.madmax.player.preferences.AudioPreferences
 import com.madmax.player.preferences.PlaybackPreferences
+import com.madmax.player.preferences.UserInterfacePreferences
 
 /**
  * Owns two [ExoPlayer] instances (A and B) that both render into the same [SharedAudioMixer]
@@ -756,9 +758,16 @@ class CrossfadePlayerManager(
             }
         }
 
+        // Headset, notification, Bluetooth and widget Previous: the same "Previous restarts
+        // song" setting as the in-app button (Media3's own rule is a fixed 3 s).
         override fun seekToPrevious() {
-            if (!requestCrossfadeTo(internalPlayer.previousMediaItemIndex)) {
-                super.seekToPrevious()
+            val previousIndex = internalPlayer.previousMediaItemIndex
+            val action = PlayerTaps.previousAction(currentPosition,
+                    UserInterfacePreferences.getPreviousRestartMs(), previousIndex != C.INDEX_UNSET)
+            if (action == PlayerTaps.RESTART) {
+                super.seekTo(currentMediaItemIndex, 0L)
+            } else if (!requestCrossfadeTo(previousIndex)) {
+                super.seekToPreviousMediaItem()
             }
         }
 

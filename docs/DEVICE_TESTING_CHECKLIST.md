@@ -460,4 +460,6 @@ Settings > Library > Scan When Music Files Change on.
 - [ ] TalkBack: player buttons, search, menu, sleep timer, equalizer, repeat, lyrics read their names; album art is skipped.
 - [ ] Fresh install with a slow first scan: open Settings before the scan finishes; the player does not jump over Settings.
 - [ ] A 2-disc album shows "1-01 …" on disc 1 and "2-01 …" on disc 2; a folder page shows track numbers.
+- [ ] With "Previous restarts song" on Never, the headset button, notification and widget Previous go to the previous song even late in a song; with "After 5 s" they restart it.
+- [ ] Library list Artists and Albums counts equal the number of rows on the Artists and Albums pages; adding songs to the queue updates the Queue count at once.
 

@@ -19,6 +19,16 @@ object PlayerTaps {
     fun previousRestartOrDefault(stored: Long): Long =
         if (stored in PREVIOUS_RESTART_CHOICES) stored else DEFAULT_PREVIOUS_RESTART_MS
 
+    const val RESTART = 0
+    const val PREVIOUS_SONG = 1
+
+    /**
+     * What Previous does from the headset, notification, Bluetooth or widget: [RESTART] this
+     * song or go to the [PREVIOUS_SONG]. The first song in the queue can only restart.
+     */
+    fun previousAction(positionMs: Long, thresholdMs: Long, hasPrevious: Boolean): Int =
+        if (!hasPrevious || previousRestarts(positionMs, thresholdMs)) RESTART else PREVIOUS_SONG
+
     /** True when Previous should go back to the start of this song instead of the song before. */
     fun previousRestarts(positionMs: Long, thresholdMs: Long): Boolean =
         thresholdMs > 0L && positionMs > thresholdMs

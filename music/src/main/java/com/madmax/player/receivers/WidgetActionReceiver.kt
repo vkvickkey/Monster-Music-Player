@@ -132,7 +132,8 @@ class WidgetActionReceiver : BroadcastReceiver() {
                 if (controller.mediaItemCount == 0) {
                     restoreQueueAndPlay(context, controller, onKept)
                 } else {
-                    controller.seekToPreviousMediaItem()
+                    // seekToPrevious, not ...MediaItem: the service applies "Previous restarts song".
+                    controller.seekToPrevious()
                     onHandled()
                 }
             }

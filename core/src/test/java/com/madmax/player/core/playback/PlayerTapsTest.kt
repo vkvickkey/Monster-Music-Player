@@ -16,6 +16,14 @@ class PlayerTapsTest {
     }
 
     @Test
+    fun previousFromHeadsetOrWidgetFollowsTheSameSetting() {
+        assertEquals(PlayerTaps.PREVIOUS_SONG, PlayerTaps.previousAction(60_000L, 0L, hasPrevious = true))   // Never
+        assertEquals(PlayerTaps.RESTART, PlayerTaps.previousAction(6_000L, 5_000L, hasPrevious = true))
+        assertEquals(PlayerTaps.PREVIOUS_SONG, PlayerTaps.previousAction(4_000L, 5_000L, hasPrevious = true))
+        assertEquals(PlayerTaps.RESTART, PlayerTaps.previousAction(1_000L, 3_000L, hasPrevious = false))   // first song
+    }
+
+    @Test
     fun unknownStoredValuesFallBackToSafeOnes() {
         assertEquals(PlayerTaps.TITLE_TAP_NONE, PlayerTaps.titleTapOrDefault(99))
         assertEquals(PlayerTaps.TITLE_TAP_ARTIST, PlayerTaps.titleTapOrDefault(PlayerTaps.TITLE_TAP_ARTIST))
