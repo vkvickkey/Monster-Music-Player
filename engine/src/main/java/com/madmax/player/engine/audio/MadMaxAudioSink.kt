@@ -1186,16 +1186,17 @@ class MadMaxAudioSink(
         SinkType.USB -> null
     }
 
-    /** {bufferSizeFrames, framesPerBurst, capacityFrames, sampleRate, xruns} → stats, or null. */
+    /** {bufferSizeFrames, framesPerBurst, capacityFrames, sampleRate, xruns, formatBits} → stats, or null. */
     private fun statsFrom(info: IntArray?, latencyMs: Int): SinkStats? {
         if (info == null || info.size < 4) return null
         val size = info[0]
         val burst = info[1]
         val rate = info[3]
         val xruns = if (info.size > 4) info[4] else -1
+        val bits = if (info.size > 5) info[5] else -1
         if (size <= 0 || rate <= 0) return null
-        return if (burst > 0) SinkStats((size + burst - 1) / burst, burst, rate, latencyMs, xruns)
-        else SinkStats(1, size, rate, latencyMs, xruns)
+        return if (burst > 0) SinkStats((size + burst - 1) / burst, burst, rate, latencyMs, xruns, bits)
+        else SinkStats(1, size, rate, latencyMs, xruns, bits)
     }
 
     override fun getAudioTrackBufferSizeUs(): Long {
@@ -1251,10 +1252,11 @@ class MadMaxAudioSink(
         SinkType.AAUDIO -> {
             val useSafeBuffers = isBluetoothOutputActive()
             if (useSafeBuffers) Log.i(TAG, "Bluetooth detected — opening AAudio stream in safe-buffer mode")
-            val bufferMode = AudioPreferences.getOutputBufferMode()
+            val bufferMs = AudioPreferences.getOutputBufferMs()
             val stream = AAudioOutputProcessor(sr, ch,
-                    OutputBuffer.useSharedMode(bufferMode, useSafeBuffers),
-                    OutputBuffer.targetMs(bufferMode, useSafeBuffers))
+                    OutputBuffer.useSharedModeFor(bufferMs, useSafeBuffers),
+                    OutputBuffer.targetMsFor(bufferMs, useSafeBuffers),
+                    AudioPreferences.getOutputPcmFormat())
             if (stream.isReady) {
                 currentStreamSafeBufferMode = useSafeBuffers
                 isAAudioStreamActive = true
@@ -1271,11 +1273,12 @@ class MadMaxAudioSink(
         SinkType.OBOE -> {
             val useSafeBuffers = isBluetoothOutputActive()
             if (useSafeBuffers) Log.i(TAG, "Bluetooth detected — opening Oboe stream in safe-buffer mode")
-            val bufferMode = AudioPreferences.getOutputBufferMode()
+            val bufferMs = AudioPreferences.getOutputBufferMs()
             val stream = OboeOutputProcessor(sr, ch,
-                    OutputBuffer.useSharedMode(bufferMode, useSafeBuffers),
-                    OutputBuffer.targetMs(bufferMode, useSafeBuffers),
-                    forceOpenSl = AudioPreferences.isOpenSlEnabled())
+                    OutputBuffer.useSharedModeFor(bufferMs, useSafeBuffers),
+                    OutputBuffer.targetMsFor(bufferMs, useSafeBuffers),
+                    forceOpenSl = AudioPreferences.isOpenSlEnabled(),
+                    pcmBits = AudioPreferences.getOutputPcmFormat())
             if (stream.isReady) {
                 currentStreamSafeBufferMode = useSafeBuffers
                 isOboeStreamActive = true

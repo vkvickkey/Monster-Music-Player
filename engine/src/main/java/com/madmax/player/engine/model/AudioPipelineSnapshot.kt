@@ -131,7 +131,12 @@ data class AudioPipelineSnapshot(
         /** Why this decoder runs (setting, format, fallback); blank until known. */
         val decoderReason: String = "",
         /** Output underruns since the output opened; -1 = the output can't report them. */
-        val underruns: Int = -1
+        val underruns: Int = -1,
+        /**
+         * Sample format the AAudio/Oboe stream opened with, e.g. "24-bit integer", or
+         * "32-bit float (phone refused 24-bit integer)"; "" for other outputs.
+         */
+        val streamFormatLabel: String = ""
 ) {
     override fun toString(): String {
         return "AudioPipelineSnapshot(trackFormat='$trackFormat'," +

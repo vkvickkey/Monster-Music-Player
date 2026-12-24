@@ -38,6 +38,29 @@ object OutputBuffer {
         return if (capacity > 0) minOf(size, capacity) else size
     }
 
+    /**
+     * Buffer choices in milliseconds, like Poweramp's output buffer setting. 40 ms is the
+     * low-latency (exclusive stream) choice; 200 ms is the old "Normal".
+     */
+    val PRESETS_MS = intArrayOf(40, 60, 80, 120, 200, 300, 500)
+
+    /**
+     * The saved setting as milliseconds. The setting used to hold a mode (0 = Normal,
+     * 1 = Low latency); those still read as 200 and 40 ms. Other values snap to the nearest preset.
+     */
+    fun msFromStored(value: Int): Int = when {
+        value == MODE_LOW_LATENCY -> LOW_LATENCY_MS
+        value < LOW_LATENCY_MS -> NORMAL_MS
+        else -> PRESETS_MS.minByOrNull { kotlin.math.abs(it - value) } ?: NORMAL_MS
+    }
+
+    /** Queue length for [ms]; Bluetooth never gets less than 80 ms. */
+    fun targetMsFor(ms: Int, bluetooth: Boolean): Int =
+        if (bluetooth) maxOf(ms, BLUETOOTH_LOW_LATENCY_MS) else ms
+
+    /** Only the low-latency choice asks for an exclusive stream, and never on Bluetooth. */
+    fun useSharedModeFor(ms: Int, bluetooth: Boolean): Boolean = bluetooth || ms > LOW_LATENCY_MS
+
     /** Normal mode and Bluetooth use a shared, standard-performance stream. */
     fun useSharedMode(mode: Int, bluetooth: Boolean): Boolean =
         mode != MODE_LOW_LATENCY || bluetooth

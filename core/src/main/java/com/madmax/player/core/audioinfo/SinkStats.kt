@@ -14,7 +14,9 @@ data class SinkStats(
         val sampleRate: Int,
         val outputLatencyMs: Int,
         /** Underruns since the output opened; -1 when the output can't count them. */
-        val underruns: Int = -1
+        val underruns: Int = -1,
+        /** Sample format the stream opened with: 0 float, 16/24/32 integer, -1 unknown. */
+        val streamBits: Int = -1
 ) {
     private val count get() = bufferCount.coerceAtLeast(1)
 

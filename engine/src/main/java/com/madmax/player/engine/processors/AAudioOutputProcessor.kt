@@ -41,7 +41,9 @@ class AAudioOutputProcessor(
         sampleRate: Int,
         channelCount: Int,
         useSafeBuffers: Boolean = false,
-        targetMs: Int = 200
+        targetMs: Int = 200,
+        /** 0 = float, 16/24/32 = integer (core OutputPcmFormat); refused formats open as float. */
+        pcmBits: Int = 0
 ) {
 
     private var nativeHandle: Long = 0L
@@ -63,7 +65,7 @@ class AAudioOutputProcessor(
         get() = nativeHandle != 0L && nativeAaudioIsRunning(nativeHandle)
 
     init {
-        nativeHandle = nativeAaudioCreate(sampleRate, channelCount, useSafeBuffers, targetMs)
+        nativeHandle = nativeAaudioCreate(sampleRate, channelCount, useSafeBuffers, targetMs, pcmBits)
         if (nativeHandle == 0L) {
             Log.e(TAG, "nativeAaudioCreate returned 0 — check logcat for native errors")
         }
@@ -171,7 +173,9 @@ class AAudioOutputProcessor(
      */
     fun getActualFormatName(): String = when (getActualFormat()) {
         AAUDIO_FORMAT_PCM_FLOAT -> "PCM_FLOAT (32-bit)"
-        AAUDIO_FORMAT_PCM_I16 -> "PCM_I16 (16-bit, converted)"
+        AAUDIO_FORMAT_PCM_I16 -> "PCM_I16 (16-bit)"
+        AAUDIO_FORMAT_PCM_I24_PACKED -> "PCM_I24_PACKED (24-bit)"
+        AAUDIO_FORMAT_PCM_I32 -> "PCM_I32 (32-bit)"
         else -> "Unknown"
     }
 
@@ -213,7 +217,8 @@ class AAudioOutputProcessor(
             sampleRate: Int,
             channelCount: Int,
             useSafeBuffers: Boolean,
-            targetMs: Int
+            targetMs: Int,
+            pcmBits: Int
     ): Long
 
     private external fun nativeAaudioStart(handle: Long): Boolean
@@ -251,5 +256,11 @@ class AAudioOutputProcessor(
 
         /** Matches [AAUDIO_FORMAT_PCM_FLOAT] in [aaudio/AAudio.h]. */
         const val AAUDIO_FORMAT_PCM_FLOAT = 2
+
+        /** AAudio's AAUDIO_FORMAT_PCM_I24_PACKED (Android 12+). */
+        const val AAUDIO_FORMAT_PCM_I24_PACKED = 3
+
+        /** AAudio's AAUDIO_FORMAT_PCM_I32 (Android 12+). */
+        const val AAUDIO_FORMAT_PCM_I32 = 4
     }
 }

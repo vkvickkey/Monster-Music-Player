@@ -138,7 +138,11 @@ object AudioInfoStages {
     private fun output(s: AudioPipelineSnapshot): Stage {
         val groups = listOfNotNull(
                 group(null, Line(s.audioOutputMode, Target.OUTPUT),
-                        if (s.deviceBitDepthOut > 0) Line("${s.deviceBitDepthOut} bit") else null,
+                        when {
+                            s.streamFormatLabel.isNotBlank() -> Line("Stream: ${s.streamFormatLabel}", Target.OUTPUT)
+                            s.deviceBitDepthOut > 0 -> Line("${s.deviceBitDepthOut} bit")
+                            else -> null
+                        },
                         rate(s.outputSampleRate)),
                 group("Flags", Line(s.outputFlags)),
                 group("Latency",

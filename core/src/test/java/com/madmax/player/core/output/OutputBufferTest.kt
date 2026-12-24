@@ -8,6 +8,33 @@ import org.junit.Test
 class OutputBufferTest {
 
     @Test
+    fun savedValueBecomesMillisecondsAndOldModesStillWork() {
+        assertEquals(200, OutputBuffer.msFromStored(OutputBuffer.MODE_NORMAL))
+        assertEquals(40, OutputBuffer.msFromStored(OutputBuffer.MODE_LOW_LATENCY))
+        assertEquals(120, OutputBuffer.msFromStored(120))
+        assertEquals(500, OutputBuffer.msFromStored(500))
+        // Anything else snaps to the nearest preset.
+        assertEquals(80, OutputBuffer.msFromStored(90))
+        assertEquals(500, OutputBuffer.msFromStored(9000))
+    }
+
+    @Test
+    fun presetsAndBluetoothFloor() {
+        assertEquals(listOf(40, 60, 80, 120, 200, 300, 500), OutputBuffer.PRESETS_MS.toList())
+        assertEquals(60, OutputBuffer.targetMsFor(60, bluetooth = false))
+        assertEquals(80, OutputBuffer.targetMsFor(60, bluetooth = true))
+        assertEquals(300, OutputBuffer.targetMsFor(300, bluetooth = true))
+    }
+
+    @Test
+    fun onlyTheLowLatencyPresetAsksForAnExclusiveStream() {
+        assertFalse(OutputBuffer.useSharedModeFor(40, bluetooth = false))
+        assertTrue(OutputBuffer.useSharedModeFor(40, bluetooth = true))
+        assertTrue(OutputBuffer.useSharedModeFor(60, bluetooth = false))
+        assertTrue(OutputBuffer.useSharedModeFor(200, bluetooth = false))
+    }
+
+    @Test
     fun targetMsPerModeAndRoute() {
         assertEquals(200, OutputBuffer.targetMs(OutputBuffer.MODE_NORMAL, bluetooth = false))
         assertEquals(40, OutputBuffer.targetMs(OutputBuffer.MODE_LOW_LATENCY, bluetooth = false))

@@ -14,7 +14,7 @@
  * JNI surface exported by this file:
  *   [nativeOboeCreate]        — open stream; chooses perf mode based on [useSafeBuffers].
  *   [nativeOboeStart]         — transition stream to the STARTED state.
- *   [nativeOboeWrite]         — write float PCM; converts to int16 when the HAL needs it.
+ *   [nativeOboeWrite]         — write float PCM; converts to the stream's integer format (16/24/32-bit) when it has one.
  *   [nativeOboeGetLatencyMs]  — latency estimate using Oboe's calculateLatencyMillis.
  *   [nativeOboeGetApiName]    — returns "AAudio" or "OpenSL ES" to show in the UI.
  *   [nativeOboeStop]          — pause stream without closing it.
@@ -34,6 +34,7 @@
 #include <thread>
 
 #include "oboe-player.h"
+#include "../output/pcm_convert.h"
 
 #if defined(__ARM_NEON) || defined(__ARM_NEON__)
 #include <arm_neon.h>
@@ -62,49 +63,30 @@ namespace {
 }  // namespace
 
 /**
- * Converts [numSamples] float32 samples from [src] to signed 16-bit integers in [dst].
- * Uses NEON to process 4 samples per instruction on ARM; scalar fallback otherwise.
- * Values are scaled by 32767 and clamped to [-32768, 32767].
- *
- * @param src        Input float32 PCM samples in approximately [-1.0, 1.0].
- * @param dst        Output int16 buffer of at least [numSamples] elements.
- * @param numSamples Total number of samples to convert.
- */
-static void oboeConvertFloatToInt16(const float *__restrict src,
-                                    int16_t *__restrict dst,
-                                    int32_t numSamples) {
-#if OBOE_NEON_ENABLED
-    const float32x4_t vScale = vdupq_n_f32(32767.0f);
-    const float32x4_t vMax   = vdupq_n_f32( 32767.0f);
-    const float32x4_t vMin   = vdupq_n_f32(-32768.0f);
-
-    int32_t i = 0;
-    for (; i <= numSamples - 4; i += 4) {
-        float32x4_t f   = vld1q_f32(src + i);
-        float32x4_t s   = vminq_f32(vmaxq_f32(vmulq_f32(f, vScale), vMin), vMax);
-        int32x4_t   i32 = vcvtq_s32_f32(s);
-        int16x4_t   i16 = vmovn_s32(i32);
-        vst1_s16(dst + i, i16);
-    }
-    /** Scalar tail for any remaining samples that didn't fill a full NEON vector. */
-    for (; i < numSamples; ++i) {
-        float sv = src[i] * 32767.0f;
-        dst[i] = static_cast<int16_t>(
-                sv < -32768.0f ? -32768 : (sv > 32767.0f ? 32767 : static_cast<int16_t>(sv)));
-    }
-#else
-    for (int32_t i = 0; i < numSamples; ++i) {
-        float sv = src[i] * 32767.0f;
-        dst[i] = static_cast<int16_t>(
-                sv < -32768.0f ? -32768 : (sv > 32767.0f ? 32767 : static_cast<int16_t>(sv)));
-    }
-#endif
-}
-
-/**
  * Returns a human-readable name for the Oboe audio API constant.
  * Used to populate [OboeContext::actualApiName] right after the stream is opened.
  */
+/** The Oboe format for a requested bit depth (0 = float). */
+static oboe::AudioFormat oboeFormatFor(int32_t bits) {
+    switch (bits) {
+        case 16: return oboe::AudioFormat::I16;
+        case 24: return oboe::AudioFormat::I24;
+        case 32: return oboe::AudioFormat::I32;
+        default: return oboe::AudioFormat::Float;
+    }
+}
+
+/** Bits of an Oboe format: 0 float, 16/24/32 integer, -1 unknown. */
+static int32_t oboeBitsOf(oboe::AudioFormat format) {
+    switch (format) {
+        case oboe::AudioFormat::Float: return 0;
+        case oboe::AudioFormat::I16: return 16;
+        case oboe::AudioFormat::I24: return 24;
+        case oboe::AudioFormat::I32: return 32;
+        default: return -1;
+    }
+}
+
 static const char *apiName(oboe::AudioApi api) {
     switch (api) {
         case oboe::AudioApi::AAudio:
@@ -156,7 +138,7 @@ namespace {
                     ->setContentType(oboe::ContentType::Music)
                     ->setSampleRate(ctx->sampleRate)
                     ->setChannelCount(ctx->channelCount)
-                    ->setFormat(oboe::AudioFormat::Float)
+                    ->setFormat(oboeFormatFor(ctx->requestedBits))
                     ->setSampleRateConversionQuality(oboe::SampleRateConversionQuality::Medium)
                     ->setErrorCallback(ctx->errorCallback.get());
 
@@ -176,7 +158,16 @@ namespace {
                         ->setSharingMode(oboe::SharingMode::Exclusive);
             }
 
-            const oboe::Result result = builder.openStream(*outStream);
+            oboe::Result result = builder.openStream(*outStream);
+            if ((result != oboe::Result::OK || !*outStream) && ctx->requestedBits != 0) {
+                // Integer formats other than 16-bit need Android 12 (and OpenSL ES has
+                // none), so a refused format falls back to float.
+                OBOE_LOGW("openStream: %d-bit integer refused (%s), opening float instead",
+                          ctx->requestedBits, oboe::convertToText(result));
+                outStream->reset();
+                builder.setFormat(oboe::AudioFormat::Float);
+                result = builder.openStream(*outStream);
+            }
             if (result != oboe::Result::OK || !*outStream) {
                 OBOE_LOGE("MadMaxOboeErrorCallback::openStream: openStream failed (%s)",
                           oboe::convertToText(result));
@@ -295,7 +286,7 @@ JNIEXPORT jlong JNICALL
 Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeCreate(
         JNIEnv * /*env*/, jobject /*thiz*/,
         jint sampleRate, jint channelCount, jboolean useSafeBuffers, jint targetMs,
-        jboolean forceOpenSl) {
+        jboolean forceOpenSl, jint pcmBits) {
 
     auto *ctx = new(std::nothrow) OboeContext();
     if (!ctx) {
@@ -310,7 +301,9 @@ Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeCreate(
     ctx->forceOpenSl = (forceOpenSl == JNI_TRUE);
     ctx->actualFormat = oboe::AudioFormat::Float; // overwritten after open
     ctx->conversionBuffer = nullptr;
-    ctx->conversionBufferCapacity = 0;
+    ctx->conversionBufferBytes = 0;
+    ctx->requestedBits = (pcmBits == 16 || pcmBits == 24 || pcmBits == 32) ? pcmBits : 0;
+    ctx->ditherSeed = 0x2545F491u;
     ctx->latencyMs = -1;
     ctx->running.store(false);
     ctx->errorCallback = std::make_unique<MadMaxOboeErrorCallback>(ctx);
@@ -362,7 +355,7 @@ Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeStart(
  * Writes interleaved float32 PCM frames to the Oboe stream.
  *
  * **Format dispatch:** if [OboeContext::actualFormat] is [oboe::AudioFormat::I16],
- * the float input is converted to int16 via [oboeConvertFloatToInt16] before the
+ * the float input is converted with madmax_pcm::convert (output/pcm_convert.h) before the
  * [stream->write] call. The conversion scratch buffer is grown via [realloc] only
  * when the incoming block size exceeds the previous maximum — in steady state no
  * allocation occurs.
@@ -420,30 +413,27 @@ Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeWrite(
         }
     } else {
         /**
-         * Conversion path: HAL gave us int16.
+         * Conversion path: the stream is 16, 24 or 32-bit integer.
          * Grow the scratch buffer only when the block size exceeds its current
          * capacity (steady-state: zero allocation).
          */
-        if (totalSamples > ctx->conversionBufferCapacity) {
-            auto *newBuf = static_cast<int16_t *>(
-                    realloc(ctx->conversionBuffer,
-                            static_cast<size_t>(totalSamples) * sizeof(int16_t)));
-            if (!newBuf) {
-                OBOE_LOGE("nativeOboeWrite: conversion buffer realloc failed (%d samples)",
-                          totalSamples);
-                env->ReleaseFloatArrayElements(pcmBuffer, buf, JNI_ABORT);
-                return -1;
-            }
-            ctx->conversionBuffer = newBuf;
-            ctx->conversionBufferCapacity = totalSamples;
+        const int32_t bits = oboeBitsOf(ctx->actualFormat);
+        const int32_t width = madmax_pcm::bytesPerSample(bits);
+        if (width == 0 || !madmax_pcm::ensure(ctx->conversionBuffer, ctx->conversionBufferBytes,
+                                              static_cast<size_t>(totalSamples) * width)) {
+            OBOE_LOGE("nativeOboeWrite: can't convert to format %d (%d samples)",
+                      static_cast<int>(ctx->actualFormat), totalSamples);
+            env->ReleaseFloatArrayElements(pcmBuffer, buf, JNI_ABORT);
+            return -1;
         }
 
-        oboeConvertFloatToInt16(buf, ctx->conversionBuffer, totalSamples);
+        madmax_pcm::convert(buf, ctx->conversionBuffer, totalSamples, bits,
+                            ctx->requestedBits == 16, ctx->ditherSeed);
 
         auto result = ctx->stream->write(
                 ctx->conversionBuffer, numFrames, kTimeoutNanos);
         if (!result) {
-            OBOE_LOGE("nativeOboeWrite: int16 write error (%s)",
+            OBOE_LOGE("nativeOboeWrite: integer write error (%s)",
                       oboe::convertToText(result.error()));
             if (result.error() == oboe::Result::ErrorDisconnected) {
                 ctx->running.store(false);
@@ -510,17 +500,19 @@ Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeGetBuffer
     std::unique_lock<std::timed_mutex> lock(ctx->streamMutex, kLockTimeout);
     if (!lock.owns_lock() || !ctx->stream) return nullptr;
 
-    // The last value is the underrun (xrun) count since the stream opened, -1 if not supported.
+    // Then the underrun (xrun) count since the stream opened (-1 if not supported), then the
+    // stream's format (0 float, 16/24/32 integer, -1 unknown).
     auto xruns = ctx->stream->getXRunCount();
-    const jint values[5] = {
+    const jint values[6] = {
             ctx->stream->getBufferSizeInFrames(),
             ctx->stream->getFramesPerBurst(),
             ctx->stream->getBufferCapacityInFrames(),
             ctx->stream->getSampleRate(),
-            xruns ? xruns.value() : -1
+            xruns ? xruns.value() : -1,
+            oboeBitsOf(ctx->stream->getFormat())
     };
-    jintArray out = env->NewIntArray(5);
-    if (out) env->SetIntArrayRegion(out, 0, 5, values);
+    jintArray out = env->NewIntArray(6);
+    if (out) env->SetIntArrayRegion(out, 0, 6, values);
     return out;
 }
 
@@ -693,7 +685,7 @@ Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeStop(
 
 /**
  * Stops, closes, and frees all resources owned by the [OboeContext], including
- * the float→int16 [OboeContext::conversionBuffer].
+ * the float→integer [OboeContext::conversionBuffer].
  *
  * Sets [OboeContext::destroyed] before taking the lock so any disconnect-recovery
  * thread that is mid-flight notices and backs off instead of resurrecting or

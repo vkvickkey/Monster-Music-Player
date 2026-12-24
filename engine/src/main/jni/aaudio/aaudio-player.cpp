@@ -6,7 +6,7 @@
  * JNI surface:
  *   [nativeAaudioCreate]          — open stream; accepts [useSafeBuffers].
  *   [nativeAaudioStart]           — request start.
- *   [nativeAaudioWrite]           — write float PCM; converts to int16 if needed.
+ *   [nativeAaudioWrite]           — write float PCM; converts to the stream's integer format if it has one.
  *   [nativeAaudioGetLatencyMs]    — timestamp-based latency estimate.
  *   [nativeAaudioGetActualFormat] — returns the HAL-negotiated format constant.
  *   [nativeAaudioStop]            — request stop without closing.
@@ -25,6 +25,7 @@
 #include <thread>
 
 #include "aaudio-player.h"
+#include "../output/pcm_convert.h"
 
 #if defined(__ARM_NEON) || defined(__ARM_NEON__)
 #include <arm_neon.h>
@@ -55,46 +56,6 @@ namespace {
 }  // namespace
 
 /**
- * Converts [numSamples] float32 samples from [src] to signed 16-bit integers in [dst].
- * Uses NEON to process 4 samples per instruction on ARM; scalar fallback otherwise.
- * Values are scaled by 32767 and clamped to [-32768, 32767].
- *
- * @param src        Input float32 PCM samples in approximately [-1.0, 1.0].
- * @param dst        Output int16 buffer of at least [numSamples] elements.
- * @param numSamples Total number of samples to convert.
- */
-static void convertFloatToInt16(const float *__restrict src,
-                                int16_t *__restrict dst,
-                                int32_t numSamples) {
-#if AAUDIO_NEON_ENABLED
-    const float32x4_t vScale = vdupq_n_f32(32767.0f);
-    const float32x4_t vMax   = vdupq_n_f32( 32767.0f);
-    const float32x4_t vMin   = vdupq_n_f32(-32768.0f);
-
-    int32_t i = 0;
-    for (; i <= numSamples - 4; i += 4) {
-        float32x4_t f   = vld1q_f32(src + i);
-        float32x4_t s   = vminq_f32(vmaxq_f32(vmulq_f32(f, vScale), vMin), vMax);
-        int32x4_t   i32 = vcvtq_s32_f32(s);
-        int16x4_t   i16 = vmovn_s32(i32);
-        vst1_s16(dst + i, i16);
-    }
-    /** Scalar tail for any remaining samples. */
-    for (; i < numSamples; ++i) {
-        float s = src[i] * 32767.0f;
-        dst[i]  = static_cast<int16_t>(
-                s < -32768.0f ? -32768 : (s > 32767.0f ? 32767 : static_cast<int16_t>(s)));
-    }
-#else
-    for (int32_t i = 0; i < numSamples; ++i) {
-        float s = src[i] * 32767.0f;
-        dst[i] = static_cast<int16_t>(
-                s < -32768.0f ? -32768 : (s > 32767.0f ? 32767 : static_cast<int16_t>(s)));
-    }
-#endif
-}
-
-/**
  * Builds and opens a brand new AAudio stream using the parameters already stored
  * on [ctx] (sampleRate / channelCount / safeBufferMode), registers the disconnect
  * error callback on it, and sizes its buffer the same way [nativeAaudioCreate]
@@ -108,6 +69,27 @@ static void convertFloatToInt16(const float *__restrict src,
  *
  * @return The freshly opened stream (caller takes ownership), or nullptr on failure.
  */
+/** The AAudio format for a requested bit depth (0 = float). */
+static aaudio_format_t aaudioFormatFor(int32_t bits) {
+    switch (bits) {
+        case 16: return AAUDIO_FORMAT_PCM_I16;
+        case 24: return AAUDIO_FORMAT_PCM_I24_PACKED;
+        case 32: return AAUDIO_FORMAT_PCM_I32;
+        default: return AAUDIO_FORMAT_PCM_FLOAT;
+    }
+}
+
+/** Bits of an AAudio format: 0 float, 16/24/32 integer, -1 unknown. */
+static int32_t aaudioBitsOf(aaudio_format_t format) {
+    switch (format) {
+        case AAUDIO_FORMAT_PCM_FLOAT: return 0;
+        case AAUDIO_FORMAT_PCM_I16: return 16;
+        case AAUDIO_FORMAT_PCM_I24_PACKED: return 24;
+        case AAUDIO_FORMAT_PCM_I32: return 32;
+        default: return -1;
+    }
+}
+
 static AAudioStream *openAaudioStream(AaudioContext *ctx, aaudio_format_t *outFormat) {
     AAudioStreamBuilder *builder = nullptr;
     aaudio_result_t result = AAudio_createStreamBuilder(&builder);
@@ -116,7 +98,6 @@ static AAudioStream *openAaudioStream(AaudioContext *ctx, aaudio_format_t *outFo
         return nullptr;
     }
 
-    AAudioStreamBuilder_setFormat(builder, AAUDIO_FORMAT_PCM_FLOAT);
     AAudioStreamBuilder_setSampleRate(builder, ctx->sampleRate);
     AAudioStreamBuilder_setChannelCount(builder, ctx->channelCount);
     AAudioStreamBuilder_setUsage(builder, AAUDIO_USAGE_MEDIA);
@@ -128,19 +109,32 @@ static AAudioStream *openAaudioStream(AaudioContext *ctx, aaudio_format_t *outFo
             (static_cast<int64_t>(ctx->sampleRate) * ctx->targetMs * 2) / 1000));
 
     AAudioStream *stream = nullptr;
-    if (ctx->safeBufferMode) {
-        AAudioStreamBuilder_setPerformanceMode(builder, AAUDIO_PERFORMANCE_MODE_NONE);
-        AAudioStreamBuilder_setSharingMode(builder, AAUDIO_SHARING_MODE_SHARED);
-        result = AAudioStreamBuilder_openStream(builder, &stream);
-    } else {
-        AAudioStreamBuilder_setPerformanceMode(builder, AAUDIO_PERFORMANCE_MODE_LOW_LATENCY);
-        AAudioStreamBuilder_setSharingMode(builder, AAUDIO_SHARING_MODE_EXCLUSIVE);
-        result = AAudioStreamBuilder_openStream(builder, &stream);
-        if (result != AAUDIO_OK) {
-            AAUDIO_LOGW("openAaudioStream: exclusive open failed (%d), retrying shared", result);
+    auto tryOpen = [&](aaudio_format_t format) {
+        AAudioStreamBuilder_setFormat(builder, format);
+        stream = nullptr;
+        if (ctx->safeBufferMode) {
+            AAudioStreamBuilder_setPerformanceMode(builder, AAUDIO_PERFORMANCE_MODE_NONE);
             AAudioStreamBuilder_setSharingMode(builder, AAUDIO_SHARING_MODE_SHARED);
             result = AAudioStreamBuilder_openStream(builder, &stream);
+        } else {
+            AAudioStreamBuilder_setPerformanceMode(builder, AAUDIO_PERFORMANCE_MODE_LOW_LATENCY);
+            AAudioStreamBuilder_setSharingMode(builder, AAUDIO_SHARING_MODE_EXCLUSIVE);
+            result = AAudioStreamBuilder_openStream(builder, &stream);
+            if (result != AAUDIO_OK) {
+                AAUDIO_LOGW("openAaudioStream: exclusive open failed (%d), retrying shared", result);
+                AAudioStreamBuilder_setSharingMode(builder, AAUDIO_SHARING_MODE_SHARED);
+                result = AAudioStreamBuilder_openStream(builder, &stream);
+            }
         }
+    };
+
+    const aaudio_format_t wanted = aaudioFormatFor(ctx->requestedBits);
+    tryOpen(wanted);
+    if ((result != AAUDIO_OK || !stream) && wanted != AAUDIO_FORMAT_PCM_FLOAT) {
+        // Integer formats other than 16-bit need Android 12, and some phones refuse them.
+        AAUDIO_LOGW("openAaudioStream: format %d refused (%d), opening float instead",
+                    static_cast<int>(wanted), result);
+        tryOpen(AAUDIO_FORMAT_PCM_FLOAT);
     }
 
     AAudioStreamBuilder_delete(builder);
@@ -151,10 +145,9 @@ static AAudioStream *openAaudioStream(AaudioContext *ctx, aaudio_format_t *outFo
     }
 
     *outFormat = AAudioStream_getFormat(stream);
-    if (*outFormat != AAUDIO_FORMAT_PCM_FLOAT) {
-        AAUDIO_LOGW("openAaudioStream: requested FLOAT but HAL negotiated format=%d "
-                    "— nativeAaudioWrite will convert float→int16 on every call",
-                    static_cast<int>(*outFormat));
+    if (*outFormat != wanted) {
+        AAUDIO_LOGW("openAaudioStream: asked for format=%d, stream opened with format=%d",
+                    static_cast<int>(wanted), static_cast<int>(*outFormat));
     }
 
     const int32_t burstFrames = AAudioStream_getFramesPerBurst(stream);
@@ -298,7 +291,8 @@ extern "C" {
 JNIEXPORT jlong JNICALL
 Java_com_madmax_player_engine_processors_AAudioOutputProcessor_nativeAaudioCreate(
         JNIEnv * /*env*/, jobject /*thiz*/,
-        jint sampleRate, jint channelCount, jboolean useSafeBuffers, jint targetMs) {
+        jint sampleRate, jint channelCount, jboolean useSafeBuffers, jint targetMs,
+        jint pcmBits) {
 
     auto *ctx = new(std::nothrow) AaudioContext();
     if (!ctx) {
@@ -314,7 +308,9 @@ Java_com_madmax_player_engine_processors_AAudioOutputProcessor_nativeAaudioCreat
     ctx->latencyMs = -1;
     ctx->stream = nullptr;
     ctx->conversionBuffer = nullptr;
-    ctx->conversionBufferCapacity = 0;
+    ctx->conversionBufferBytes = 0;
+    ctx->requestedBits = (pcmBits == 16 || pcmBits == 24 || pcmBits == 32) ? pcmBits : 0;
+    ctx->ditherSeed = 0x2545F491u;
     ctx->actualFormat = AAUDIO_FORMAT_PCM_FLOAT;
 
     AAudioStream *stream = openAaudioStream(ctx, &ctx->actualFormat);
@@ -359,9 +355,9 @@ Java_com_madmax_player_engine_processors_AAudioOutputProcessor_nativeAaudioStart
 /**
  * Writes interleaved float32 PCM frames to the AAudio stream.
  *
- * **Format dispatch (Bug 1 fix):** if [AaudioContext::actualFormat] is
- * [AAUDIO_FORMAT_PCM_I16], the float input is converted to int16 via
- * [convertFloatToInt16] before the [AAudioStream_write] call. The conversion
+ * **Format dispatch:** if [AaudioContext::actualFormat] is an integer format
+ * (16, 24 packed or 32-bit), the float input is converted with
+ * madmax_pcm::convert (output/pcm_convert.h) before the [AAudioStream_write] call. The conversion
  * scratch buffer ([AaudioContext::conversionBuffer]) is grown via [realloc]
  * only when the incoming block size exceeds the previous maximum; in steady
  * state no allocation occurs.
@@ -422,24 +418,22 @@ Java_com_madmax_player_engine_processors_AAudioOutputProcessor_nativeAaudioWrite
         }
     } else {
         /**
-         * Conversion path: HAL gave us AAUDIO_FORMAT_PCM_I16.
-         * Grow the scratch buffer only when the block size exceeds its current
-         * capacity (steady-state: zero allocation).
+         * Conversion path: the stream is 16, 24 (packed) or 32-bit integer. The scratch
+         * buffer only grows when a block is bigger than before (steady state: no allocation).
+         * 16-bit gets TPDF dither only when the user chose 16-bit.
          */
-        if (totalSamples > ctx->conversionBufferCapacity) {
-            auto *newBuf = static_cast<int16_t *>(
-                    realloc(ctx->conversionBuffer, totalSamples * sizeof(int16_t)));
-            if (!newBuf) {
-                AAUDIO_LOGE("nativeAaudioWrite: conversion buffer realloc failed "
-                            "(%d samples)", totalSamples);
-                env->ReleaseFloatArrayElements(pcmBuffer, buf, JNI_ABORT);
-                return -1;
-            }
-            ctx->conversionBuffer = newBuf;
-            ctx->conversionBufferCapacity = totalSamples;
+        const int32_t bits = aaudioBitsOf(ctx->actualFormat);
+        const int32_t width = madmax_pcm::bytesPerSample(bits);
+        if (width == 0 || !madmax_pcm::ensure(ctx->conversionBuffer, ctx->conversionBufferBytes,
+                                              static_cast<size_t>(totalSamples) * width)) {
+            AAUDIO_LOGE("nativeAaudioWrite: can't convert to format %d (%d samples)",
+                        static_cast<int>(ctx->actualFormat), totalSamples);
+            env->ReleaseFloatArrayElements(pcmBuffer, buf, JNI_ABORT);
+            return -1;
         }
 
-        convertFloatToInt16(buf, ctx->conversionBuffer, totalSamples);
+        madmax_pcm::convert(buf, ctx->conversionBuffer, totalSamples, bits,
+                            ctx->requestedBits == 16, ctx->ditherSeed);
 
         const aaudio_result_t written =
                 AAudioStream_write(ctx->stream, ctx->conversionBuffer, numFrames, kTimeoutNanos);
@@ -448,7 +442,7 @@ Java_com_madmax_player_engine_processors_AAudioOutputProcessor_nativeAaudioWrite
                 AAUDIO_LOGW("nativeAaudioWrite: stream disconnected — recovery will handle it");
                 ctx->running.store(false);
             } else {
-                AAUDIO_LOGE("nativeAaudioWrite: int16 write error (%d)", written);
+                AAUDIO_LOGE("nativeAaudioWrite: integer write error (%d)", written);
             }
             framesWritten = -1;
         } else {
@@ -564,16 +558,18 @@ Java_com_madmax_player_engine_processors_AAudioOutputProcessor_nativeAaudioGetBu
     std::unique_lock<std::timed_mutex> lock(ctx->streamMutex, kLockTimeout);
     if (!lock.owns_lock() || !ctx->stream) return nullptr;
 
-    // The last value is the underrun (xrun) count since the stream opened.
-    const jint values[5] = {
+    // Then the underrun (xrun) count since the stream opened, then the stream's format
+    // (0 float, 16/24/32 integer, -1 unknown).
+    const jint values[6] = {
             AAudioStream_getBufferSizeInFrames(ctx->stream),
             AAudioStream_getFramesPerBurst(ctx->stream),
             AAudioStream_getBufferCapacityInFrames(ctx->stream),
             AAudioStream_getSampleRate(ctx->stream),
-            AAudioStream_getXRunCount(ctx->stream)
+            AAudioStream_getXRunCount(ctx->stream),
+            aaudioBitsOf(AAudioStream_getFormat(ctx->stream))
     };
-    jintArray out = env->NewIntArray(5);
-    if (out) env->SetIntArrayRegion(out, 0, 5, values);
+    jintArray out = env->NewIntArray(6);
+    if (out) env->SetIntArrayRegion(out, 0, 6, values);
     return out;
 }
 
@@ -702,7 +698,7 @@ Java_com_madmax_player_engine_processors_AAudioOutputProcessor_nativeAaudioStop(
 
 /**
  * Stops, closes, and frees all resources owned by the [AaudioContext], including
- * the float→int16 [AaudioContext::conversionBuffer].
+ * the float→integer [AaudioContext::conversionBuffer].
  *
  * Sets [AaudioContext::destroyed] before taking the lock so any disconnect-recovery
  * thread that is mid-flight (see [recoverAaudioStream]) notices and backs off

@@ -5,6 +5,7 @@ import android.widget.TextView
 import com.madmax.player.R
 import com.madmax.player.core.dsp.Dither
 import com.madmax.player.core.output.OutputBuffer
+import com.madmax.player.core.output.OutputPcmFormat
 import com.madmax.player.core.output.UsbQuirks
 import com.madmax.player.core.playback.HeadsetButtonPolicy
 import com.madmax.player.core.playback.TrackResumePolicy
@@ -195,12 +196,27 @@ internal fun BasePreferenceFragment.buildEngineSection(section: String?): List<P
     )
 
     val outputBufferPopup = choicePopup(
-            R.string.output_buffer, R.string.output_buffer_summary,
-            intArrayOf(OutputBuffer.MODE_NORMAL, OutputBuffer.MODE_LOW_LATENCY),
+            R.string.output_buffer, R.string.output_buffer_summary, OutputBuffer.PRESETS_MS,
             {
-                getString(if (it == OutputBuffer.MODE_LOW_LATENCY) R.string.output_buffer_low_latency else R.string.output_buffer_normal)
+                when (it) {
+                    OutputBuffer.LOW_LATENCY_MS -> getString(R.string.output_buffer_ms_low_latency, it)
+                    OutputBuffer.NORMAL_MS -> getString(R.string.output_buffer_ms_recommended, it)
+                    else -> getString(R.string.output_buffer_ms, it)
+                }
             },
-            AudioPreferences::getOutputBufferMode, AudioPreferences::setOutputBufferMode)
+            AudioPreferences::getOutputBufferMs, AudioPreferences::setOutputBufferMs)
+
+    val outputPcmFormatPopup = choicePopup(
+            R.string.output_pcm_format, R.string.output_pcm_format_summary, OutputPcmFormat.CHOICES,
+            {
+                getString(when (it) {
+                    OutputPcmFormat.INT16 -> R.string.output_pcm_format_16
+                    OutputPcmFormat.INT24 -> R.string.output_pcm_format_24
+                    OutputPcmFormat.INT32 -> R.string.output_pcm_format_32
+                    else -> R.string.output_pcm_format_float
+                })
+            },
+            AudioPreferences::getOutputPcmFormat, AudioPreferences::setOutputPcmFormat)
 
     val usbDacControl = Preference(
             title = R.string.usb_dac,
@@ -1048,6 +1064,7 @@ internal fun BasePreferenceFragment.buildEngineSection(section: String?): List<P
         if (section == null) preferences.add(outputHeader)
         preferences.add(sinkPopup)
         preferences.add(outputBufferPopup)
+        preferences.add(outputPcmFormatPopup)
         // MadMax's own USB DAC driver: shown in every build (was debug-only), labelled experimental.
         preferences.add(usbDacControl)
         preferences.add(usbBitDepthPopup)

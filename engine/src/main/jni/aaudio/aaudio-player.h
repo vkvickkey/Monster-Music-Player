@@ -27,6 +27,7 @@
 
 #include <aaudio/AAudio.h>
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <mutex>
 
@@ -79,14 +80,20 @@ struct AaudioContext {
     int32_t targetMs;
 
     /**
-     * Heap scratch buffer used by [nativeAaudioWrite] for float→int16 conversion
-     * when [actualFormat] is [AAUDIO_FORMAT_PCM_I16]. Null when no conversion is
-     * needed or before the first write.
+     * Heap scratch buffer used by [nativeAaudioWrite] to convert float to the integer
+     * format the stream opened with (16, 24 packed or 32-bit). Null before the first
+     * integer write.
      */
-    int16_t *conversionBuffer;
+    void *conversionBuffer;
 
-    /** Current capacity of [conversionBuffer] in samples. */
-    int32_t conversionBufferCapacity;
+    /** Current size of [conversionBuffer] in bytes. */
+    size_t conversionBufferBytes;
+
+    /** Format MadMax asks for: 0 = float, 16/24/32 = integer (core OutputPcmFormat). */
+    int32_t requestedBits;
+
+    /** Random state for the 16-bit TPDF dither. */
+    uint32_t ditherSeed;
 
     /** True after [AAudioStream_requestStart] succeeds; cleared by [nativeAaudioStop]. */
     std::atomic<bool> running;

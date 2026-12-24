@@ -43,6 +43,7 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
+import com.madmax.player.core.output.OutputPcmFormat
 import com.madmax.player.core.playback.PlayCountPolicy
 import com.madmax.player.core.playback.BufferPolicy
 import com.madmax.player.core.playback.DecoderPolicy
@@ -1588,6 +1589,7 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 switchAudioMode()
             }
             AudioPreferences.OUTPUT_BUFFER,
+            AudioPreferences.OUTPUT_PCM_FORMAT,
             AudioPreferences.OUTPUT_SINK -> {
                 val sink = AudioPreferences.getOutputSink()
                 Log.d(TAG, "Output sink preference changed to: $sink — rebuilding audio pipeline...")
@@ -2275,7 +2277,10 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 lyricsLabel = extras?.lyrics.orEmpty(),
                 decoderReason = AudioInfoLabels.decoderReason(
                         AudioPreferences.getAudioDecoder(), decoderLabel, ffmpegFallbackActive, ffmpegReader),
-                underruns = sinkStats?.underruns ?: -1
+                underruns = sinkStats?.underruns ?: -1,
+                streamFormatLabel = sinkStats?.let {
+                    OutputPcmFormat.streamLabel(it.streamBits, AudioPreferences.getOutputPcmFormat())
+                }.orEmpty()
         )
 
         AudioPipelineManager.updateSnapshot(snapshot)

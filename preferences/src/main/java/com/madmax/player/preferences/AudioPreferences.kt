@@ -3,6 +3,7 @@ package com.madmax.player.preferences
 import androidx.core.content.edit
 import com.madmax.player.core.dsp.Dither
 import com.madmax.player.core.output.OutputBuffer
+import com.madmax.player.core.output.OutputPcmFormat
 import com.madmax.player.manager.SharedPreferences
 
 object AudioPreferences {
@@ -448,16 +449,31 @@ object AudioPreferences {
     /** Convenience check — true when the user chose OpenSL ES (Oboe on its OpenSL ES backend). */
     fun isOpenSlEnabled(): Boolean = getOutputSink() == SINK_OPENSL
 
-    /** Output buffer mode for Oboe, AAudio and OpenSL ES: `OutputBuffer.MODE_*` (core.output). */
+    /**
+     * Output buffer for Oboe, AAudio and OpenSL ES in milliseconds, one of
+     * `OutputBuffer.PRESETS_MS` (core.output). The key once held a mode (0 = Normal, 1 = Low
+     * latency); those values still read as 200 and 40 ms.
+     */
     const val OUTPUT_BUFFER = "output_buffer_mode"
 
-    fun getOutputBufferMode(): Int {
-        val mode = SharedPreferences.getSharedPreferences().getInt(OUTPUT_BUFFER, OutputBuffer.MODE_NORMAL)
-        return if (mode == OutputBuffer.MODE_LOW_LATENCY) mode else OutputBuffer.MODE_NORMAL
+    fun getOutputBufferMs(): Int = OutputBuffer.msFromStored(
+            SharedPreferences.getSharedPreferences().getInt(OUTPUT_BUFFER, OutputBuffer.NORMAL_MS))
+
+    fun setOutputBufferMs(ms: Int) {
+        SharedPreferences.getSharedPreferences().edit { putInt(OUTPUT_BUFFER, OutputBuffer.msFromStored(ms)) }
     }
 
-    fun setOutputBufferMode(mode: Int) {
-        SharedPreferences.getSharedPreferences().edit { putInt(OUTPUT_BUFFER, mode) }
+    /**
+     * Sample format asked of AAudio, Oboe and OpenSL ES: `OutputPcmFormat.FLOAT` (default) or
+     * 16/24/32-bit integer (core.output). A phone that refuses it gets float.
+     */
+    const val OUTPUT_PCM_FORMAT = "output_pcm_format"
+
+    fun getOutputPcmFormat(): Int = OutputPcmFormat.fromStored(
+            SharedPreferences.getSharedPreferences().getInt(OUTPUT_PCM_FORMAT, OutputPcmFormat.FLOAT))
+
+    fun setOutputPcmFormat(format: Int) {
+        SharedPreferences.getSharedPreferences().edit { putInt(OUTPUT_PCM_FORMAT, OutputPcmFormat.fromStored(format)) }
     }
 
     // --------------------------------------------------------------------------------------------- //

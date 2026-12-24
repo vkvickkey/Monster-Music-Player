@@ -35,7 +35,9 @@ class OboeOutputProcessor(
         channelCount: Int,
         useSafeBuffers: Boolean = false,
         targetMs: Int = 200,
-        forceOpenSl: Boolean = false
+        forceOpenSl: Boolean = false,
+        /** 0 = float, 16/24/32 = integer (core OutputPcmFormat); refused formats open as float. */
+        pcmBits: Int = 0
 ) {
 
     private var nativeHandle: Long = 0L
@@ -57,7 +59,7 @@ class OboeOutputProcessor(
         get() = nativeHandle != 0L && nativeOboeIsRunning(nativeHandle)
 
     init {
-        nativeHandle = nativeOboeCreate(sampleRate, channelCount, useSafeBuffers, targetMs, forceOpenSl)
+        nativeHandle = nativeOboeCreate(sampleRate, channelCount, useSafeBuffers, targetMs, forceOpenSl, pcmBits)
         if (nativeHandle == 0L) {
             Log.e(TAG, "nativeOboeCreate returned 0 — check logcat for native errors")
         }
@@ -158,7 +160,7 @@ class OboeOutputProcessor(
     }
 
     private external fun nativeOboeCreate(sampleRate: Int, channelCount: Int, useSafeBuffers: Boolean,
-                                          targetMs: Int, forceOpenSl: Boolean): Long
+                                          targetMs: Int, forceOpenSl: Boolean, pcmBits: Int): Long
     private external fun nativeOboeStart(handle: Long): Boolean
 
     /**

@@ -13,7 +13,7 @@ class AudioInfoStagesTest {
             measured: Boolean = true, kind: String = "speaker", library: String = "Queue - 1 / 111",
             outputLatency: Int = 120, connection: String = "", androidResampling: String = "",
             dspRate: Int = outRate, buffers: String = "2x (80 ms, 15360 frames)", latency: Int = 160,
-            fileName: String = "", underruns: Int = 0
+            fileName: String = "", underruns: Int = 0, streamFormat: String = ""
     ) = AudioPipelineSnapshot(
             trackFormat = "FLAC", bitDepth = 24, sampleRateHz = 88200, bitrateKbps = 2823, channels = 2,
             decoderName = "Android (hardware)", inputSampleRate = inRate, outputSampleRate = outRate,
@@ -35,7 +35,8 @@ class AudioInfoStagesTest {
             fileName = fileName, filePath = "/storage/emulated/0/Music/$fileName", fileSizeLabel = "34.2 MB",
             durationLabel = "4:12", compression = "Lossless", replayGainTagsLabel = "Track -7.20 dB",
             artworkLabel = "Embedded", lyricsLabel = "Not found",
-            decoderReason = "Automatic: Android has a decoder for this format", underruns = underruns)
+            decoderReason = "Automatic: Android has a decoder for this format", underruns = underruns,
+            streamFormatLabel = streamFormat)
 
     private fun stage(s: List<Stage>, title: String) = s.first { it.title == title }
     private fun headings(st: Stage) = st.groups.map { it.heading }
@@ -106,6 +107,14 @@ class AudioInfoStagesTest {
         assertTrue(out.groups.first { it.heading == "Latency" }.lines.any { it.text == "Not reported" })
         assertEquals("None", stage(AudioInfoStages.build(snapshot()), "Output")
                 .groups.first { it.heading == "Underruns" }.lines.single().text)
+    }
+
+    @Test
+    fun outputShowsTheStreamFormatInsteadOfTheDeviceGuessWhenKnown() {
+        val known = stage(AudioInfoStages.build(snapshot(streamFormat = "24-bit integer")), "Output")
+        assertEquals(listOf("AAudio", "Stream: 24-bit integer", "192 kHz"), known.groups.first().lines.map { it.text })
+        val unknown = stage(AudioInfoStages.build(snapshot()), "Output")
+        assertEquals(listOf("AAudio", "24 bit", "192 kHz"), unknown.groups.first().lines.map { it.text })
     }
 
     @Test

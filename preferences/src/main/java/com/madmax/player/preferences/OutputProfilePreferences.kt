@@ -2,6 +2,7 @@ package com.madmax.player.preferences
 
 import androidx.core.content.edit
 import com.madmax.player.core.output.OutputBuffer
+import com.madmax.player.core.output.OutputPcmFormat
 import com.madmax.player.manager.SharedPreferences
 import org.json.JSONArray
 import org.json.JSONObject
@@ -53,6 +54,7 @@ object OutputProfilePreferences {
     private const val JSON_OUT_LIMITER = "out_limiter"
     private const val JSON_OUT_SINK = "out_sink"
     private const val JSON_OUT_BUFFER = "out_buffer_mode"
+    private const val JSON_OUT_PCM_FORMAT = "out_pcm_format"
     private const val JSON_DVC = "dvc_enabled"
     private const val JSON_DVC_VOLUME = "dvc_volume"
     private const val JSON_DVC_BOOST = "dvc_max_boost"
@@ -130,7 +132,8 @@ object OutputProfilePreferences {
         json.put(JSON_OUT_DITHER_TYPE, AudioPreferences.getDitherType())
         json.put(JSON_OUT_LIMITER, AudioPreferences.isOutputLimiterEnabled())
         json.put(JSON_OUT_SINK, AudioPreferences.getOutputSink())
-        json.put(JSON_OUT_BUFFER, AudioPreferences.getOutputBufferMode())
+        json.put(JSON_OUT_BUFFER, AudioPreferences.getOutputBufferMs())
+        json.put(JSON_OUT_PCM_FORMAT, AudioPreferences.getOutputPcmFormat())
         json.put(JSON_DVC, PlaybackPreferences.isDvcEnabled())
         json.put(JSON_DVC_VOLUME, PlaybackPreferences.getDvcVolume())
         json.put(JSON_DVC_BOOST, PlaybackPreferences.getDvcMaxBoostDb().toDouble())
@@ -218,9 +221,13 @@ object OutputProfilePreferences {
                        else AudioPreferences.SINK_AUDIO_TRACK)
             }
             if (json.has(JSON_OUT_BUFFER)) {
-                val mode = json.optInt(JSON_OUT_BUFFER, OutputBuffer.MODE_NORMAL)
+                // Older profiles hold a mode (0/1); msFromStored reads both kinds.
                 putInt(AudioPreferences.OUTPUT_BUFFER,
-                       if (mode == OutputBuffer.MODE_LOW_LATENCY) mode else OutputBuffer.MODE_NORMAL)
+                       OutputBuffer.msFromStored(json.optInt(JSON_OUT_BUFFER, OutputBuffer.NORMAL_MS)))
+            }
+            if (json.has(JSON_OUT_PCM_FORMAT)) {
+                putInt(AudioPreferences.OUTPUT_PCM_FORMAT,
+                       OutputPcmFormat.fromStored(json.optInt(JSON_OUT_PCM_FORMAT, OutputPcmFormat.FLOAT)))
             }
             if (json.has(JSON_DVC_VOLUME)) {
                 putInt(PlaybackPreferences.DVC_VOLUME, json.optInt(JSON_DVC_VOLUME, PlaybackPreferences.DEFAULT_DVC_VOLUME).coerceIn(0, 100))

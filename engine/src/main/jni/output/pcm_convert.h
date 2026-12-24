@@ -1,0 +1,93 @@
+#pragma once
+/**
+ * Float → integer PCM for the AAudio and Oboe outputs (MadMax's own code).
+ *
+ * Same rules as core/output/OutputPcmFormat.kt, which unit-tests them: full scale is 2^15,
+ * 2^23 or 2^31, values are rounded and clamped, NaN becomes silence. A 16-bit output the user
+ * chose gets TPDF dither (two uniform randoms, ±1 LSB peak) so quiet fades don't turn grainy.
+ */
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+
+namespace madmax_pcm {
+
+    inline double clean(float x) { return std::isfinite(x) ? static_cast<double>(x) : 0.0; }
+
+    inline int16_t toI16(double v) {
+        const long r = std::lround(v);
+        return static_cast<int16_t>(r < -32768 ? -32768 : (r > 32767 ? 32767 : r));
+    }
+
+    inline void floatToI16(const float *src, int16_t *dst, int32_t n) {
+        for (int32_t i = 0; i < n; ++i) dst[i] = toI16(clean(src[i]) * 32768.0);
+    }
+
+    /** [seed] carries the random state between calls. */
+    inline void floatToI16Tpdf(const float *src, int16_t *dst, int32_t n, uint32_t &seed) {
+        for (int32_t i = 0; i < n; ++i) {
+            seed = seed * 1664525u + 1013904223u;
+            const double a = (seed >> 8) * (1.0 / 16777216.0);
+            seed = seed * 1664525u + 1013904223u;
+            const double b = (seed >> 8) * (1.0 / 16777216.0);
+            dst[i] = toI16(clean(src[i]) * 32768.0 + (a - b));
+        }
+    }
+
+    /** Little-endian, 3 bytes per sample. */
+    inline void floatToI24Packed(const float *src, uint8_t *dst, int32_t n) {
+        for (int32_t i = 0; i < n; ++i) {
+            long r = std::lround(clean(src[i]) * 8388608.0);
+            if (r < -8388608) r = -8388608;
+            if (r > 8388607) r = 8388607;
+            const auto v = static_cast<uint32_t>(static_cast<int32_t>(r));
+            dst[3 * i] = static_cast<uint8_t>(v);
+            dst[3 * i + 1] = static_cast<uint8_t>(v >> 8);
+            dst[3 * i + 2] = static_cast<uint8_t>(v >> 16);
+        }
+    }
+
+    inline void floatToI32(const float *src, int32_t *dst, int32_t n) {
+        for (int32_t i = 0; i < n; ++i) {
+            const long long r = std::llround(clean(src[i]) * 2147483648.0);
+            dst[i] = static_cast<int32_t>(r < INT32_MIN ? INT32_MIN : (r > INT32_MAX ? INT32_MAX : r));
+        }
+    }
+
+    /** Bytes per sample for 16/24/32 (24 is packed), 0 for anything else. */
+    inline int32_t bytesPerSample(int32_t bits) {
+        return bits == 16 ? 2 : bits == 24 ? 3 : bits == 32 ? 4 : 0;
+    }
+
+    /** Grows [buf] to at least [bytes]; false when out of memory. */
+    inline bool ensure(void *&buf, size_t &capacity, size_t bytes) {
+        if (bytes <= capacity) return true;
+        void *grown = std::realloc(buf, bytes);
+        if (!grown) return false;
+        buf = grown;
+        capacity = bytes;
+        return true;
+    }
+
+    /**
+     * Converts [n] samples into [dst] for an integer stream of [bits]. [dither] picks TPDF for
+     * 16-bit. Returns false for an unknown format.
+     */
+    inline bool convert(const float *src, void *dst, int32_t n, int32_t bits, bool dither,
+                        uint32_t &seed) {
+        switch (bits) {
+            case 16:
+                if (dither) floatToI16Tpdf(src, static_cast<int16_t *>(dst), n, seed);
+                else floatToI16(src, static_cast<int16_t *>(dst), n);
+                return true;
+            case 24:
+                floatToI24Packed(src, static_cast<uint8_t *>(dst), n);
+                return true;
+            case 32:
+                floatToI32(src, static_cast<int32_t *>(dst), n);
+                return true;
+            default:
+                return false;
+        }
+    }
+}  // namespace madmax_pcm
