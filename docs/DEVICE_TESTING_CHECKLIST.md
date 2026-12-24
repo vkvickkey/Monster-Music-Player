@@ -458,4 +458,6 @@ Settings > Library > Scan When Music Files Change on.
 - [ ] Accent colours: Ocean, Crimson, Amber, Lime, Indigo, Steel apply everywhere and survive a restart.
 - [ ] Search: search "abba", open a result, go back and clear the box: "abba" shows as a chip; tap fills the box; long tap removes it.
 - [ ] TalkBack: player buttons, search, menu, sleep timer, equalizer, repeat, lyrics read their names; album art is skipped.
+- [ ] Fresh install with a slow first scan: open Settings before the scan finishes; the player does not jump over Settings.
+- [ ] A 2-disc album shows "1-01 …" on disc 1 and "2-01 …" on disc 2; a folder page shows track numbers.
 

@@ -351,4 +351,24 @@ object UserInterfacePreferences {
     fun setPreviousRestartMs(ms: Long) {
         getSharedPreferences().edit { putLong(PREVIOUS_RESTART_MS, ms) }
     }
+
+    private const val OLD_DEFAULTS_KEPT = "ui_old_defaults_kept"
+
+    /**
+     * The defaults became Player home + Full Art player. Someone upgrading who never chose
+     * keeps what they had (Dashboard + Carousel); runs once, before the home is shown.
+     */
+    fun keepOldDefaultsOnce(freshInstall: Boolean) {
+        val prefs = getSharedPreferences()
+        val done = prefs.getBoolean(OLD_DEFAULTS_KEPT, false)
+        prefs.edit {
+            if (com.madmax.player.core.ui.StartScreen.keepOldDefaults(freshInstall, done, prefs.contains(HOME_INTERFACE))) {
+                putInt(HOME_INTERFACE, HOME_INTERFACE_DASHBOARD)
+            }
+            if (com.madmax.player.core.ui.StartScreen.keepOldDefaults(freshInstall, done, prefs.contains(PLAYER_INTERFACE))) {
+                putInt(PLAYER_INTERFACE, PLAYER_INTERFACE_CAROUSEL)
+            }
+            putBoolean(OLD_DEFAULTS_KEPT, true)
+        }
+    }
 }

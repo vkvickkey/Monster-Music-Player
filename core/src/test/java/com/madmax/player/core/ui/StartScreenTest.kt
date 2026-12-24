@@ -18,6 +18,24 @@ class StartScreenTest {
     }
 
     @Test
+    fun playerOnlyLandsOnTheUntouchedLibraryList() {
+        // A slow first scan: the user already went to Settings / Search / an album meanwhile.
+        assertTrue(StartScreen.stillOnLibraryRoot(topIsLibraryList = true, backStackSize = 0))
+        assertFalse(StartScreen.stillOnLibraryRoot(topIsLibraryList = false, backStackSize = 1))
+        assertFalse(StartScreen.stillOnLibraryRoot(topIsLibraryList = true, backStackSize = 1))
+    }
+
+    @Test
+    fun upgradesKeepTheOldHomeAndPlayerUnlessTheyPickedOne() {
+        // Upgrade, never chose: keep the old defaults (Dashboard home, Carousel player).
+        assertTrue(StartScreen.keepOldDefaults(freshInstall = false, alreadyDone = false, hasChoice = false))
+        // Fresh install gets the new Player start; a saved choice is never overwritten.
+        assertFalse(StartScreen.keepOldDefaults(freshInstall = true, alreadyDone = false, hasChoice = false))
+        assertFalse(StartScreen.keepOldDefaults(freshInstall = false, alreadyDone = false, hasChoice = true))
+        assertFalse(StartScreen.keepOldDefaults(freshInstall = false, alreadyDone = true, hasChoice = false))
+    }
+
+    @Test
     fun libraryCountsCountDistinctNamesIgnoringCaseAndBlanks() {
         data class S(val album: String?, val artist: String?, val genre: String?, val folder: String?)
         val songs = listOf(

@@ -450,15 +450,20 @@ class MainActivity : BaseActivity(), MiniPlayerCallbacks {
                 alreadyOpened = playerAtStartDone,
                 playerOnTop = playerOnTop)
         if (!open) return
-        playerAtStartPending = false
-        playerAtStartDone = true
         // Wait for the library list's transaction so the player lands on top of it.
         binding.root.post {
-            if (isFinishing || isDestroyed || supportFragmentManager.isStateSaved) return@post
-            val top = supportFragmentManager.fragments.lastOrNull { it is ScopedFragment } as? ScopedFragment
-            top?.openFragment(openPlayerForCurrentPreference(), BasePlayerFragment.TAG)
+            if (isFinishing || isDestroyed) return@post
+            // App in the background: try again when it comes back (onResume).
+            if (supportFragmentManager.isStateSaved || playerAtStartDone) return@post
+            val top = supportFragmentManager.findFragmentById(R.id.fragment_container)
+            playerAtStartPending = false
+            playerAtStartDone = true
+            // The user has moved on (slow first scan): leave them where they are.
+            if (!StartScreen.stillOnLibraryRoot(top is SimpleHome, supportFragmentManager.backStackEntryCount)) return@post
+            (top as ScopedFragment).openFragment(openPlayerForCurrentPreference(), BasePlayerFragment.TAG)
         }
     }
+
 
     /**
      * Shows or hides the action bar above the mini player based on how many songs
@@ -685,7 +690,11 @@ class MainActivity : BaseActivity(), MiniPlayerCallbacks {
      */
     override fun onStateReady() {
         if (MediaPlaybackManager.getSongs().isEmpty()) return
+        // The player is about to open on top: don't slide the mini player in just to hide it.
+        val openingPlayer = playerAtStartPending && !playerAtStartDone &&
+                UserInterfacePreferences.getHomeInterface() == UserInterfacePreferences.HOME_INTERFACE_PLAYER
         if (playerAtStartPending) openPlayerAtStartIfDue()
+        if (openingPlayer) return
         val fragment = supportFragmentManager.fragments.lastOrNull { it.isVisible }
         val wantsVisible = (fragment as? MiniPlayerPolicy)?.wantsMiniPlayerVisible ?: true
         if (wantsVisible) {
@@ -777,6 +786,8 @@ class MainActivity : BaseActivity(), MiniPlayerCallbacks {
         // we want the lyrics to show up immediately without forcing a full song reload.
         // refreshIfNoLyrics() is smart enough to skip this when lyrics are already loaded.
         lyricsManager.refreshIfNoLyrics()
+        // Start-up player open that was due while the app was in the background.
+        if (playerAtStartPending && !playerAtStartDone) openPlayerAtStartIfDue()
         runDatabaseScanner()
 
         // Flipped AFTER runDatabaseScanner() so the very first onResume() following a

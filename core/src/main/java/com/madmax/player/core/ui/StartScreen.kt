@@ -5,6 +5,18 @@ package com.madmax.player.core.ui
  * (the player's Library button and Back go there).
  */
 object StartScreen {
+    /**
+     * The player goes on top only if the user is still on the untouched library list
+     * (the list is the root and isn't on the back stack, so it must be empty); a slow first
+     * scan must not push it over Settings or Search.
+     */
+    fun stillOnLibraryRoot(topIsLibraryList: Boolean, backStackSize: Int): Boolean =
+        topIsLibraryList && backStackSize == 0
+
+    /** An upgrade that never picked a home/player keeps the old defaults, once. */
+    fun keepOldDefaults(freshInstall: Boolean, alreadyDone: Boolean, hasChoice: Boolean): Boolean =
+        !freshInstall && !alreadyDone && !hasChoice
+
 
     /**
      * Whether to put the player on top of the library list now. Only on a cold start, once,

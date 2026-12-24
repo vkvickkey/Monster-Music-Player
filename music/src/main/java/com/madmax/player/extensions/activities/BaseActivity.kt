@@ -42,6 +42,7 @@ import com.madmax.player.preferences.AlbumArtPreferences
 import com.madmax.player.preferences.AppearancePreferences
 import com.madmax.player.preferences.AudioPreferences
 import com.madmax.player.preferences.FxSoundPreferences
+import com.madmax.player.preferences.UserInterfacePreferences
 import com.madmax.player.preferences.BehaviourPreferences
 import com.madmax.player.preferences.PlaybackPreferences
 import com.madmax.player.preferences.ConfigurationPreferences
@@ -102,6 +103,7 @@ open class BaseActivity : AppCompatActivity(), SharedPreferences.OnSharedPrefere
         // Settings > Audio shows the decoder before the player service may have started.
         AudioPreferences.migrateDecoderToAutomaticOnce()
         FxSoundPreferences.applyDefaultOnce(isFreshInstall(newBase))
+        UserInterfacePreferences.keepOldDefaultsOnce(isFreshInstall(newBase))
         registerSharedPreferenceChangeListener()
         registerEncryptedSharedPreferencesListener()
 

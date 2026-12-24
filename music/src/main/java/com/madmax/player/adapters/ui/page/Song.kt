@@ -36,14 +36,16 @@ class Song(val binding: AdapterStyleListBinding) : VerticalListViewHolder(bindin
      * @param totalSongs    Total number of songs in the current page list, used when [showTrackInfo] is true.
      * @param showDisc      When true (album with several discs) the disc number is shown before the track.
      */
-    fun bind(audio: Audio, showTrackInfo: Boolean = false, totalSongs: Int = 0, showDisc: Boolean = false) {
+    fun bind(audio: Audio, showTrackInfo: Boolean = false, totalSongs: Int = 0, showDisc: Boolean = false,
+             numberedPage: Boolean = showTrackInfo) {
         binding.apply {
             // Poweramp-style "03. Title" (Settings > Library > Track numbers); when the number is
             // in front of the title, the second detail line doesn't repeat it.
             val properTitle = audio.getProperTitle()
             val numbered = TrackNumbers.title(properTitle, audio.trackNumber, audio.discNumber,
                     LibraryPreferences.getTrackNumbersMode(),
-                    if (showTrackInfo) TrackNumbers.WHERE_ALBUM else TrackNumbers.WHERE_LIST)
+                    if (numberedPage) TrackNumbers.WHERE_ALBUM else TrackNumbers.WHERE_LIST,
+                    multiDisc = showDisc)
             title.setTextOrUnknown(numbered)
             title.addAudioQualityIcon(audio)
             secondaryDetail.setTextOrUnknown(audio.getProperArtists())

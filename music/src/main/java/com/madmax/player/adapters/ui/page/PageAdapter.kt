@@ -420,7 +420,9 @@ class PageAdapter(
                 val songItem = item as PageItem.SongItem
                 val showTrackInfo = pageType is PageType.AlbumPage
                 val showDisc = showTrackInfo && spansSeveralDiscs(songItem.allSongs)
-                holder.bind(songItem.audio, showTrackInfo, songItem.allSongs.size, showDisc)
+                // "Album pages and folders" track numbers (Settings > Library > Track numbers).
+                holder.bind(songItem.audio, showTrackInfo, songItem.allSongs.size, showDisc,
+                        numberedPage = showTrackInfo || pageType is PageType.FolderPage)
                 holder.binding.container.setOnClickListener {
                     listener?.onSongClicked(songItem.allSongs, songItem.position, holder.binding.cover)
                 }

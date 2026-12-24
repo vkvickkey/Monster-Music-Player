@@ -22,6 +22,13 @@ class TrackNumbersTest {
     }
 
     @Test
+    fun aMultiDiscAlbumShowsTheDiscOnEveryRowEvenDiscOne() {
+        assertEquals("1-05. Song", TrackNumbers.title("Song", "5", "1", TrackNumbers.MODE_ALBUMS, TrackNumbers.WHERE_ALBUM, multiDisc = true))
+        assertEquals("2-05. Song", TrackNumbers.title("Song", "5", "2", TrackNumbers.MODE_ALBUMS, TrackNumbers.WHERE_ALBUM, multiDisc = true))
+        assertEquals("05. Song", TrackNumbers.title("Song", "5", null, TrackNumbers.MODE_ALBUMS, TrackNumbers.WHERE_ALBUM, multiDisc = true))
+    }
+
+    @Test
     fun missingOrBadNumbersLeaveTheTitleAlone() {
         assertEquals("Song", TrackNumbers.title("Song", null, null, TrackNumbers.MODE_ALL, TrackNumbers.WHERE_ALBUM))
         assertEquals("Song", TrackNumbers.title("Song", "", null, TrackNumbers.MODE_ALL, TrackNumbers.WHERE_ALBUM))

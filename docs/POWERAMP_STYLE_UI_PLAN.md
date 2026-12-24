@@ -170,7 +170,7 @@ The steps can run back to back; the only hard stop is UI-12, which needs a phone
 
 | Step | Built 🟡 | Not built yet (still open) |
 |---|---|---|
-| UI-1 | Home choice "Player" (default for new installs) with Full Art as default player: the library list is the root and the player opens on top once the saved queue is ready (`core/.../ui/StartScreen.kt`, `J/activities/MainActivity.kt`). Library button / Back go to the list. Old homes still selectable. The bottom bar (Library · Equalizer · Search · Menu) already existed. | Existing users keep their old home until they pick "Player". |
+| UI-1 | Home choice "Player" (default for new installs) with Full Art as default player: the library list is the root and the player opens on top once the saved queue is ready (`core/.../ui/StartScreen.kt`, `J/activities/MainActivity.kt`). Library button / Back go to the list. Old homes still selectable. The bottom bar (Library · Equalizer · Search · Menu) already existed. | Existing users keep their old home and player (Dashboard, Carousel) until they pick "Player" — set once on upgrade. |
 | UI-2 | Library list = the existing Simple home with counts on Songs, Albums, Artists, Genres, Folders, Queue (`LibraryCounts`, `AdapterSimpleHome.kt`, `L/adapter_home_simple.xml`). | No new `LibraryHome.kt` (not needed); no counts on Playlists, Favorites, Recently added, Most played. |
 | UI-3 | Settings › Library › Track numbers: Off / Album pages and folders (default) / Everywhere; "03. Title", "2-05. Title" for later discs (`core/.../library/TrackNumbers.kt`). | Second-line choice. Grid and label list styles keep plain titles. |
 | UI-4 | Queue header "12 / 140" (`PlayingQueue.kt`). Shuffle, save as playlist, clear, rename and lock were already there. | Repeat button in the queue header. |
@@ -182,4 +182,13 @@ The steps can run back to back; the only hard stop is UI-12, which needs a phone
 | UI-10 | Recent searches as chips under the empty search box: tap to search again, long tap to remove; saved when a result is opened or Search is pressed (`core/.../library/SearchHistory.kt`, `Search.kt`, `L/header_search.xml`). | A "Clear all" button. |
 | UI-11 | 157 of 162 unlabelled images/buttons now have a spoken label or are marked decorative (67 layouts; labels in `shared/.../strings_accessibility_labels.xml`). | The other 5 are in the other tool's uncommitted landscape player layouts (`layout-land/fragment_player_card.xml`, `fragment_player_full_art.xml`). |
 | UI-12 | — | Needs a phone: run checklist 33, then delete the old screens. |
+
+### Review of UI-1 … UI-11 (2026-12-24)
+- Fixed: upgrades no longer switch home/player on their own (`UserInterfacePreferences.keepOldDefaultsOnce`);
+  the start-up player only opens over the untouched library list and retries when the app comes back;
+  no mini-player flicker at start; album-flow button labelled; multi-disc albums show the disc on every
+  row; folder pages get track numbers.
+- Left open (minor): headset and widget "previous" still use the fixed 3 s rule; home Artists/Albums
+  counts can differ slightly from the pages (split artists, letter case); the Queue count updates on
+  the next library change only.
 

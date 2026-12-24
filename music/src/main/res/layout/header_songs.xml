@@ -26,7 +26,7 @@
 
         <com.madmax.player.decorations.ripple.DynamicRippleImageButton
             android:id="@+id/artflow"
-            android:importantForAccessibility="no"
+            android:contentDescription="@string/cd_artflow"
             android:layout_gravity="center_vertical"
             android:layout_width="@dimen/button_size"
             android:src="@drawable/ic_carousel"

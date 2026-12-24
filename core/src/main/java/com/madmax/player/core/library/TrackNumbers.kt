@@ -15,9 +15,10 @@ object TrackNumbers {
 
     /**
      * [title] with the track number in front when [mode] allows it [where]. [track] and [disc]
-     * are tag values like "3", "3/17", "2/2". The disc is shown only when it isn't disc 1 of 1.
+     * are tag values like "3", "3/17", "2/2". The disc is shown only when it isn't disc 1 of 1,
+     * or on every row when [multiDisc] (the album page knows it spans several discs).
      */
-    fun title(title: String?, track: String?, disc: String?, mode: Int, where: Int): String? {
+    fun title(title: String?, track: String?, disc: String?, mode: Int, where: Int, multiDisc: Boolean = false): String? {
         if (title == null) return null
         val show = mode == MODE_ALL || (mode == MODE_ALBUMS && where == WHERE_ALBUM)
         if (!show) return title
@@ -25,7 +26,7 @@ object TrackNumbers {
         val d = leadingInt(disc)
         val discs = disc?.substringAfter('/', "")?.trim()?.toIntOrNull()
         val number = n.toString().padStart(2, '0')
-        val withDisc = d != null && d > 0 && (d > 1 || (discs != null && discs > 1))
+        val withDisc = d != null && d > 0 && (multiDisc || d > 1 || (discs != null && discs > 1))
         return if (withDisc) "$d-$number. $title" else "$number. $title"
     }
 }
