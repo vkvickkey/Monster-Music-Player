@@ -30,6 +30,7 @@ import com.madmax.player.extensions.fragments.BaseHomeFragment
 import com.madmax.player.preferences.HomePreferences
 import com.madmax.player.preferences.MainPreferences
 import com.madmax.player.preferences.QueueLabelPreferences
+import com.madmax.player.preferences.ProximaPreferences
 import com.madmax.player.preferences.UserInterfacePreferences
 import com.madmax.player.server.ServerModeService
 import com.madmax.player.shared.utils.ViewUtils.gone
@@ -373,7 +374,7 @@ class SimpleHome : BaseHomeFragment() {
             MainPreferences.APP_LABEL -> {
                 headerBinding.label.setAppLabel()
             }
-            UserInterfacePreferences.SKIN -> {
+            UserInterfacePreferences.SKIN, ProximaPreferences.LIBRARY_ICONS -> {
                 // New row type for the new skin: rebuild the rows.
                 adapterSimpleHome?.notifyItemRangeChanged(0, adapterSimpleHome?.itemCount ?: 0)
             }

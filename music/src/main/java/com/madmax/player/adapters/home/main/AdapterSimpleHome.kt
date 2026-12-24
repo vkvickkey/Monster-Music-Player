@@ -1,7 +1,9 @@
 package com.madmax.player.adapters.home.main
 
 import com.madmax.player.R
+import com.madmax.player.core.ui.ProximaOptions
 import com.madmax.player.core.ui.Skins
+import com.madmax.player.preferences.ProximaPreferences
 import com.madmax.player.preferences.UserInterfacePreferences
 import android.annotation.SuppressLint
 import android.view.LayoutInflater
@@ -72,6 +74,15 @@ class AdapterSimpleHome(private val data: MutableList<Any>) : RecyclerView.Adapt
                 val dataItem = data[position] as Panel
                 holder.binding.title.text = holder.context.getString(dataItem.titleResId)
                 holder.binding.icon.setImageResource(dataItem.iconResId)
+                if (getItemViewType(position) == VIEW_TYPE_SIMPLE_PROXIMA) {
+                    // Proxima skin: the icon tile's shape is a skin option.
+                    val density = holder.context.resources.displayMetrics.density
+                    when (ProximaPreferences.getLibraryIcons()) {
+                        ProximaOptions.ICONS_CIRCLE -> holder.binding.icon.setTileShape(PROXIMA_TILE_CIRCLE_DP * density, false)
+                        ProximaOptions.ICONS_PLAIN -> holder.binding.icon.setTileShape(-1f, true)
+                        else -> holder.binding.icon.setTileShape(PROXIMA_TILE_ROUNDED_DP * density, false)
+                    }
+                }
                 val count = counts[dataItem.titleResId].orEmpty()
                 holder.binding.count.text = count
                 // No number: no empty pill (Proxima rows draw a background behind it).
@@ -116,6 +127,8 @@ class AdapterSimpleHome(private val data: MutableList<Any>) : RecyclerView.Adapt
         private const val VIEW_TYPE_GRID = 2
         const val VIEW_TYPE_GROUP = 3
         private const val VIEW_TYPE_SIMPLE_PROXIMA = 4
+        private const val PROXIMA_TILE_ROUNDED_DP = 14f
+        private const val PROXIMA_TILE_CIRCLE_DP = 24f // half the 48dp tile
 
         interface AdapterSimpleHomeCallbacks : GeneralAdapterCallbacks {
             fun onItemClicked(panel: Panel, position: Int, view: View)

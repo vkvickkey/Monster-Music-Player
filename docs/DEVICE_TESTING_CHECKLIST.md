@@ -474,3 +474,17 @@ Settings > Library > Scan When Music Files Change on.
 - [ ] Switch Skin back to Poweramp-style: your chosen player style and blurred background come back; library rows are flat again. Your other settings are unchanged.
 - [ ] Light theme: panel, rows and bottom bar are visible in both skins.
 
+### 34b. Proxima skin options (2026-12-24)
+
+With Skin = Proxima-inspired, Settings › Appearance shows nine options under Skin. Change each with the player open in split view, or go back to the player after each:
+- [ ] Background colour strength Soft / Strong: the colour gets weaker / stronger; text stays readable.
+- [ ] Background colour direction Diagonal / Glow behind the artwork: the gradient changes shape.
+- [ ] Artwork corners Square → Large: the artwork's corners change; the shadow follows.
+- [ ] Control buttons: rounded squares, only the play button with a background, no backgrounds; buttons still respond to taps and long-press seek.
+- [ ] Control button size Small / Medium: buttons shrink, nothing overlaps.
+- [ ] Seek bar Line: a thin bar instead of the wave; seeking works.
+- [ ] Player bottom bar Full width / Transparent, in portrait and landscape: buttons still reachable, nothing under the system bar.
+- [ ] Library icons Circles / No backgrounds on the library list.
+- [ ] Mini player shape Pill vs Like the rest of the app; also with "Margin around mini player" off.
+- [ ] Switch Skin to Poweramp-style: the options disappear from the list, the mini player goes back to the app's corners.
+

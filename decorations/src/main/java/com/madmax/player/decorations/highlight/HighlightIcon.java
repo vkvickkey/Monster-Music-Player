@@ -73,8 +73,31 @@ public class HighlightIcon extends ThemeIcon {
         setFocusable(false);
     }
     
+    /** Tile corner radius in px set by a skin, or -1 to follow the app's corner setting. */
+    private float cornerOverridePx = -1f;
+    /** True when a skin shows the icon without its tile. */
+    private boolean plain = false;
+    
+    /**
+     * Lets a skin change the tile: a corner radius in px (-1 = app setting; a value of half the
+     * view size or more gives a circle), or no tile at all.
+     */
+    public void setTileShape(float cornerRadiusPx, boolean plain) {
+        this.cornerOverridePx = cornerRadiusPx;
+        this.plain = plain;
+        applyChipBackground();
+    }
+    
     private void applyChipBackground() {
-        setBackground(delegate.buildBackground(delegate.getCornerRadius()));
+        if (delegate == null) {
+            return;
+        }
+        if (plain) {
+            setBackground(null);
+            return;
+        }
+        float radius = cornerOverridePx >= 0f ? cornerOverridePx : delegate.getCornerRadius();
+        setBackground(delegate.buildBackground(radius));
     }
     
     @Override

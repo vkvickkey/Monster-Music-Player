@@ -211,8 +211,27 @@ switches the whole look:
   strings or names of its settings were copied; every layout and shape here is MadMax's own.
 - The Card player and the Proxima player share one class (`J/ui/player/CardStylePlayer.kt`);
   playback, ratings, volume slider, lyrics and visualizer work the same in both.
-- Not in this skin yet: style options inside the skin (button shapes and sizes, nav bar
-  width, track-highlight style, lyrics fonts), a rounded mini player, blurred library background.- Review fixes: the Proxima player now fills its rounded card even when Player style was
+- Skin options (built 2026-12-24, 🟡 not phone-tested): Settings › Appearance lists them under
+  Skin while the Proxima skin is on. Defaults give the first release's look.
+
+  | Option | Choices | Where it's applied |
+  |---|---|---|
+  | Background colour strength | Soft / Medium / Strong | `BasePlayerFragment.showGradient` |
+  | Background colour direction | Top to bottom / Diagonal / Glow behind the artwork | `BasePlayerFragment.showGradient` |
+  | Artwork corners | Square / Small / Medium / Large | `ProximaPlayer.applyStyleOptions` |
+  | Control buttons | Circles / Rounded squares / Play button only / No backgrounds | `MadMaxMediaControls.buttonCornerFactor`, `backgroundMode` |
+  | Control button size | Small / Medium / Large | `MadMaxMediaControls.buttonsSizePercent` |
+  | Seek bar | Wave / Line | `WaveformSeekbar.barStyle` |
+  | Player bottom bar | Floating / Full width / Transparent | `ProximaPlayer.applyNavStyle` |
+  | Library icons | Rounded squares / Circles / No backgrounds | `HighlightIcon.setTileShape` via `AdapterSimpleHome` |
+  | Mini player shape | Pill / Like the rest of the app | `MiniPlayer.skinCornerRadius` |
+
+  Values and defaults: `core/.../ui/ProximaOptions.kt` (unit-tested); stored by
+  `preferences/.../ProximaPreferences.kt`. The option list of the Proxima add-on
+  (`res/xml/skins.xml` in the decompiled archive) was read only for its option names, as a
+  checklist; MadMax's choices, labels and values are its own.
+- Still not in this skin: a second player arrangement, selected-track highlight style,
+  lyrics fonts and alignment, blurred library background, EQ knob styles.- Review fixes: the Proxima player now fills its rounded card even when Player style was
   Carousel; the gradient follows a theme or accent change at once; the Player style row says
   it is set by the skin instead of opening a list that wouldn't apply.
 

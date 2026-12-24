@@ -219,6 +219,7 @@
 
                 <!-- Transport in a rounded panel: repeat / position / shuffle, then the buttons. -->
                 <LinearLayout
+                    android:id="@+id/proxima_panel"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginHorizontal="16dp"
@@ -307,6 +308,7 @@
 
                 <!-- Floating rounded bottom bar: Library, Equalizer, Search, Menu. -->
                 <FrameLayout
+                    android:id="@+id/proxima_nav"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginHorizontal="24dp"

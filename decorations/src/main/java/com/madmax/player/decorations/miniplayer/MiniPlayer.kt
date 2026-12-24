@@ -62,6 +62,9 @@ import com.madmax.player.preferences.AccessibilityPreferences
 import com.madmax.player.preferences.AppearancePreferences
 import com.madmax.player.preferences.BehaviourPreferences
 import com.madmax.player.preferences.UserInterfacePreferences
+import com.madmax.player.preferences.ProximaPreferences
+import com.madmax.player.core.ui.ProximaOptions
+import com.madmax.player.core.ui.Skins
 import com.madmax.player.theme.interfaces.ThemeChangedListener
 import com.madmax.player.theme.managers.ThemeManager
 import com.madmax.player.theme.models.Accent
@@ -220,6 +223,9 @@ class MiniPlayer @JvmOverloads constructor(
 
         /** Margin applied around the view on all sides when attached to a window, in dp. */
         private const val SIDE_MARGIN_DP = 15f
+
+        /** Corner radius of the pill-shaped mini player in the Proxima-inspired skin. */
+        private const val PROXIMA_PILL_RADIUS_DP = 36f
 
 
         /**
@@ -804,7 +810,7 @@ class MiniPlayer @JvmOverloads constructor(
      */
     private val fullRipple = MadMaxRippleDrawable(
             ThemeManager.theme.iconTheme.regularIconColor).apply {
-        setCornerRadius(AppearancePreferences.getCornerRadius())
+        setCornerRadius(skinCornerRadius())
         setStartColor(ThemeManager.theme.viewGroupTheme.highlightColor)
         callback = object : Drawable.Callback {
             override fun invalidateDrawable(who: Drawable) = invalidate()
@@ -813,11 +819,23 @@ class MiniPlayer @JvmOverloads constructor(
         }
     }
 
+    /**
+     * Corner radius of the card: the app's corner setting, or a pill in the Proxima-inspired
+     * skin (unless its Mini player option says to follow the app).
+     */
+    private fun skinCornerRadius(): Float =
+            if (UserInterfacePreferences.getSkin() == Skins.SKIN_PROXIMA
+                    && ProximaPreferences.getMiniPlayer() == ProximaOptions.MINI_PILL) {
+                dp(PROXIMA_PILL_RADIUS_DP)
+            } else {
+                AppearancePreferences.getCornerRadius()
+            }
+
     /** Sync ripple accent color, highlight color, and corner radius from the current theme. */
     private fun refreshRippleTheme() {
         val accent = ThemeManager.accent.primaryAccentColor
         val highlight = ThemeManager.theme.viewGroupTheme.highlightColor
-        val radius = if (isFlatMode) 0f else AppearancePreferences.getCornerRadius()
+        val radius = if (isFlatMode) 0f else skinCornerRadius()
         fullRipple.setRippleColor(accent)
         fullRipple.setStartColor(highlight)
         fullRipple.setCornerRadius(radius)
@@ -933,7 +951,7 @@ class MiniPlayer @JvmOverloads constructor(
         }
         val btnSize = dp(ACTION_BTN_SIZE_DP)
         val margin = dp(ACTION_BTN_MARGIN_DP)
-        val cornerR = AppearancePreferences.getCornerRadius()
+        val cornerR = skinCornerRadius()
         actionBtnCornerR = cornerR
         actionBtnIconPaddingPx = dp(ACTION_BTN_ICON_PADDING_DP)
         // Center buttons vertically within the strip.
@@ -1717,7 +1735,7 @@ class MiniPlayer @JvmOverloads constructor(
         titlePaint.typeface = TypeFace.getTypeFace(font, 3 /* BOLD */, context)
         artistPaint.typeface = TypeFace.getTypeFace(font, 1 /* REGULAR */, context)
 
-        val newRadius = AppearancePreferences.getCornerRadius()
+        val newRadius = skinCornerRadius()
         baseCornerRadiusPx = newRadius
         // In flat mode the corner radius is driven by the applyMarginMode animator;
         // overwriting it here would fight the animation and cause visual glitches.
@@ -2922,7 +2940,7 @@ class MiniPlayer @JvmOverloads constructor(
         // post{} changed the margins → wrong hideDistance → a sliver of the player visible.
         val m = dp(SIDE_MARGIN_DP).toInt()
         baseSideMarginPx = m
-        baseCornerRadiusPx = AppearancePreferences.getCornerRadius()
+        baseCornerRadiusPx = skinCornerRadius()
         isFlatMode = !UserInterfacePreferences.isMarginAroundMiniplayer()
         prevHideDistance = 0f // reset so first onSizeChanged does not try to re-anchor
 
@@ -3100,7 +3118,8 @@ class MiniPlayer @JvmOverloads constructor(
             UserInterfacePreferences.MARGIN_AROUND_MINIPLAYER -> {
                 applyMarginMode()
             }
-            AppearancePreferences.APP_CORNER_RADIUS, AppearancePreferences.APP_FONT -> {
+            AppearancePreferences.APP_CORNER_RADIUS, AppearancePreferences.APP_FONT,
+            UserInterfacePreferences.SKIN, ProximaPreferences.MINI_PLAYER -> {
                 applyConfig()
                 rebuildCardClipPath()
                 invalidateOutline()

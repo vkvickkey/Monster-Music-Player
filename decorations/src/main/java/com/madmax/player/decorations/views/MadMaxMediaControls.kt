@@ -104,8 +104,29 @@ class MadMaxMediaControls @JvmOverloads constructor(
             invalidate()
         }
 
+    /**
+     * Corner radius of each button as a fraction of half its side: 1 draws circles (default),
+     * lower values draw rounded squares. Clamped to 0..1.
+     */
+    var buttonCornerFactor: Float = 1f
+        set(value) {
+            field = value.coerceIn(0f, 1f)
+            invalidate()
+        }
+
+    /** Which buttons get a background: [BACKGROUND_ALL] (default), [BACKGROUND_PLAY_ONLY] or [BACKGROUND_NONE]. */
+    var backgroundMode: Int = BACKGROUND_ALL
+        set(value) {
+            field = value
+            invalidate()
+        }
+
     // Button slot indices — keep these stable so array lookups are simple
     companion object {
+        const val BACKGROUND_ALL = 0
+        const val BACKGROUND_PLAY_ONLY = 1
+        const val BACKGROUND_NONE = 2
+
         const val BTN_REWIND = 0
         const val BTN_PREVIOUS = 1
         const val BTN_PLAY = 2
@@ -425,9 +446,17 @@ class MadMaxMediaControls @JvmOverloads constructor(
         // The pill is a square with corner radius = half-side, making it a circle
         drawRect.set(cx - hs, cy - hs, cx + hs, cy + hs)
 
-        // Background highlight
-        bgPaint.color = highlightColor
-        canvas.drawRoundRect(drawRect, hs, hs, bgPaint)
+        // Background highlight (circle, rounded square, or none for this button)
+        val corner = hs * buttonCornerFactor
+        val drawBackground = when (backgroundMode) {
+            BACKGROUND_NONE -> false
+            BACKGROUND_PLAY_ONLY -> btn == BTN_PLAY
+            else -> true
+        }
+        if (drawBackground) {
+            bgPaint.color = highlightColor
+            canvas.drawRoundRect(drawRect, corner, corner, bgPaint)
+        }
 
         // Ripple — set bounds each frame since the pill size changes with scale
         val ripple = ripples[btn]

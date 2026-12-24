@@ -2,6 +2,8 @@ package com.madmax.player.extensions.fragments
 
 import com.madmax.player.core.playback.PlayerTaps
 import com.madmax.player.core.ui.ArtColor
+import com.madmax.player.core.ui.ProximaOptions
+import com.madmax.player.preferences.ProximaPreferences
 import com.madmax.player.core.ui.PlayerBackdrop
 import android.content.SharedPreferences
 import android.graphics.Bitmap
@@ -948,10 +950,20 @@ abstract class BasePlayerFragment : MediaFragment() {
 
     private fun showGradient(front: ImageView, back: ImageView, requestedId: Long, color: Int) {
         val bg = ThemeManager.theme.viewGroupTheme.backgroundColor
-        val gradient = GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(ColorUtils.blendARGB(bg, color, 0.62f), ColorUtils.blendARGB(bg, color, 0.28f), bg)
-        )
+        val mix = ProximaOptions.gradientMix(ProximaPreferences.getGradientStrength())
+        val colors = intArrayOf(ColorUtils.blendARGB(bg, color, mix[0]), ColorUtils.blendARGB(bg, color, mix[1]), bg)
+        val gradient = when (ProximaPreferences.getGradientDirection()) {
+            ProximaOptions.DIRECTION_DIAGONAL -> GradientDrawable(GradientDrawable.Orientation.TL_BR, colors)
+            ProximaOptions.DIRECTION_RADIAL -> GradientDrawable().apply {
+                gradientType = GradientDrawable.RADIAL_GRADIENT
+                setColors(colors)
+                // Glow from behind the artwork, reaching the corners of the screen.
+                setGradientCenter(0.5f, 0.32f)
+                val dm = resources.displayMetrics
+                gradientRadius = maxOf(dm.widthPixels, dm.heightPixels) * 0.75f
+            }
+            else -> GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colors)
+        }
         back.setImageDrawable(gradient)
         back.alpha = 1f
         front.animate().cancel()
@@ -1256,6 +1268,9 @@ abstract class BasePlayerFragment : MediaFragment() {
             AlbumArtPreferences.PLAYER_BACKDROP_STYLE, AlbumArtPreferences.PLAYER_BACKDROP_BLUR -> {
                 updateBackdropScrim()
                 MediaPlaybackManager.getCurrentSong()?.let { loadBlurredBackdrop(it) }
+            }
+            ProximaPreferences.GRADIENT_STRENGTH, ProximaPreferences.GRADIENT_DIRECTION -> {
+                refreshGradientForTheme()
             }
             PlayerPreferences.PCM_INFO_MODE -> {
                 val audio = MediaPlaybackManager.getCurrentSong() ?: return

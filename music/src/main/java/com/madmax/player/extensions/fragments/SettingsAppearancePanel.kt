@@ -1,6 +1,8 @@
 package com.madmax.player.extensions.fragments
 
+import com.madmax.player.core.ui.ProximaOptions
 import com.madmax.player.core.ui.Skins
+import com.madmax.player.preferences.ProximaPreferences
 import com.madmax.player.preferences.UserInterfacePreferences
 import com.madmax.player.core.ui.PlayerBackdrop
 import android.widget.TextView
@@ -234,6 +236,9 @@ internal fun BasePreferenceFragment.buildAppearancePanel(): List<Preference> {
                 UserInterfacePreferences.setSkin(skin)
                 panelRefreshPreferences() // the Player background row may have changed too
             }))
+    if (UserInterfacePreferences.getSkin() == Skins.SKIN_PROXIMA) {
+        addProximaOptions(preferences)
+    }
     preferences.add(colors)
     preferences.add(themes)
     preferences.add(accentColor)
@@ -271,3 +276,42 @@ internal fun BasePreferenceFragment.buildAppearancePanel(): List<Preference> {
 }
 
 private const val TAG = "BasePreferenceFragment"
+
+/**
+ * Style options of the Proxima-inspired skin, listed under Skin while that skin is on.
+ * MadMax's own choices; see [ProximaOptions].
+ */
+private fun BasePreferenceFragment.addProximaOptions(preferences: MutableList<Preference>) {
+    fun row(title: Int, choices: IntArray, labels: IntArray, current: () -> Int, save: (Int) -> Unit) =
+            choicePopup(title, R.string.proxima_option_summary, choices,
+                    { getString(labels[choices.indexOf(it).coerceAtLeast(0)]) }, current, save)
+
+    preferences.add(row(R.string.proxima_gradient_strength, ProximaOptions.GRADIENT_STRENGTHS,
+            intArrayOf(R.string.proxima_soft, R.string.proxima_medium, R.string.proxima_strong),
+            ProximaPreferences::getGradientStrength, ProximaPreferences::setGradientStrength))
+    preferences.add(row(R.string.proxima_gradient_direction, ProximaOptions.GRADIENT_DIRECTIONS,
+            intArrayOf(R.string.proxima_top_to_bottom, R.string.proxima_diagonal, R.string.proxima_glow),
+            ProximaPreferences::getGradientDirection, ProximaPreferences::setGradientDirection))
+    preferences.add(row(R.string.proxima_art_corners, ProximaOptions.ART_CORNERS,
+            intArrayOf(R.string.proxima_square, R.string.proxima_small, R.string.proxima_medium, R.string.proxima_large),
+            ProximaPreferences::getArtCorners, ProximaPreferences::setArtCorners))
+    preferences.add(row(R.string.proxima_button_style, ProximaOptions.BUTTON_STYLES,
+            intArrayOf(R.string.proxima_circles, R.string.proxima_rounded_squares, R.string.proxima_play_only, R.string.proxima_no_backgrounds),
+            ProximaPreferences::getButtonStyle, ProximaPreferences::setButtonStyle))
+    preferences.add(row(R.string.proxima_button_size, ProximaOptions.BUTTON_SIZES,
+            intArrayOf(R.string.proxima_small, R.string.proxima_medium, R.string.proxima_large),
+            ProximaPreferences::getButtonSize, ProximaPreferences::setButtonSize))
+    preferences.add(row(R.string.proxima_seek_style, ProximaOptions.SEEK_STYLES,
+            intArrayOf(R.string.proxima_wave, R.string.proxima_line),
+            ProximaPreferences::getSeekStyle, ProximaPreferences::setSeekStyle))
+    preferences.add(row(R.string.proxima_nav_style, ProximaOptions.NAV_STYLES,
+            intArrayOf(R.string.proxima_floating, R.string.proxima_full_width, R.string.proxima_transparent),
+            ProximaPreferences::getNavStyle, ProximaPreferences::setNavStyle))
+    preferences.add(row(R.string.proxima_library_icons, ProximaOptions.LIBRARY_ICONS,
+            intArrayOf(R.string.proxima_rounded_squares, R.string.proxima_circles, R.string.proxima_no_backgrounds),
+            ProximaPreferences::getLibraryIcons, ProximaPreferences::setLibraryIcons))
+    preferences.add(row(R.string.proxima_mini_player, ProximaOptions.MINI_PLAYERS,
+            intArrayOf(R.string.proxima_pill, R.string.proxima_app_corners),
+            ProximaPreferences::getMiniPlayer, ProximaPreferences::setMiniPlayer))
+}
+
