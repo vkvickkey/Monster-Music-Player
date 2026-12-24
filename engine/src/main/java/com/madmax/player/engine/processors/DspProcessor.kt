@@ -314,7 +314,7 @@ class DspProcessor(
 
     /**
      * Puts crossfeed, mono and channel swap at their targets without the 20 ms glide. Only for
-     * right after the engine is created or reconfigured (no audio has played through it yet).
+     * right after the engine is created, before any audio has played through it.
      */
     fun snapOutputStages() {
         if (nativeHandle == 0L) return

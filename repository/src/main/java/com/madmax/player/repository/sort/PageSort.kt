@@ -64,8 +64,8 @@ object PageSort {
         val ascending = order == CommonPreferencesConstants.ASCENDING
         return when (sortField) {
             CommonPreferencesConstants.BY_TITLE -> sortedWith(NaturalSort.by(ascending) { it.title })
-            CommonPreferencesConstants.BY_ARTIST -> if (ascending) sortedBy { it.artist?.lowercase() } else sortedByDescending { it.artist?.lowercase() }
-            CommonPreferencesConstants.BY_ALBUM -> if (ascending) sortedBy { it.album?.lowercase() } else sortedByDescending { it.album?.lowercase() }
+            CommonPreferencesConstants.BY_ARTIST -> sortedWith(NaturalSort.by(ascending) { it.artist })
+            CommonPreferencesConstants.BY_ALBUM -> sortedWith(NaturalSort.by(ascending) { it.album })
             CommonPreferencesConstants.BY_PATH -> sortedWith(NaturalSort.by(ascending) { it.uri })
             CommonPreferencesConstants.BY_DATE_ADDED -> if (ascending) sortedBy { it.dateAdded } else sortedByDescending { it.dateAdded }
             CommonPreferencesConstants.BY_DATE_MODIFIED -> if (ascending) sortedBy { it.dateModified } else sortedByDescending { it.dateModified }
@@ -79,7 +79,7 @@ object PageSort {
                 }
                 if (ascending) sortedBy(trackInt) else sortedByDescending(trackInt)
             }
-            CommonPreferencesConstants.BY_COMPOSER -> if (ascending) sortedBy { it.composer?.lowercase() } else sortedByDescending { it.composer?.lowercase() }
+            CommonPreferencesConstants.BY_COMPOSER -> sortedWith(NaturalSort.by(ascending) { it.composer })
             else -> this
         }
     }

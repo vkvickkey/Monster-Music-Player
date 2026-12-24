@@ -227,9 +227,9 @@ object OutputProfilePreferences {
                 putInt(AudioPreferences.LIMITER_RELEASE, Dynamics.pick(json.optInt(JSON_OUT_LIMITER_RELEASE),
                         Dynamics.LIMITER_RELEASES_MS, Dynamics.DEFAULT_LIMITER_RELEASE_MS))
             }
-            if (json.has(JSON_OUT_CHANNEL_SWAP)) {
-                putBoolean(AudioPreferences.CHANNEL_SWAP, json.optBoolean(JSON_OUT_CHANNEL_SWAP, false))
-            }
+            // Swap is rarely wanted; a profile from before it was saved means "not swapped",
+            // otherwise swap would leak from one output into the next and get saved there.
+            putBoolean(AudioPreferences.CHANNEL_SWAP, json.optBoolean(JSON_OUT_CHANNEL_SWAP, false))
             // Output engine per device, like using OpenSL ES on the speaker and AAudio on
             // headphones. A change rebuilds the player (see MadMaxPlayerService); unchanged
             // values fire no listener. A USB DAC always uses its own driver regardless.

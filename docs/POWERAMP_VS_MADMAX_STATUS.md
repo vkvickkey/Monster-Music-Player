@@ -234,12 +234,13 @@ Work in this order. Each step ends with a build, unit tests and the phone checkl
 - 64-bit processing path in the native DSP; tracker music via `libopenmpt`.
 - **Size:** large; only worth it once the current engine is proven on phones.
 
-### Step 8 — Small fixes left from the code review
-- After a sample-rate change, crossfeed/mono fade in over 20 ms.
-- Changing Output buffer on AudioTrack or USB restarts playback for nothing.
-- Bluetooth connect in Normal mode reopens an identical stream.
-- Songs with empty titles sort first, songs with no title last.
-- The decoder switch to Automatic runs only once the playback service starts.
+### Step 8 — Small fixes left from the code review — fixed 2026-12-24 (not phone-tested)
+- After a sample-rate change, crossfeed/mono/swap start at full strength (no 20 ms fade-in).
+- Changing Output buffer or Output format on AudioTrack or USB no longer restarts playback.
+- A Bluetooth connect doesn't reopen a stream that would be identical (buffers of 80 ms and up).
+- Empty and missing titles both sort last; Songs, Favourites and playlists use natural order.
+- The decoder switch to Automatic runs when the app opens.
+- Output profiles now keep channel swap and the limiter ceiling/release.
 
 ### Not planned (not possible or not allowed)
 Bluetooth codec choice, Chromecast in the free build, vendor "Direct HD" hacks, own lock-screen

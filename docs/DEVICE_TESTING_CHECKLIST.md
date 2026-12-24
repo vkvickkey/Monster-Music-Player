@@ -423,3 +423,12 @@ Settings > Library > Scan When Music Files Change on.
 - [ ] Delete files while MadMax is in the background, come back a few minutes later: the library updates within about 10 s.
 - [ ] Rotate the screen right after copying files: the scan still runs.
 
+## 31. Known-bug fixes (2026-12-24)
+
+- [ ] Songs sorted by title: a song with an empty title tag shows at the END, in both A–Z and Z–A, same as a song with no title. "Track 2" comes before "Track 10" in Songs, Favourites and playlists.
+- [ ] Fresh install (or clear data), open Settings > Audio before playing anything: Decoder shows Automatic.
+- [ ] Output Sink AudioTrack, playing: change Output buffer and Output format: the music doesn't stop or restart. Same with a USB DAC.
+- [ ] Output Sink AAudio, buffer 200 ms, playing on the speaker: connect Bluetooth headphones: sound moves to them with no restart gap (the log shows "stream would be the same"). With 40 ms: one short restart is expected.
+- [ ] Mono on, play a 44.1 kHz song then a 96 kHz song (gapless): no stereo blip at the start of the second song. Same with crossfeed and swap.
+- [ ] Per-output profiles on: headphones with swap on and limiter -1 dB / 300 ms, speaker with swap off: switching outputs switches these too.
+

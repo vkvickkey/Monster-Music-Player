@@ -237,7 +237,6 @@ class AudioProcessorManager {
         nativeDspProcessor.setReverb(mix, decay, damp, size)
     }
 
-    /** Applies the saved mono, limiter and dither settings to [nativeDspProcessor]. */
     /**
      * True when the sound goes out through MadMax's own AAudio/Oboe/OpenSL ES stream, the only
      * outputs that use Output buffer and Output format (AudioTrack has Media3's own buffer;
@@ -246,6 +245,7 @@ class AudioProcessorManager {
     fun usesNativeStream(): Boolean =
         !UsbDacManager.isActive && AudioPreferences.getOutputSink() != AudioPreferences.SINK_AUDIO_TRACK
 
+    /** Applies the saved mono, limiter and dither settings to [nativeDspProcessor]. */
     fun applyOutputStages() {
         nativeDspProcessor.setCrossfeed(AudioPreferences.isCrossfeedEnabled())
         nativeDspProcessor.setMonoOutput(AudioPreferences.isMonoOutputEnabled())

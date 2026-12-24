@@ -335,7 +335,8 @@ class NativeDspAudioProcessor(
 
         inputFormat = inputAudioFormat
 
-        if (dspProcessor == null || formatChanged) {
+        val createdEngine = dspProcessor == null || formatChanged
+        if (createdEngine) {
             releaseNativeContext()
             val newDsp = DspProcessor(
                     visualizerProcessor,
@@ -364,6 +365,10 @@ class NativeDspAudioProcessor(
          *     leave the DSP in an un-initialized state until the user adjusted a control.
          */
         pushAllParameters()
+        // A new engine starts crossfeed, mono and swap off; without this they would fade in
+        // over the first 20 ms after every sample-rate change. (A same-format reconfigure
+        // already starts them at their targets in nativeDspConfigure.)
+        if (createdEngine) dspProcessor?.snapOutputStages()
 
         return inputAudioFormat
     }
@@ -1008,9 +1013,6 @@ class NativeDspAudioProcessor(
         dsp.setSaturation(saturationDrive)
         dsp.setReverb(reverbMix, reverbDecay, reverbDamp, reverbSize)
         syncOutputStages(dsp, force = true)
-        // A new or reconfigured engine starts these off; without this, crossfeed, mono and
-        // swap would fade in over the first 20 ms after every sample-rate change.
-        dsp.snapOutputStages()
         dsp.setBassEnhance(bassEnhanceEnabled, bassEnhanceAmount, bassEnhanceCutoffHz)
         dsp.setLoudness(loudnessEnabled, loudnessLevel)
         dsp.setClarity(clarityEnabled, clarityAmount)

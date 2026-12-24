@@ -1332,8 +1332,9 @@ class MadMaxAudioSink(
                 && sink != AudioPreferences.SINK_OPENSL) return
 
         val needSafeBuffers = isBluetoothOutputActive()
-        // A stream that would come out identical (any buffer of 80 ms or more) isn't reopened;
-        // a stream Android disconnected on the route change is (it is no longer ready).
+        // A stream that would come out identical (any buffer of 80 ms or more) isn't reopened
+        // here: such a stream has no fixed device, so it follows the new route, or Android
+        // disconnects it and the native error callback reopens it on the new route.
         val same = OutputBuffer.sameStream(AudioPreferences.getOutputBufferMs(),
                 currentStreamSafeBufferMode, needSafeBuffers)
         if (same && activeSink.isReady) {
