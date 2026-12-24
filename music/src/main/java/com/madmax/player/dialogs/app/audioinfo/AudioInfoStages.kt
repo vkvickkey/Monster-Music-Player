@@ -25,6 +25,15 @@ object AudioInfoStages {
 
     private fun khz(hz: Int) = AudioInfoLabels.khz(hz)
 
+    /** A rate line, or nothing when the rate is unknown. */
+    private fun rate(hz: Int): Line? = if (hz > 0) Line(khz(hz)) else null
+
+    /**
+     * Latency rounded to 5 ms: measured values move by a few ms on every read, and redrawing the
+     * whole screen for that would make it flicker.
+     */
+    private fun ms(v: Int): String = "${(v + 2) / 5 * 5} ms"
+
     private fun lines(vararg l: Line?): List<Line> = l.filterNotNull().filter { it.text.isNotBlank() }
 
     private fun group(heading: String?, vararg l: Line?): Group? =
@@ -59,16 +68,20 @@ object AudioInfoStages {
 
     private fun resampler(s: AudioPipelineSnapshot): Stage {
         val resampling = s.inputSampleRate > 0 && s.outputSampleRate > 0 && s.inputSampleRate != s.outputSampleRate
-        val body = if (!resampling) listOf(Line("No resampling")) else lines(
+        val android = s.androidResampling.takeIf { it.isNotBlank() }?.let { Line("Android resamples $it") }
+        val body = if (!resampling) {
+            lines(Line(if (android != null) "No MadMax resampling" else "No resampling"), android)
+        } else lines(
                 Line(s.resamplerSetting.ifBlank { s.resamplerQuality }),
                 if (s.resamplerCutoffPercent > 0) Line("Cutoff: ${s.resamplerCutoffPercent}%") else null,
-                Line("${khz(s.inputSampleRate)} → ${khz(s.outputSampleRate)}"))
+                Line("${khz(s.inputSampleRate)} → ${khz(s.outputSampleRate)}"),
+                android)
         return Stage(StageIcon.RESAMPLER, "Resampler", Target.RESAMPLER, listOf(Group(null, body)))
     }
 
     private fun dsp(s: AudioPipelineSnapshot): Stage {
         val groups = mutableListOf<Group?>()
-        groups += group(null, Line(s.dspFormat), Line(khz(s.dspSampleRate)))
+        groups += group(null, Line(s.dspFormat), rate(s.dspSampleRate))
         if (s.bitPerfect) {
             groups += group("Processing", Line("Bypassed for bit-perfect output"))
             groups += group("Volume Control", Line("No DVC (bit-perfect)", Target.DVC))
@@ -85,8 +98,10 @@ object AudioInfoStages {
             groups += group("Volume Control", Line(s.volumeControlLabel, Target.DVC))
         }
         groups += group("Crossfade", Line(s.crossfadeLabel, Target.FADE))
-        groups += group("Buffers", Line(s.buffers + if (s.buffersMeasured) "" else " (estimate)", Target.OUTPUT))
-        groups += group("Latency", if (s.latencyMs > 0) Line("${s.latencyMs} ms") else null)
+        if (s.buffers.isNotBlank() && s.buffers != "—") {
+            groups += group("Buffers", Line(s.buffers + if (s.buffersMeasured) "" else " (estimate)", Target.OUTPUT))
+        }
+        groups += group("Latency", if (s.latencyMs > 0) Line(ms(s.latencyMs)) else null)
         return Stage(StageIcon.DSP, "DSP", Target.NONE, groups.filterNotNull())
     }
 
@@ -94,10 +109,10 @@ object AudioInfoStages {
         val groups = listOfNotNull(
                 group(null, Line(s.audioOutputMode, Target.OUTPUT),
                         if (s.deviceBitDepthOut > 0) Line("${s.deviceBitDepthOut} bit") else null,
-                        Line(khz(s.outputSampleRate))),
+                        rate(s.outputSampleRate)),
                 group("Flags", Line(s.outputFlags)),
                 group("Latency",
-                        if (s.outputLatencyMs > 0) Line("${s.outputLatencyMs} ms") else null,
+                        if (s.outputLatencyMs > 0) Line(ms(s.outputLatencyMs)) else null,
                         Line("Visualization/lyrics delay: ${s.vizDelayMs} ms", Target.VISUALIZER)))
         return Stage(StageIcon.OUTPUT, "Output", Target.OUTPUT, groups)
     }

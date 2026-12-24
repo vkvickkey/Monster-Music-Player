@@ -82,6 +82,7 @@ import com.madmax.player.core.audioinfo.DspScore
 import com.madmax.player.core.audioinfo.OutputFlags
 import com.madmax.player.shared.models.GraphicEqLayout
 import kotlin.math.abs
+import com.madmax.player.core.dsp.EqHeadroom
 import com.madmax.player.engine.effects.SessionAnnouncer
 import com.madmax.player.engine.effects.SystemEffectsBridge
 import com.madmax.player.preferences.OutputProfilePreferences
@@ -2108,6 +2109,8 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
         val audioTrackRoute = !isDirectUsbPath && !MadMaxAudioSink.isAAudioStreamActive
                 && !MadMaxAudioSink.isOboeStreamActive
         val systemFx = AudioPreferences.isSystemEffectsAllowed() && audioTrackRoute && !bitPerfectNow
+        // Android's reported mixer rate only describes AudioTrack on the speaker or wired output.
+        val mixerRateUnknown = !audioTrackRoute || bitPerfectNow || bluetoothOut
         val presetLabel = if (OutputProfilePreferences.isPerOutputProfilesEnabled()) {
             OutputProfilePreferences.getLastCategory()?.let { cat ->
                 val name = cat.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }
@@ -2210,8 +2213,10 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                         floatOutput = playerManager.sharedMixer.floatOutput || isDirectUsbPath,
                         eqActive = eqOn,
                         dvcActive = dvcActive,
-                        headroomGain = !dvcActive && !PlaybackPreferences.isNoDvcHeadroomBypass()
-                                && PlaybackPreferences.getNoDvcHeadroomDb() < 0f,
+                        // Same rule the DSP uses: headroom only applies with the EQ on and no DVC.
+                        headroomGain = EqHeadroom.noDvcHeadroomLinear(dvcActive, eqOn,
+                                PlaybackPreferences.isNoDvcHeadroomBypass(),
+                                PlaybackPreferences.getNoDvcHeadroomDb()) < 1.0,
                         exclusive = isDirectUsbPath,
                         dop = isDirectUsbPath && DopRoute.isWanted(),
                         dsdRemaster = DopRoute.remasterStatus.isNotBlank(),
@@ -2219,7 +2224,11 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 // Android's reported mixer rate is the main (speaker/wired) output's, so it is only
                 // shown as a step for AudioTrack on those outputs.
                 rateChain = AudioInfoLabels.rateChain(outputSampleRate, halNativeSampleRate, deviceSampleRate,
-                        bypassMixer = !audioTrackRoute || bitPerfectNow || bluetoothOut),
+                        bypassMixer = mixerRateUnknown),
+                androidResampling = if (!mixerRateUnknown && halNativeSampleRate > 0
+                        && halNativeSampleRate != outputSampleRate) {
+                    "${AudioInfoLabels.khz(outputSampleRate)} → ${AudioInfoLabels.khz(halNativeSampleRate)}"
+                } else "",
                 bitsChain = AudioInfoLabels.bits(deviceBitDepthIn, deviceBitDepthOut),
                 dspScore = dspScoreValue,
                 deviceKind = when {

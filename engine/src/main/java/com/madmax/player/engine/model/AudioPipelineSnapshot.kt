@@ -111,7 +111,9 @@ data class AudioPipelineSnapshot(
         /** The resampler as set, e.g. "Built-in sinc – high quality". */
         val resamplerSetting: String = "",
         /** Resampler cutoff setting as a percent of Nyquist, e.g. 97. */
-        val resamplerCutoffPercent: Int = 0
+        val resamplerCutoffPercent: Int = 0,
+        /** "44.1 kHz → 48 kHz" when Android's mixer changes MadMax's output rate, else blank. */
+        val androidResampling: String = ""
 ) {
     override fun toString(): String {
         return "AudioPipelineSnapshot(trackFormat='$trackFormat'," +

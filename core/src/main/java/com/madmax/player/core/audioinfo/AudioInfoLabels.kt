@@ -100,16 +100,19 @@ object AudioInfoLabels {
 
     /**
      * Who decodes the file. Google's own codecs (`c2.android.*`, `OMX.google.*`) run in software;
-     * other MediaCodec names belong to the chip maker's hardware decoders.
+     * other MediaCodec names belong to the phone or chip maker (hardware or their own software).
      */
     fun decoder(name: String): String {
         val n = name.trim()
         return when {
             n.isBlank() || n == "Unknown" -> DASH
-            n.contains("pending", ignoreCase = true) -> "Waiting for the decoder"
+            n.contains("pending", ignoreCase = true) ->
+                if (n.contains("ffmpeg", ignoreCase = true)) "Waiting for the FFmpeg decoder"
+                else "Waiting for the Android decoder"
             n.contains("ffmpeg", ignoreCase = true) -> "MadMax built-in FFmpeg decoder"
             n.startsWith("c2.android.") || n.startsWith("OMX.google.") -> "Android software decoder ($n)"
-            n.startsWith("c2.") || n.startsWith("OMX.") -> "Hardware decoder ($n)"
+            // Could be hardware or the maker's own software codec; the name alone can't tell.
+            n.startsWith("c2.") || n.startsWith("OMX.") -> "Phone maker's decoder ($n)"
             else -> n
         }
     }

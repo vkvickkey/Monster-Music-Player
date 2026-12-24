@@ -11,14 +11,15 @@ class AudioInfoStagesTest {
     private fun snapshot(
             inRate: Int = 88200, outRate: Int = 192000, bitPerfect: Boolean = false,
             measured: Boolean = true, kind: String = "speaker", library: String = "Queue - 1 / 111",
-            outputLatency: Int = 120, connection: String = ""
+            outputLatency: Int = 120, connection: String = "", androidResampling: String = "",
+            dspRate: Int = outRate, buffers: String = "2x (80 ms, 15360 frames)", latency: Int = 160
     ) = AudioPipelineSnapshot(
             trackFormat = "FLAC", bitDepth = 24, sampleRateHz = 88200, bitrateKbps = 2823, channels = 2,
             decoderName = "Android (hardware)", inputSampleRate = inRate, outputSampleRate = outRate,
             resamplerType = "Software (Native)", resamplerQuality = "MadMax Native Sinc", resamplerCutoffHz = 42000,
             effectiveInputSampleRate = inRate, effectiveOutputSampleRate = outRate,
-            dspFormat = "Float32", dspSampleRate = outRate, activeEqName = null, stereoExpandPercent = 100,
-            buffers = "2x (80 ms, 15360 frames)", latencyMs = 160, visualizerLatencyMs = 160,
+            dspFormat = "Float32", dspSampleRate = dspRate, activeEqName = null, stereoExpandPercent = 100,
+            buffers = buffers, latencyMs = latency, visualizerLatencyMs = 160,
             replayGainTrackGain = null, replayGainTrackPeak = null, replayGainAlbumGain = null,
             replayGainAlbumPeak = null, appliedReplayGainDb = 0f, audioOutputMode = "AAudio",
             deviceName = "LinkBuds S", deviceBitDepthIn = 32, deviceBitDepthOut = 24, deviceSampleRate = 96000,
@@ -28,7 +29,8 @@ class AudioInfoStagesTest {
             effectsLabel = "Balance (0%)", toneLabel = "Tone Off", preampLabel = "0.0 dB",
             rgPreampLabel = "0.0 dB", volumeControlLabel = "DVC", crossfadeLabel = "No fading",
             outputFlags = "FLOAT", rateChain = "192 kHz → 96 kHz", bitsChain = "32 bit → 24 bit", dspScore = 12,
-            deviceKind = kind, resamplerSetting = "Built-in sinc – high quality", resamplerCutoffPercent = 97)
+            deviceKind = kind, resamplerSetting = "Built-in sinc – high quality", resamplerCutoffPercent = 97,
+            androidResampling = androidResampling)
 
     private fun stage(s: List<Stage>, title: String) = s.first { it.title == title }
     private fun headings(st: Stage) = st.groups.map { it.heading }
@@ -68,6 +70,29 @@ class AudioInfoStagesTest {
         val lines = stage(AudioInfoStages.build(snapshot(inRate = 96000, outRate = 96000)), "Resampler")
             .groups.single().lines.map { it.text }
         assertEquals(listOf("No resampling"), lines)
+    }
+
+    @Test
+    fun resamplingByAndroidIsShownEvenWhenMadMaxDoesNone() {
+        val lines = stage(AudioInfoStages.build(snapshot(inRate = 44100, outRate = 44100,
+                androidResampling = "44.1 kHz → 48 kHz")), "Resampler").groups.single().lines.map { it.text }
+        assertEquals(listOf("No MadMax resampling", "Android resamples 44.1 kHz → 48 kHz"), lines)
+    }
+
+    @Test
+    fun latencyIsRoundedToFiveMillisecondsSoTheScreenDoesNotFlicker() {
+        val a = AudioInfoStages.build(snapshot(latency = 161, outputLatency = 121))
+        val b = AudioInfoStages.build(snapshot(latency = 162, outputLatency = 122))
+        assertEquals(a, b)
+        assertEquals("160 ms", stage(a, "DSP").groups.first { it.heading == "Latency" }.lines.single().text)
+    }
+
+    @Test
+    fun unknownRatesAndBuffersLeaveNoEmptyLines() {
+        val st = AudioInfoStages.build(snapshot(outRate = 0, inRate = 0, dspRate = 0, buffers = ""))
+        val all = st.flatMap { s -> s.groups.flatMap { g -> g.lines.map { it.text } } }
+        assertFalse(all.any { it == "—" || it.startsWith(" (") })
+        assertFalse(stage(st, "DSP").groups.any { it.heading == "Buffers" })
     }
 
     @Test

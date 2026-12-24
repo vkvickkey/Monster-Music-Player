@@ -89,9 +89,10 @@ class AudioInfoLabelsTest {
     fun decoderNamesSayWhoDecodes() {
         assertEquals("Android software decoder (c2.android.flac.decoder)", L.decoder("c2.android.flac.decoder"))
         assertEquals("Android software decoder (OMX.google.mp3.decoder)", L.decoder("OMX.google.mp3.decoder"))
-        assertEquals("Hardware decoder (c2.qti.aac.decoder)", L.decoder("c2.qti.aac.decoder"))
+        assertEquals("Phone maker's decoder (c2.qti.aac.decoder)", L.decoder("c2.qti.aac.decoder"))
         assertEquals("MadMax built-in FFmpeg decoder", L.decoder("MadMax Native FFmpeg Decoder"))
-        assertEquals("Waiting for the decoder", L.decoder("Android Built-in (pending)"))
+        assertEquals("Waiting for the Android decoder", L.decoder("Android Built-in (pending)"))
+        assertEquals("Waiting for the FFmpeg decoder", L.decoder("MadMax Native FFmpeg Decoder (pending)"))
         assertEquals("—", L.decoder(""))
     }
 
