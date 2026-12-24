@@ -56,19 +56,23 @@ Paths shortened: `…` = `src/main/java/com/madmax/player`.
 | Plan item | MadMax | Status |
 |---|---|---|
 | Source: codec, rate, bits, channels, bitrate | Track stage line "FLAC 24 bit 88.2 kHz 2823 kbps", "2 Channels" | Built |
-| Source: file size, full path, container, duration, lossless/lossy, artwork present, tag format | Not shown | **Missing** |
-| Metadata section (tags, RG tag values, lyrics present, CUE index) | Not in Audio Info (tags are in the tag editor) | **Missing** |
+| Source: file size, full path, duration, lossless/lossy, artwork present | File stage (2026-12-24) | Built |
+| Source: container name, tag format/version | Not shown (no reader gives it reliably) | Missing |
+| Metadata: RG tag values, lyrics present | File stage → Tags | Built |
+| Metadata: other tags, CUE index | In the tag editor, not in Audio Info | Partial |
 | Actual decoder used | Decoder stage, from the codec Media3 really opened | Built |
-| Decoder fallback reason, decoder version | Not shown | **Missing** |
+| Decoder choice reason | Decoder stage second line | Built |
+| Decoder version | Not shown | Missing |
 | Decoded PCM format | DSP stage first line (Float32, rate) | Built |
 | DSP: EQ, preset, preamp, RG, limiter, resampler, bypass | DSP stage groups, flags `NO_EQ`/`NO_DVC`, bit-perfect "Bypassed" | Built |
 | Clipping / peak warning | Not shown live | **Missing** |
 | Output backend, device, rate, format, channels | Output and Output Device stages | Built |
 | Buffer size / latency | Measured for AudioTrack, AAudio, Oboe; USB still an estimate | Partial |
-| Underrun count | Only inside the USB driver; AudioTrack's `getUnderrunCount()` is not read | **Missing** |
+| Underrun count | Output stage: AudioTrack (Media3 listener), AAudio, Oboe; USB "Not reported" | Built |
 | Resampling status (app vs Android) | Resampler stage shows MadMax's and Android's resampling | Built |
-| "Unknown / Not reported" instead of 0 | Done for rates/buffers in the stages; old detail rows still show "—" | Partial |
-| Copy one value / "Copy all diagnostics" | No copy action | **Missing** |
+| "Unknown / Not reported" instead of 0 | Stages say "Not reported"; old detail rows still show "—" | Partial |
+| "Copy all" | Copy button in the header | Built |
+| Copy one value | Not yet | Missing |
 | Updates on track change, off the main thread | Snapshot is pushed from the service; dialog redraws only on change | Built |
 | Collapsible sections | "Show all details" toggle only | Partial |
 | Screen-reader labels | Text lines are readable; icons have no descriptions | Partial |

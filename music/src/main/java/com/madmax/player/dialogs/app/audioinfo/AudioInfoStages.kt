@@ -18,7 +18,7 @@ data class Stage(val icon: StageIcon, val title: String, val titleTarget: Target
 
 /**
  * Turns an [AudioPipelineSnapshot] into the stages of the Audio Info screen, in the order the
- * sound travels: Library → Track → Decoder → Resampler → DSP → Output → Output Device.
+ * sound travels: File → Library → Track → Decoder → Resampler → DSP → Output → Output Device.
  * The layout follows Poweramp's screen; the wording and the code are MadMax's own.
  */
 object AudioInfoStages {

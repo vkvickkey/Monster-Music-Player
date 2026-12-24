@@ -1,5 +1,7 @@
 package com.madmax.player.core.audioinfo
 
+import com.madmax.player.core.ffmpeg.FfmpegFormats
+import com.madmax.player.core.playback.DecoderPolicy
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -117,7 +119,6 @@ object AudioInfoLabels {
         }
     }
 
-    /** The resampler as set: MadMax's windowed-sinc resampler and its tap count. */
     /** "34.2 MB", "879 KB", "1.25 GB" (1024-based, like Android's file manager); null when unknown. */
     fun fileSize(bytes: Long): String? {
         if (bytes <= 0) return null
@@ -177,16 +178,35 @@ object AudioInfoLabels {
     /** Shown wherever Android or the device gives no value, instead of 0 or a guess. */
     const val NOT_REPORTED = "Not reported"
 
-    /** Decoder settings, the same numbers as AudioPreferences (LOCAL_DECODER, FFMPEG, AUTOMATIC_DECODER). */
-    const val DECODER_ANDROID = 0
-    const val DECODER_FFMPEG = 1
-    const val DECODER_AUTOMATIC = 2
+    /** Decoder settings, the same numbers as AudioPreferences and [DecoderPolicy]. */
+    const val DECODER_ANDROID = DecoderPolicy.ANDROID
+    const val DECODER_FFMPEG = DecoderPolicy.FFMPEG
+    const val DECODER_AUTOMATIC = DecoderPolicy.AUTOMATIC
+
+    private const val RAW = "audio/raw"
+
+    /**
+     * True for the formats MadMax's FFmpeg reader decodes while reading the file (APE, WMA, TAK,
+     * WavPack, Musepack, TTA, DSD): Media3 then sees plain PCM, and only the container MIME type
+     * still names the real format.
+     */
+    fun isFfmpegReader(sampleMime: String?, containerMime: String?): Boolean =
+        sampleMime == RAW && containerMime != null && containerMime in FfmpegFormats.DEMUXER_MIME_TYPES
+
+    /** The MIME type that names the codec the file really uses (see [isFfmpegReader]). */
+    fun sourceCodecMime(sampleMime: String?, containerMime: String?): String? =
+        if (isFfmpegReader(sampleMime, containerMime)) containerMime else sampleMime
+
+    /** Files on the phone (MediaStore, SAF, file paths), as opposed to radio streams. */
+    fun isLocalFile(uri: String): Boolean =
+        uri.startsWith("content://") || uri.startsWith("file://") || uri.startsWith("/")
 
     /**
      * Why the running decoder was picked: the user's decoder setting, what Android can open, and
      * whether MadMax switched to FFmpeg after Android's decoder failed. Blank until known.
      */
-    fun decoderReason(setting: Int, runningDecoder: String, fallbackActive: Boolean): String {
+    fun decoderReason(setting: Int, runningDecoder: String, fallbackActive: Boolean, ffmpegReader: Boolean = false): String {
+        if (ffmpegReader) return "FFmpeg decodes this format while reading the file"
         val d = runningDecoder.trim()
         if (d.isEmpty() || d == "Unknown" || d.contains("pending", ignoreCase = true)) return ""
         if (d.contains("PCM Bypass", ignoreCase = true)) return "Uncompressed PCM: no decoder needed"
@@ -211,6 +231,7 @@ object AudioInfoLabels {
     fun effectiveResampler(chosen: Int, available: (Int) -> Boolean): Int =
         if (chosen in RESAMPLER_BUILT_IN..RESAMPLER_SWR && available(chosen)) chosen else RESAMPLER_BUILT_IN
 
+    /** The resampler as set: its engine and quality (tap count). */
     fun resampler(taps: Int, type: Int = RESAMPLER_BUILT_IN): String {
         if (type == RESAMPLER_SOX) {
             return if (taps >= 64) "SoX – very high quality (28-bit)" else "SoX – high quality (20-bit)"

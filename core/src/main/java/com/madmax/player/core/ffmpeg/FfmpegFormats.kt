@@ -85,6 +85,11 @@ object FfmpegFormats {
         return pos.coerceIn(0, fileSize - 1)
     }
 
+    /** Every MIME type [mimeTypeForDemuxer] can return. */
+    val DEMUXER_MIME_TYPES: Set<String> = setOf(
+            "audio/x-ape", "audio/x-ms-wma", "audio/x-tak", "audio/x-wavpack",
+            "audio/x-musepack", "audio/x-tta", "audio/x-dsf", "audio/x-dff")
+
     /**
      * Container MIME type for an FFmpeg demuxer name ("ape", "asf", "tak", "wv", "mpc",
      * "mpc8", "tta", "dsf", "iff"), used to label the source format in Audio Info.

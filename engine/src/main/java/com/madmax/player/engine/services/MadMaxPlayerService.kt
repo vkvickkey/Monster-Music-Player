@@ -110,6 +110,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
@@ -2099,8 +2100,10 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
         // Real buffer numbers come from the output that is playing (cached on the mixer
         // thread); the AudioTrack-minimum guess is only a fallback.
         val sinkStats = playerManager.sharedMixer.hardwareSink.latestStats
-        val song = MediaPlaybackManager.getCurrentSong()
-        val extras = song?.uri?.takeIf { it.isNotBlank() }?.let { fileExtrasFor(it) }
+        // Radio streams are not files: no File stage, and never opened for artwork/lyrics.
+        val song = MediaPlaybackManager.getCurrentSong()?.takeIf { AudioInfoLabels.isLocalFile(it.uri.orEmpty()) }
+        val extras = song?.uri?.let { fileExtrasFor(it) }
+        val ffmpegReader = AudioInfoLabels.isFfmpegReader(inputFormat?.sampleMimeType, inputFormat?.containerMimeType)
         val measuredBuffers = sinkStats?.buffersLabel()?.takeIf { it != "—" }
         val measuredOutputLatency = sinkStats?.outputLatencyMs?.takeIf { it > 0 } ?: -1
         val bluetoothOut = outputDevice?.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
@@ -2152,7 +2155,8 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 sampleRateHz = sampleRateHz,
                 bitrateKbps = bitrateKbps,
                 channels = channels,
-                decoderName = AudioInfoLabels.decoder(decoderLabel),
+                decoderName = AudioInfoLabels.decoder(
+                        if (ffmpegReader) "MadMax Native FFmpeg Decoder" else decoderLabel),
                 inputSampleRate = inputSampleRate,
                 outputSampleRate = outputSampleRate,
                 resamplerType = resamplerType,
@@ -2261,15 +2265,16 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 filePath = song?.path.orEmpty(),
                 fileSizeLabel = AudioInfoLabels.fileSize(song?.size ?: 0L).orEmpty(),
                 durationLabel = AudioInfoLabels.duration(song?.duration ?: 0L).orEmpty(),
-                // From the codec (not the container): ALAC sits in an .m4a like AAC does.
-                compression = AudioInfoLabels.compression(
-                        mimeTypeToFormatString(inputFormat?.sampleMimeType)).orEmpty(),
+                // From the codec, not the container (ALAC sits in an .m4a like AAC does), except
+                // for files FFmpeg decodes while reading, where only the container names it.
+                compression = AudioInfoLabels.compression(mimeTypeToFormatString(
+                        AudioInfoLabels.sourceCodecMime(inputFormat?.sampleMimeType, inputFormat?.containerMimeType))).orEmpty(),
                 replayGainTagsLabel = if (song == null) "" else
                     AudioInfoLabels.replayGainTags(song.replayGainTrackGain, song.replayGainAlbumGain),
                 artworkLabel = extras?.artwork.orEmpty(),
                 lyricsLabel = extras?.lyrics.orEmpty(),
                 decoderReason = AudioInfoLabels.decoderReason(
-                        AudioPreferences.getAudioDecoder(), decoderLabel, ffmpegFallbackActive),
+                        AudioPreferences.getAudioDecoder(), decoderLabel, ffmpegFallbackActive, ffmpegReader),
                 underruns = sinkStats?.underruns ?: -1
         )
 
@@ -2309,13 +2314,15 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
             }
             val lyrics = try {
                 when {
-                    lrcRepository.lrcFileExists(uri) -> "Synced lyrics file next to the song"
+                    lrcRepository.lrcFileExists(uri) -> "Lyrics file next to the song"
                     LyricsMetaHelper.extractEmbeddedLyrics(applicationContext, uri) != null -> "Embedded in the tags"
                     else -> "Not found"
                 }
             } catch (e: Exception) {
                 ""
             }
+            // A newer song may have started meanwhile; don't overwrite its result.
+            ensureActive()
             fileExtras = FileExtras(uri, artwork, lyrics)
             withContext(Dispatchers.Main) { buildAndPushSnapshot() }
         }

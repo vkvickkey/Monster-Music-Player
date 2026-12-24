@@ -347,3 +347,15 @@ Open Audio Info (player menu, or Settings > Audio > Audio Info) while a song pla
 - [ ] Gapless album at a different rate from the output: no gaps or clicks between tracks with SoX and with SWR.
 - [ ] CPU/battery: SoX at Very High stays smooth with the screen off.
 
+## 25. Audio Info: file, decoder reason, underruns, copy (2026-12-24)
+
+- [ ] Audio Info starts with a **File** stage: file name, "size · length", Lossless/Lossy, the path; under Tags: ReplayGain values, Artwork, Lyrics.
+- [ ] Artwork and Lyrics lines appear a moment after opening (they are read in the background) and are right for a song with and without cover art / .lrc file.
+- [ ] An ALAC .m4a says Lossless; an AAC .m4a says Lossy; a WMA shows no Lossless/Lossy line.
+- [ ] The Decoder stage's second line matches the Decoder setting (Android / FFmpeg / Automatic). With "fall back to FFmpeg" on, a file Android can't decode says "Android's decoder failed on this file, so FFmpeg took over".
+- [ ] Output > Underruns shows "None" during normal play; it counts up when playback stutters (e.g. heavy app switching with a small buffer); USB DAC output says "Not reported".
+- [ ] The copy button (next to the gear) copies all of Audio Info; pasting into a notes app shows every stage, indented, then Fidelity and DSP.
+- [ ] Nothing else changed: notification, seek, gapless, crossfade still work on AudioTrack output (the AudioTrack listener was changed).
+- [ ] A WMA, Musepack (.mpc) or APE file: Decoder says "MadMax built-in FFmpeg decoder" and "FFmpeg decodes this format while reading the file"; MPC says Lossy, APE Lossless, WMA no line.
+- [ ] Internet radio: no File stage, and no extra data use from opening Audio Info.
+

@@ -1,6 +1,8 @@
 package com.madmax.player.core.audioinfo
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AudioInfoLabelsTest {
@@ -165,6 +167,28 @@ class AudioInfoLabelsTest {
                 L.decoderReason(L.DECODER_AUTOMATIC, ff, false))
         assertEquals("Uncompressed PCM: no decoder needed", L.decoderReason(L.DECODER_AUTOMATIC, "PCM Bypass (Direct)", false))
         assertEquals("", L.decoderReason(L.DECODER_AUTOMATIC, "Unknown", false))
+    }
+
+    @Test
+    fun filesFfmpegDecodesWhileReadingAreJudgedByTheirRealFormat() {
+        assertEquals("audio/x-musepack", L.sourceCodecMime("audio/raw", "audio/x-musepack"))
+        assertEquals("audio/x-ms-wma", L.sourceCodecMime("audio/raw", "audio/x-ms-wma"))
+        assertEquals("audio/raw", L.sourceCodecMime("audio/raw", "audio/wav"))
+        assertEquals("audio/flac", L.sourceCodecMime("audio/flac", "audio/flac"))
+        assertTrue(L.isFfmpegReader("audio/raw", "audio/x-ape"))
+        assertFalse(L.isFfmpegReader("audio/raw", "audio/wav"))
+        assertEquals("FFmpeg decodes this format while reading the file",
+                L.decoderReason(L.DECODER_AUTOMATIC, "PCM Bypass (Direct)", false, ffmpegReader = true))
+    }
+
+    @Test
+    fun onlyLocalFilesAreOpenedForArtworkAndLyrics() {
+        assertTrue(L.isLocalFile("content://media/external/audio/media/12"))
+        assertTrue(L.isLocalFile("file:///sdcard/Music/a.flac"))
+        assertTrue(L.isLocalFile("/storage/emulated/0/Music/a.flac"))
+        assertFalse(L.isLocalFile("https://radio.example/stream"))
+        assertFalse(L.isLocalFile("http://radio.example/stream.mp3"))
+        assertFalse(L.isLocalFile(""))
     }
 
     @Test
