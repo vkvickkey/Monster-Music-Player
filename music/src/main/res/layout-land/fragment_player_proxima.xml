@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Landscape: artwork left, everything else right.
-     Proxima-inspired skin player: MadMax's own layout. Same view ids and types as
-     fragment_player_card.xml so CardStylePlayer binds both with FragmentPlayerCardBinding. -->
+<!-- Landscape.
+     Proxima-inspired skin player. MadMax's own layout and icons, arranged like the Proxima
+     player: square artwork, thin seek bar with times, big centred title, format pill, a row
+     of small buttons, large plain transport, volume, and the bottom bar. Same view ids and
+     types as fragment_player_card.xml so CardStylePlayer binds both with
+     FragmentPlayerCardBinding. -->
 <com.madmax.player.decorations.theme.ThemeFrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
@@ -40,63 +43,181 @@
         app:navigationPaddingRequired="true"
         app:statusPaddingRequired="true">
 
-        <FrameLayout
-            android:id="@+id/art_card"
+        <!-- Square artwork, as large as fits. -->
+        <androidx.constraintlayout.widget.ConstraintLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_margin="20dp"
-            android:layout_weight="0.9"
-            android:background="@drawable/bg_proxima_art"
-            android:clipToOutline="true"
-            android:elevation="8dp"
-            android:outlineProvider="background">
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="12dp"
+            android:layout_weight="1"
+            android:layout_marginBottom="12dp">
 
-            <com.madmax.player.decorations.pager.MadMaxPager
-                android:id="@+id/pager"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent" />
+            <FrameLayout
+                android:id="@+id/art_card"
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:background="@drawable/bg_proxima_art"
+                android:clipToOutline="true"
+                android:elevation="8dp"
+                android:outlineProvider="background"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintDimensionRatio="1:1"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent"
+                app:layout_constraintVertical_bias="0.5">
 
-            <com.madmax.player.decorations.views.MadMaxVisualizer
-                android:id="@+id/visualizer"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:alpha="0.5"
-                app:vizMaxRenderHeight="0.30" />
+                <com.madmax.player.decorations.pager.MadMaxPager
+                    android:id="@+id/pager"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
 
-            <com.madmax.player.decorations.lrc.view.LrcLineView
-                android:id="@+id/lrc"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_gravity="top"
-                android:layout_margin="@dimen/padding_10"
-                android:padding="@dimen/padding_5" />
+                <com.madmax.player.decorations.views.MadMaxVisualizer
+                    android:id="@+id/visualizer"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:alpha="0.5"
+                    app:vizMaxRenderHeight="0.30" />
 
-            <com.madmax.player.decorations.views.RatingBarView
-                android:id="@+id/rating"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="bottom|center_horizontal"
-                android:layout_marginBottom="14dp" />
+                <com.madmax.player.decorations.lrc.view.LrcLineView
+                    android:id="@+id/lrc"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="top"
+                    android:layout_margin="@dimen/padding_10"
+                    android:padding="@dimen/padding_5" />
 
-        </FrameLayout>
+                <com.madmax.player.decorations.views.RatingBarView
+                    android:id="@+id/rating"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="bottom|center_horizontal"
+                    android:layout_marginBottom="14dp" />
+
+            </FrameLayout>
+
+        </androidx.constraintlayout.widget.ConstraintLayout>
 
         <ScrollView
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_weight="1.1"
-            android:fillViewport="true"
-            android:scrollbars="none">
+            android:layout_weight="1"
+            android:fillViewport="true">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:clipChildren="false"
-                android:clipToPadding="false"
                 android:gravity="center_vertical"
                 android:orientation="vertical">
 
-                <!-- Centred title block with favourite (left) and lyrics (right). -->
+                <!-- Thin seek bar with the times under its ends. -->
+                <com.madmax.player.decorations.views.FlexStackLayout
+                    android:id="@+id/seekbar_container"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp">
+
+                    <com.madmax.player.decorations.seekbars.WaveformSeekbar
+                        android:id="@+id/seekbar"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:paddingStart="24dp"
+                        android:paddingEnd="24dp"
+                        app:wsbBarStyle="flat" />
+
+                </com.madmax.player.decorations.views.FlexStackLayout>
+
+                <!-- Big centred title, then artist and album. -->
+                <com.madmax.player.decorations.typeface.TypeFaceTextView
+                    android:id="@+id/title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="24dp"
+                    android:layout_marginTop="10dp"
+                    android:ellipsize="marquee"
+                    android:gravity="center"
+                    android:marqueeRepeatLimit="marquee_forever"
+                    android:scrollHorizontally="true"
+                    android:singleLine="true"
+                    android:text="@string/not_available"
+                    android:textSize="24sp"
+                    android:transitionName="album_name"
+                    app:appFontStyle="bold"
+                    app:textColorStyle="primary" />
+
+                <com.madmax.player.decorations.ripple.DynamicRippleTextView
+                    android:id="@+id/artist"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="24dp"
+                    android:layout_marginTop="6dp"
+                    android:ellipsize="marquee"
+                    android:gravity="center"
+                    android:marqueeRepeatLimit="marquee_forever"
+                    android:scrollHorizontally="true"
+                    android:singleLine="true"
+                    android:textSize="15sp"
+                    app:appFontStyle="medium"
+                    app:textColorStyle="secondary" />
+
+                <com.madmax.player.decorations.ripple.DynamicRippleTextView
+                    android:id="@+id/album"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="24dp"
+                    android:layout_marginTop="2dp"
+                    android:ellipsize="marquee"
+                    android:gravity="center"
+                    android:marqueeRepeatLimit="marquee_forever"
+                    android:scrollHorizontally="true"
+                    android:singleLine="true"
+                    android:textSize="13sp"
+                    app:appFontStyle="regular"
+                    app:textColorStyle="tertiary" />
+
+                <!-- Format pill, with the queue position beside it. -->
                 <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginTop="10dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <com.madmax.player.decorations.highlight.HighlightTextView
+                        android:id="@+id/pcm_info"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_proxima_pill"
+                        android:ellipsize="marquee"
+                        android:gravity="center"
+                        android:marqueeRepeatLimit="marquee_forever"
+                        android:maxWidth="260dp"
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="4dp"
+                        android:singleLine="true"
+                        android:textSize="12sp"
+                        app:appFontStyle="medium"
+                        app:highlightMode="flat"
+                        app:textColorStyle="secondary" />
+
+                    <com.madmax.player.decorations.highlight.HighlightTextView
+                        android:id="@+id/count"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:paddingHorizontal="6dp"
+                        android:paddingVertical="4dp"
+                        android:textSize="12sp"
+                        app:appFontStyle="medium"
+                        app:highlightMode="flat"
+                        app:textColorStyle="tertiary" />
+
+                </LinearLayout>
+
+                <!-- Row of small buttons: favourite, visualizer, sleep timer, repeat, shuffle, lyrics. -->
+                <LinearLayout
+                    android:id="@+id/strip_container"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginHorizontal="16dp"
@@ -104,209 +225,149 @@
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
-                    <com.madmax.player.decorations.views.FavoriteButton
-                        android:id="@+id/favorite"
-                        android:layout_width="48dp"
-                        android:layout_height="48dp"
-                        android:background="@drawable/bg_player_round_button"
-                        android:src="@drawable/ic_favorite_border"
-                        app:buttonTintType="regular" />
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginHorizontal="8dp"
-                        android:layout_weight="1"
-                        android:gravity="center_horizontal"
-                        android:orientation="vertical">
-
-                        <com.madmax.player.decorations.typeface.TypeFaceTextView
-                            android:id="@+id/title"
-                            android:layout_width="match_parent"
+                        <FrameLayout
+                            android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:ellipsize="marquee"
-                            android:gravity="center"
-                            android:marqueeRepeatLimit="marquee_forever"
-                            android:scrollHorizontally="true"
-                            android:singleLine="true"
-                            android:text="@string/not_available"
-                            android:textSize="22sp"
-                            android:transitionName="album_name"
-                            app:appFontStyle="bold"
-                            app:textColorStyle="primary" />
+                            android:layout_weight="1">
 
-                        <com.madmax.player.decorations.ripple.DynamicRippleTextView
-                            android:id="@+id/artist"
-                            android:layout_width="match_parent"
+                            <com.madmax.player.decorations.views.FavoriteButton
+                                android:id="@+id/favorite"
+                                android:layout_width="48dp"
+                                android:layout_height="48dp"
+                                android:layout_gravity="center"
+                                android:src="@drawable/ic_favorite_border"
+                                app:buttonTintType="regular" />
+
+                        </FrameLayout>
+                        <FrameLayout
+                            android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:ellipsize="marquee"
-                            android:gravity="center"
-                            android:marqueeRepeatLimit="marquee_forever"
-                            android:scrollHorizontally="true"
-                            android:singleLine="true"
-                            android:textSize="15sp"
-                            app:appFontStyle="medium"
-                            app:textColorStyle="secondary" />
+                            android:layout_weight="1">
 
-                        <com.madmax.player.decorations.ripple.DynamicRippleTextView
-                            android:id="@+id/album"
-                            android:layout_width="match_parent"
+                            <com.madmax.player.decorations.ripple.DynamicRippleImageButton
+                                android:id="@+id/visualizer_button"
+                                android:layout_width="48dp"
+                                android:layout_height="48dp"
+                                android:layout_gravity="center"
+                                android:contentDescription="@string/cd_visualizer_button"
+                                android:src="@drawable/ic_graphic_eq"
+                                app:buttonTintType="regular" />
+
+                        </FrameLayout>
+                        <FrameLayout
+                            android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:ellipsize="marquee"
-                            android:gravity="center"
-                            android:marqueeRepeatLimit="marquee_forever"
-                            android:scrollHorizontally="true"
-                            android:singleLine="true"
-                            android:textSize="13sp"
-                            app:appFontStyle="regular"
-                            app:textColorStyle="tertiary" />
+                            android:layout_weight="1">
 
-                    </LinearLayout>
+                            <com.madmax.player.decorations.ripple.DynamicRippleImageButton
+                                android:id="@+id/sleepTimer"
+                                android:layout_width="48dp"
+                                android:layout_height="48dp"
+                                android:layout_gravity="center"
+                                android:contentDescription="@string/cd_sleep_timer"
+                                android:src="@drawable/ic_timer"
+                                app:buttonTintType="regular" />
 
-                    <com.madmax.player.decorations.ripple.DynamicRippleImageButton
-                        android:id="@+id/lyrics"
-                        android:layout_width="48dp"
-                        android:layout_height="48dp"
-                        android:background="@drawable/bg_player_round_button"
-                        android:contentDescription="@string/lyrics"
-                        android:src="@drawable/ic_lyrics"
-                        app:buttonTintType="regular" />
+                        </FrameLayout>
+                        <FrameLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1">
+
+                            <com.madmax.player.decorations.ripple.DynamicRippleImageButton
+                                android:id="@+id/repeat"
+                                android:layout_width="48dp"
+                                android:layout_height="48dp"
+                                android:layout_gravity="center"
+                                android:contentDescription="@string/cd_repeat"
+                                android:src="@drawable/ic_repeat"
+                                app:buttonTintType="regular" />
+
+                        </FrameLayout>
+                        <FrameLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1">
+
+                            <com.madmax.player.decorations.highlight.HighlightTextView
+                                android:id="@+id/shuffle"
+                                android:layout_width="wrap_content"
+                                android:layout_height="48dp"
+                                android:layout_gravity="center"
+                                android:contentDescription="@string/shuffle"
+                                android:gravity="center"
+                                android:paddingHorizontal="12dp"
+                                app:drawableStartCompat="@drawable/ic_shuffle_16dp"
+                                app:drawableTintStyle="regular"
+                                app:highlightMode="auto"
+                                app:textColorStyle="primary" />
+
+                        </FrameLayout>
+                        <FrameLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1">
+
+                            <com.madmax.player.decorations.ripple.DynamicRippleImageButton
+                                android:id="@+id/lyrics"
+                                android:layout_width="48dp"
+                                android:layout_height="48dp"
+                                android:layout_gravity="center"
+                                android:contentDescription="@string/lyrics"
+                                android:src="@drawable/ic_lyrics"
+                                app:buttonTintType="regular" />
+
+                        </FrameLayout>
 
                 </LinearLayout>
 
-                <!-- Wave seek bar with the format badge under it. -->
-                <FrameLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp">
-
-                    <com.madmax.player.decorations.views.FlexStackLayout
-                        android:id="@+id/seekbar_container"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content">
-
-                        <com.madmax.player.decorations.seekbars.WaveformSeekbar
-                            android:id="@+id/seekbar"
-                            android:layout_width="match_parent"
-                            android:layout_height="56dp"
-                            android:paddingStart="20dp"
-                            android:paddingEnd="20dp"
-                            app:wsbBarStyle="waveform" />
-
-                    </com.madmax.player.decorations.views.FlexStackLayout>
-
-                    <com.madmax.player.decorations.highlight.HighlightTextView
-                        android:id="@+id/pcm_info"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_gravity="bottom|center_horizontal"
-                        android:ellipsize="marquee"
-                        android:gravity="center"
-                        android:marqueeRepeatLimit="marquee_forever"
-                        android:maxWidth="200dp"
-                        android:paddingHorizontal="@dimen/padding_10"
-                        android:paddingVertical="3dp"
-                        android:singleLine="true"
-                        android:textSize="11sp"
-                        app:appFontStyle="medium"
-                        app:highlightMode="soft_accent"
-                        app:highlightStrokeWidth="0.75dp"
-                        app:textColorStyle="secondary" />
-
-                </FrameLayout>
-
-                <!-- Transport in a rounded panel: repeat / position / shuffle, then the buttons. -->
-                <LinearLayout
-                    android:id="@+id/proxima_panel"
+                <!-- Large plain transport: previous, rewind, play, forward, next. -->
+                <com.madmax.player.decorations.views.MadMaxMediaControls
+                    android:id="@+id/mediaControls"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginHorizontal="16dp"
                     android:layout_marginTop="8dp"
-                    android:background="@drawable/bg_proxima_panel"
-                    android:orientation="vertical"
-                    android:paddingVertical="6dp">
+                    android:clipChildren="false"
+                    android:clipToPadding="false" />
 
-                    <LinearLayout
-                        android:id="@+id/strip_container"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginHorizontal="8dp"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <com.madmax.player.decorations.ripple.DynamicRippleImageButton
-                            android:id="@+id/repeat"
-                            android:layout_width="@dimen/button_size"
-                            android:layout_height="@dimen/button_size"
-                            android:contentDescription="@string/cd_repeat"
-                            android:src="@drawable/ic_repeat"
-                            app:buttonTintType="regular" />
-
-                        <com.madmax.player.decorations.highlight.HighlightTextView
-                            android:id="@+id/count"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:gravity="center"
-                            android:textSize="13sp"
-                            app:appFontStyle="medium"
-                            app:textColorStyle="primary" />
-
-                        <com.madmax.player.decorations.highlight.HighlightTextView
-                            android:id="@+id/shuffle"
-                            android:layout_width="@dimen/button_size"
-                            android:layout_height="@dimen/button_size"
-                            android:contentDescription="@string/shuffle"
-                            android:gravity="center"
-                            android:paddingStart="12dp"
-                            app:drawableStartCompat="@drawable/ic_shuffle_16dp"
-                            app:drawableTintStyle="regular"
-                            app:highlightMode="auto"
-                            app:textColorStyle="primary" />
-
-                    </LinearLayout>
-
-                    <com.madmax.player.decorations.views.MadMaxMediaControls
-                        android:id="@+id/mediaControls"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginHorizontal="28dp"
-                        android:layout_marginBottom="4dp"
-                        android:clipChildren="false"
-                        android:clipToPadding="false" />
-
-                </LinearLayout>
-
+                <!-- Volume with a speaker icon at each end. -->
                 <LinearLayout
                     android:id="@+id/volume_row"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="28dp"
-                    android:layout_marginTop="6dp"
+                    android:layout_marginHorizontal="24dp"
+                    android:layout_marginTop="8dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
                     android:visibility="gone">
 
                     <ImageView
                         android:id="@+id/volume_icon"
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:alpha="0.7"
                         android:importantForAccessibility="no"
-                        android:src="@drawable/ic_volume_up" />
+                        android:src="@drawable/ic_volume" />
 
                     <SeekBar
                         android:id="@+id/volume"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="8dp"
+                        android:layout_marginHorizontal="6dp"
                         android:layout_weight="1"
                         android:contentDescription="@string/volume_slider_on_player" />
 
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:alpha="0.7"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_volume_up" />
+
                 </LinearLayout>
 
-                <!-- Floating rounded bottom bar: Library, Equalizer, Search, Menu. -->
+                <!-- Bottom bar: Library, Equalizer, Search, Menu. -->
                 <FrameLayout
                     android:id="@+id/proxima_nav"
                     android:layout_width="match_parent"
@@ -321,28 +382,6 @@
                         layout="@layout/include_player_bottom_bar" />
 
                 </FrameLayout>
-
-                <!-- Kept for the shared player logic; reachable from the song menu in this skin. -->
-                <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:visibility="gone">
-
-                    <com.madmax.player.decorations.ripple.DynamicRippleImageButton
-                        android:id="@+id/visualizer_button"
-                        android:layout_width="@dimen/button_size"
-                        android:layout_height="@dimen/button_size"
-                        android:contentDescription="@string/cd_visualizer_button"
-                        android:src="@drawable/ic_graphic_eq" />
-
-                    <com.madmax.player.decorations.ripple.DynamicRippleImageButton
-                        android:id="@+id/sleepTimer"
-                        android:layout_width="@dimen/button_size"
-                        android:layout_height="@dimen/button_size"
-                        android:contentDescription="@string/cd_sleep_timer"
-                        android:src="@drawable/ic_timer" />
-
-                </LinearLayout>
 
             </LinearLayout>
 

@@ -33,13 +33,13 @@ object ProximaPreferences {
     fun getArtCorners() = ProximaOptions.artCornersOrDefault(get(ART_CORNERS, ProximaOptions.CORNERS_MEDIUM))
     fun setArtCorners(v: Int) = set(ART_CORNERS, ProximaOptions.artCornersOrDefault(v))
 
-    fun getButtonStyle() = ProximaOptions.buttonStyleOrDefault(get(BUTTON_STYLE, ProximaOptions.BUTTONS_CIRCLES))
+    fun getButtonStyle() = ProximaOptions.buttonStyleOrDefault(get(BUTTON_STYLE, ProximaOptions.BUTTONS_PLAIN))
     fun setButtonStyle(v: Int) = set(BUTTON_STYLE, ProximaOptions.buttonStyleOrDefault(v))
 
     fun getButtonSize() = ProximaOptions.buttonSizeOrDefault(get(BUTTON_SIZE, ProximaOptions.SIZE_LARGE))
     fun setButtonSize(v: Int) = set(BUTTON_SIZE, ProximaOptions.buttonSizeOrDefault(v))
 
-    fun getSeekStyle() = ProximaOptions.seekStyleOrDefault(get(SEEK_STYLE, ProximaOptions.SEEK_WAVE))
+    fun getSeekStyle() = ProximaOptions.seekStyleOrDefault(get(SEEK_STYLE, ProximaOptions.SEEK_LINE))
     fun setSeekStyle(v: Int) = set(SEEK_STYLE, ProximaOptions.seekStyleOrDefault(v))
 
     fun getNavStyle() = ProximaOptions.navStyleOrDefault(get(NAV_STYLE, ProximaOptions.NAV_FLOATING))

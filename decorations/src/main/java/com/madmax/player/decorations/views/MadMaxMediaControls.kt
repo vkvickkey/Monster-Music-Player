@@ -115,6 +115,17 @@ class MadMaxMediaControls @JvmOverloads constructor(
         }
 
     /** Which buttons get a background: [BACKGROUND_ALL] (default), [BACKGROUND_PLAY_ONLY] or [BACKGROUND_NONE]. */
+    /**
+     * When true the five buttons read previous, rewind, play, forward, next (skip buttons on
+     * the outside, as in the Proxima skin) instead of rewind, previous, play, next, forward.
+     */
+    var skipButtonsOutside: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
     var backgroundMode: Int = BACKGROUND_ALL
         set(value) {
             field = value
@@ -400,7 +411,8 @@ class MadMaxMediaControls @JvmOverloads constructor(
      * call so positions always match the live scale values.
      */
     private fun computeDynamicCenters() {
-        val slots = if (effectiveShowSeekButtons) intArrayOf(BTN_REWIND, BTN_PREVIOUS, BTN_PLAY, BTN_NEXT, BTN_FORWARD)
+        val slots = if (effectiveShowSeekButtons && skipButtonsOutside) intArrayOf(BTN_PREVIOUS, BTN_REWIND, BTN_PLAY, BTN_FORWARD, BTN_NEXT)
+        else if (effectiveShowSeekButtons) intArrayOf(BTN_REWIND, BTN_PREVIOUS, BTN_PLAY, BTN_NEXT, BTN_FORWARD)
         else intArrayOf(BTN_PREVIOUS, BTN_PLAY, BTN_NEXT)
 
         // Total pixel width occupied by all buttons at their current scale + gaps

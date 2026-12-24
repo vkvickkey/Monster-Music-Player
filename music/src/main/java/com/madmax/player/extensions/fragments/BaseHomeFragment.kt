@@ -9,6 +9,8 @@ import com.madmax.player.server.ServerModeService
 import com.madmax.player.shared.utils.ViewUtils.toColorStateList
 import com.madmax.player.theme.managers.ThemeManager
 import com.madmax.player.ui.panels.AlbumArtists
+import com.madmax.player.ui.panels.MixPanel
+import com.madmax.player.viewmodels.panels.MixesViewModel
 import com.madmax.player.ui.panels.Albums
 import com.madmax.player.ui.panels.AlwaysSkipped
 import com.madmax.player.ui.panels.Artists
@@ -107,6 +109,10 @@ abstract class BaseHomeFragment : PanelFragment() {
      *
      * @param panel The [Panel] item the user tapped.
      */
+    private fun openMix(type: MixesViewModel.MixType) {
+        openFragment(MixPanel.newInstance(type), "${MixPanel.TAG}_${type.name}")
+    }
+
     protected fun navigateToPanel(panel: Panel) {
         when (panel.titleResId) {
             R.string.songs -> openFragment(Songs.newInstance(), Songs.TAG)
@@ -129,6 +135,8 @@ abstract class BaseHomeFragment : PanelFragment() {
             R.string.most_skipped -> openFragment(MostSkipped.newInstance(), MostSkipped.TAG)
             R.string.bookmarks -> openFragment(Bookmarks.newInstance(), Bookmarks.TAG)
             R.string.search -> openSearch()
+            R.string.discover -> openMix(MixesViewModel.MixType.DISCOVER)
+            R.string.random_picks -> openMix(MixesViewModel.MixType.RANDOM_PICKS)
         }
     }
 }

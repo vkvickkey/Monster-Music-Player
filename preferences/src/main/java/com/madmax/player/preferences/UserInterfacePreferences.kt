@@ -255,7 +255,7 @@ object UserInterfacePreferences {
      * @param key one of the PANEL_VISIBLE_* constants in this object.
      */
     fun isPanelVisible(key: String): Boolean {
-        return getSharedPreferences().getBoolean(key, true)
+        return getSharedPreferences().getBoolean(key, key !in PANELS_HIDDEN_BY_DEFAULT)
     }
 
     /**
@@ -314,7 +314,22 @@ object UserInterfacePreferences {
      * All panel visibility keys collected in one handy set,
      * so you can loop over them without playing whack-a-mole with constants.
      */
+    /** Mixes (Discover, Random Picks) on the simple home page. */
+    const val PANEL_VISIBLE_MIXES = "panel_visible_mixes"
+
+    /** Songs / Albums / Artists rows on the simple home page; off unless turned on. */
+    const val PANEL_VISIBLE_SONGS = "panel_visible_songs"
+    const val PANEL_VISIBLE_ALBUMS = "panel_visible_albums"
+    const val PANEL_VISIBLE_ARTISTS = "panel_visible_artists"
+
+    /** Rows that start hidden; every other panel starts visible. */
+    val PANELS_HIDDEN_BY_DEFAULT = setOf(PANEL_VISIBLE_SONGS, PANEL_VISIBLE_ALBUMS, PANEL_VISIBLE_ARTISTS)
+
     val ALL_PANEL_VISIBILITY_KEYS = setOf(
+            PANEL_VISIBLE_MIXES,
+            PANEL_VISIBLE_SONGS,
+            PANEL_VISIBLE_ALBUMS,
+            PANEL_VISIBLE_ARTISTS,
             PANEL_VISIBLE_ALBUM_ARTISTS,
             PANEL_VISIBLE_COMPOSERS,
             PANEL_VISIBLE_GENRES,

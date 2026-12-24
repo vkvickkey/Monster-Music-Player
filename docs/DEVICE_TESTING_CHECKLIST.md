@@ -504,3 +504,14 @@ With Skin = Proxima-inspired, Settings › Appearance shows nine options under S
 - [ ] Same on every settings screen (Appearance, Library, User interface, Behaviour …), in portrait and landscape, and with the largest font size.
 - [ ] Tapping the value box still opens the list; the new value shows in the box.
 - [ ] Long titles wrap instead of running under switches or off the screen.
+
+## 37. Proxima player rebuilt, home Mixes (2026-12-24)
+
+- [ ] Proxima skin player, top to bottom: square rounded artwork, thin seek bar with times under its ends, big centred title, artist, album, format pill (with queue position), row of small buttons (favourite, visualizer, sleep timer, repeat, shuffle, lyrics), large plain transport, volume with speaker icons, bottom bar.
+- [ ] Transport order is previous, rewind, play/pause, forward, next; each does the right thing.
+- [ ] New installs: plain buttons and the line seek bar by default; Settings › Appearance › Proxima options still switch to circles / wave.
+- [ ] Volume row shows when "Volume slider on player" is on, follows the hardware keys.
+- [ ] Landscape: artwork left, controls right (scrolls on short screens).
+- [ ] Home (simple layout): Mixes section on top with Discover and Random Picks; each opens a list of up to 200 songs.
+- [ ] Songs / Albums / Artists rows are gone from home; Settings › Panel visibility › Library turns each back on, and Mixes can be turned off.
+- [ ] Most skipped now shows under Files when turned on.

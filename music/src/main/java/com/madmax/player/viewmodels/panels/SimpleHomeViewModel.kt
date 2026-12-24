@@ -41,12 +41,22 @@ class SimpleHomeViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             val defaultPanels = mutableListOf<Any>()
 
-            // Build the Library group — Songs, Albums, and Artists are always visible
-            // because the app would feel pretty empty without them. Everything else is optional.
+            // Mixes first: Discover and Random Picks, each a fresh list of up to 200 songs.
+            if (UserInterfacePreferences.isPanelVisible(UserInterfacePreferences.PANEL_VISIBLE_MIXES)) {
+                defaultPanels.add(Group(R.string.mixes))
+                defaultPanels.add(Panel(R.string.discover, R.drawable.ic_star_16dp))
+                defaultPanels.add(Panel(R.string.random_picks, R.drawable.ic_shuffle))
+            }
+
+            // Library group. Songs, Albums and Artists start hidden (Settings > Panel
+            // visibility turns them on); the group is left out when it has no rows.
             val libraryItems = mutableListOf<Any>()
-            libraryItems.add(Panel(R.string.songs, R.drawable.ic_song))
-            libraryItems.add(Panel(R.string.albums, R.drawable.ic_album))
-            libraryItems.add(Panel(R.string.artists, R.drawable.ic_people))
+            if (UserInterfacePreferences.isPanelVisible(UserInterfacePreferences.PANEL_VISIBLE_SONGS))
+                libraryItems.add(Panel(R.string.songs, R.drawable.ic_song))
+            if (UserInterfacePreferences.isPanelVisible(UserInterfacePreferences.PANEL_VISIBLE_ALBUMS))
+                libraryItems.add(Panel(R.string.albums, R.drawable.ic_album))
+            if (UserInterfacePreferences.isPanelVisible(UserInterfacePreferences.PANEL_VISIBLE_ARTISTS))
+                libraryItems.add(Panel(R.string.artists, R.drawable.ic_people))
             if (UserInterfacePreferences.isPanelVisible(UserInterfacePreferences.PANEL_VISIBLE_ALBUM_ARTISTS))
                 libraryItems.add(Panel(R.string.album_artists, R.drawable.ic_artist))
             if (UserInterfacePreferences.isPanelVisible(UserInterfacePreferences.PANEL_VISIBLE_COMPOSERS))
@@ -58,9 +68,10 @@ class SimpleHomeViewModel @Inject constructor(
             if (UserInterfacePreferences.isPanelVisible(UserInterfacePreferences.PANEL_VISIBLE_PLAYLISTS))
                 libraryItems.add(Panel(R.string.playlists, R.drawable.ic_list))
 
-            // Library group always has at least songs/albums/artists, so it's always present.
-            defaultPanels.add(Group(R.string.library))
-            defaultPanels.addAll(libraryItems)
+            if (libraryItems.isNotEmpty()) {
+                defaultPanels.add(Group(R.string.library))
+                defaultPanels.addAll(libraryItems)
+            }
 
             // Build the Activity group — entirely optional, hide the whole group when empty.
             val activityItems = mutableListOf<Any>()
@@ -100,7 +111,7 @@ class SimpleHomeViewModel @Inject constructor(
             if (UserInterfacePreferences.isPanelVisible(UserInterfacePreferences.PANEL_VISIBLE_ALWAYS_SKIPPED))
                 filesItems.add(Panel(R.string.always_skipped, R.drawable.ic_skip_16dp))
             if (UserInterfacePreferences.isPanelVisible(UserInterfacePreferences.PANEL_MOST_SKIPPED))
-                activityItems.add(Panel(R.string.most_skipped, R.drawable.ic_skip_16dp))
+                filesItems.add(Panel(R.string.most_skipped, R.drawable.ic_skip_16dp))
 
             if (filesItems.isNotEmpty()) {
                 defaultPanels.add(Group(R.string.files))

@@ -14,9 +14,10 @@ import com.madmax.player.preferences.ProximaPreferences
 import dagger.hilt.android.AndroidEntryPoint
 
 /**
- * The player of the Proxima-inspired skin (Settings > Appearance > Skin): large rounded
- * artwork, centred title, wave seek bar, transport in a rounded panel and a floating bottom
- * bar, over the album-colour gradient. MadMax's own layout; behaviour is [CardStylePlayer]'s.
+ * The player of the Proxima-inspired skin (Settings > Appearance > Skin): square rounded
+ * artwork, thin seek bar with times, big centred title, format pill, a row of small buttons,
+ * large plain transport (previous, rewind, play, forward, next), volume and the bottom bar,
+ * over the blurred artwork. MadMax's own layout; behaviour is [CardStylePlayer]'s.
  * The skin's style options ([ProximaPreferences]) are applied here and live on change.
  */
 @AndroidEntryPoint
@@ -76,6 +77,7 @@ class ProximaPlayer : CardStylePlayer() {
             else -> MadMaxMediaControls.BACKGROUND_ALL
         }
         binding.mediaControls.buttonsSizePercent = ProximaOptions.buttonScale(ProximaPreferences.getButtonSize())
+        binding.mediaControls.skipButtonsOutside = true
 
         applyNavStyle(density)
     }

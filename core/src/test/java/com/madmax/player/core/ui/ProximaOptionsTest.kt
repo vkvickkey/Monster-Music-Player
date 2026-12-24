@@ -13,9 +13,9 @@ class ProximaOptionsTest {
         assertEquals(ProximaOptions.GRADIENT_MEDIUM, ProximaOptions.gradientStrengthOrDefault(9))
         assertEquals(ProximaOptions.DIRECTION_VERTICAL, ProximaOptions.gradientDirectionOrDefault(-1))
         assertEquals(ProximaOptions.CORNERS_MEDIUM, ProximaOptions.artCornersOrDefault(42))
-        assertEquals(ProximaOptions.BUTTONS_CIRCLES, ProximaOptions.buttonStyleOrDefault(7))
+        assertEquals(ProximaOptions.BUTTONS_PLAIN, ProximaOptions.buttonStyleOrDefault(7))
         assertEquals(ProximaOptions.SIZE_LARGE, ProximaOptions.buttonSizeOrDefault(3))
-        assertEquals(ProximaOptions.SEEK_WAVE, ProximaOptions.seekStyleOrDefault(2))
+        assertEquals(ProximaOptions.SEEK_LINE, ProximaOptions.seekStyleOrDefault(2))
         assertEquals(ProximaOptions.NAV_FLOATING, ProximaOptions.navStyleOrDefault(5))
         assertEquals(ProximaOptions.ICONS_ROUNDED, ProximaOptions.libraryIconsOrDefault(4))
         // The mini player keeps the app's corners unless the user picks the pill.

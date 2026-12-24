@@ -54,8 +54,15 @@ class PanelVisibility : BasePreferenceFragment() {
         // no separate AppHeader widget floating above the recycler.
         prefs.add(Preference(type = PreferenceType.HEADER, title = R.string.panel_visibility))
 
-        // Library subsection — the optional library panels that sit below the always-visible three.
+        // Mixes subsection: Discover and Random Picks at the top of the home page.
+        prefs.add(Preference(type = PreferenceType.SUB_HEADER, title = R.string.mixes))
+        prefs.add(makePanelToggle(R.string.mixes, R.drawable.ic_shuffle, UserInterfacePreferences.PANEL_VISIBLE_MIXES))
+
+        // Library subsection. Songs, Albums and Artists start hidden.
         prefs.add(Preference(type = PreferenceType.SUB_HEADER, title = R.string.library))
+        prefs.add(makePanelToggle(R.string.songs, R.drawable.ic_song, UserInterfacePreferences.PANEL_VISIBLE_SONGS))
+        prefs.add(makePanelToggle(R.string.albums, R.drawable.ic_album, UserInterfacePreferences.PANEL_VISIBLE_ALBUMS))
+        prefs.add(makePanelToggle(R.string.artists, R.drawable.ic_people, UserInterfacePreferences.PANEL_VISIBLE_ARTISTS))
         prefs.add(makePanelToggle(R.string.album_artists, R.drawable.ic_artist, UserInterfacePreferences.PANEL_VISIBLE_ALBUM_ARTISTS))
         prefs.add(makePanelToggle(R.string.composers, R.drawable.ic_composer, UserInterfacePreferences.PANEL_VISIBLE_COMPOSERS))
         prefs.add(makePanelToggle(R.string.genres, R.drawable.ic_piano, UserInterfacePreferences.PANEL_VISIBLE_GENRES))
