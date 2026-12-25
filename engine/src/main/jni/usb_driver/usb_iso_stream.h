@@ -121,6 +121,23 @@ public:
      */
     void onTransferComplete(libusb_transfer *transfer);
 
+    /** Called from the feedback transfer callback — not for external use. */
+    void onFeedbackComplete(libusb_transfer *transfer);
+
+    /** True when an async feedback endpoint is steering the packet sizes. */
+    bool hasFeedback() const { return feedbackQ16_.load(std::memory_order_relaxed) != 0; }
+
+    /** The DAC clock measured from feedback, in mHz, or 0 when unknown. */
+    int64_t measuredRateMilliHz() const;
+
+    /**
+     * Converts a raw feedback value ([bytes] long) to frames per packet in Q16.16, or 0 when
+     * it is not within ±12.5 % of [nominalQ16]. Full-speed DACs send 10.14 in 3 bytes and
+     * high-speed ones 16.16 in 4, but some send the other format or a per-ms value, so each
+     * reading is checked against the nominal rate.
+     */
+    static uint32_t parseFeedback(const uint8_t *data, int bytes, uint32_t nominalQ16, bool highSpeed);
+
 private:
     bool allocateTransfers(libusb_device_handle *handle,
                            uint8_t endpointAddr,
@@ -209,4 +226,14 @@ private:
     uint32_t uframeFraction_ = 0;
 
     int framesForCurrentPacket();
+
+    bool startFeedback(libusb_device_handle *handle, uint8_t endpoint, uint16_t maxPacket);
+
+    /** Explicit feedback: transfer on the IN endpoint, nominal and latest value in Q16.16. */
+    libusb_transfer *feedbackTransfer_ = nullptr;
+    uint8_t feedbackBuf_[8]{};
+    uint32_t nominalQ16_ = 0;
+    std::atomic<uint32_t> feedbackQ16_{0};
+    uint32_t feedbackAcc_ = 0; // fractional frames carried between packets (Q16)
+    bool highSpeed_ = true;
 };

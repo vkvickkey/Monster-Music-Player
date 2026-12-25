@@ -200,7 +200,11 @@ class MadMaxAudioSink(
         }
 
         override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
-            if (passthrough) return defaultSink.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
+            if (passthrough) {
+                // Untouched integer stream: no gain stage runs, but fades must still finish.
+                PlaybackVolumeManager.processor.passThrough(rate)
+                return defaultSink.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
+            }
 
             if (!block.isFor(presentationTimeUs)) {
                 val n = toChainInput(buffer)
@@ -584,6 +588,16 @@ class MadMaxAudioSink(
     ) : InternalSink {
         override val isReady = true
 
+        /** Puts the DAC to idle after a long pause (Settings > USB DAC > Release DAC when paused). */
+        private val idleHandler = Handler(Looper.getMainLooper())
+        private val idleRunnable = Runnable { driver.releaseToIdle() }
+
+        private fun scheduleIdle() {
+            idleHandler.removeCallbacks(idleRunnable)
+            val seconds = AudioPreferences.getUsbIdleReleaseSeconds()
+            if (seconds > 0) idleHandler.postDelayed(idleRunnable, seconds * 1000L)
+        }
+
         private var isFirstBuffer = true
         private var basePresentationTimeUs = 0L
         private var startSystemTimeUs = 0L
@@ -640,9 +654,10 @@ class MadMaxAudioSink(
                     val isDop = frames >= DopDetector.MIN_FRAMES && DopDetector.isDop(chainInput, 0, frames, channelCount)
                     runChain(n, channelCount, sampleRate, block, presentationTimeUs, isDop)
                     val m = block.remaining
-                    // USB volume in software mode (the DAC stays at 0 dB); never on DoP.
+                    // USB volume in software mode (the DAC stays at 0 dB); never on DoP, never
+                    // bit-perfect (the output policy refuses bit-perfect in software mode).
                     val usbGain = driver.softwareVolumeGain
-                    if (!isDop && usbGain < 1f) {
+                    if (!isDop && !nativeDsp.isBypassedForBitPerfect && usbGain < 1f) {
                         val d = block.data
                         for (i in 0 until m) d[i] *= usbGain
                     }
@@ -726,6 +741,8 @@ class MadMaxAudioSink(
         }
 
         override fun play() {
+            idleHandler.removeCallbacks(idleRunnable)
+            // Reprograms the format first when the DAC was released to idle.
             driver.startStream()
             needsWarmup = true
             startClock()
@@ -734,6 +751,7 @@ class MadMaxAudioSink(
         override fun pause() {
             driver.stopStream()
             pauseClock()
+            scheduleIdle()
         }
 
         override fun flush() {
@@ -750,6 +768,7 @@ class MadMaxAudioSink(
         }
 
         override fun release() {
+            idleHandler.removeCallbacks(idleRunnable)
             driver.stopStream()
             Log.i(TAG, "USB DAC native sink released")
         }
@@ -1494,8 +1513,14 @@ class MadMaxAudioSink(
     private fun runChain(n: Int, channels: Int, rate: Int, out: ProcessedBlock, ptsUs: Long, isDop: Boolean): Int {
         val a = chainInput
         val bitPerfect = nativeDsp.isBypassedForBitPerfect
-        if (!isDop) {
-            if (!bitPerfect) karaoke?.processFloatInPlace(a, n, channels)
+        if (!isDop && !bitPerfect) karaoke?.processFloatInPlace(a, n, channels)
+        // Bit-perfect and DoP audio leaves untouched: no DVC, fade, duck or headroom gain. Fades
+        // still complete (at once) so pause and track changes do not wait for them. If DVC came
+        // on during a bit-perfect stream (the output policy then reopens it without bit-perfect),
+        // its gain still applies until then: the device volume is pinned at maximum.
+        if (isDop || (bitPerfect && !PlaybackVolumeManager.isDvcActive)) {
+            PlaybackVolumeManager.processor.passThrough(rate)
+        } else {
             PlaybackVolumeManager.processor.processInPlace(a, n, channels, rate)
         }
         nativeDsp.processInPlace(a, n, channels)

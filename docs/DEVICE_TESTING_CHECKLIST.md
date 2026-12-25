@@ -600,3 +600,20 @@ Built and unit-tested only. Nothing here has been tried on a phone.
 - [ ] No headroom gain switched on for headphones only: the speaker still gets the headroom.
 - [ ] USB DAC (driver path) with DVC on: Audio Info › Volume says "DVC, then USB volume" and the volume keys change the level.
 
+
+## 45. True bit-perfect and USB clock, rates and idle (2026-12-25)
+
+Built and unit-tested only. Nothing here has been tried on a phone.
+
+- [ ] Bit-perfect on, DVC off, USB DAC with Hardware volume: Audio Info › Bit-perfect says Active with "no DSP, ReplayGain, fades, DVC or software volume".
+- [ ] Same setup: pause and play, skip tracks: no fade is heard and pause is immediate.
+- [ ] Bit-perfect on, then turn DVC on while playing: within a moment Audio Info says Not active (DVC) and the level does not jump to full volume.
+- [ ] Bit-perfect on with USB volume mode Software: Audio Info says Not active and names the volume mode.
+- [ ] Android 14+, USB headset via the platform route, Hi-Res Output off: a 16-bit track is bit-perfect; a 24-bit track says Not active with "24 bits".
+- [ ] A 16-bit track followed by a 24-bit track at the same rate (bit-perfect on): the output reopens between them; Audio Info changes.
+- [ ] Bit-perfect on with crossfade on: tracks play gapless; Audio Info › Crossfade says off.
+- [ ] USB DAC: Audio Info › USB shows the clock (async with a measured rate near the nominal one, or host-paced) and "rate confirmed by the DAC".
+- [ ] USB DAC that lacks 88.2 kHz: an 88.2 kHz track plays at the right speed; Audio Info's rate decision names the rate used and why.
+- [ ] Long playback (30 min+) on an async DAC: no clicks or dropouts building up over time.
+- [ ] Pause for longer than "Release DAC when paused", then play: playback resumes correctly at the right rate (a short delay is expected).
+- [ ] "Release DAC when paused" = Never: a long pause, then play, resumes at once.

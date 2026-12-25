@@ -12,6 +12,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.util.UnstableApi
 import com.madmax.player.engine.audio.SharedAudioMixer.Companion.BLOCK_FRAMES
+import com.madmax.player.engine.output.BitPerfectRules
 import com.madmax.player.engine.output.OutputPolicy
 import com.madmax.player.engine.output.PcmQuantizer
 import com.madmax.player.engine.usb.UsbDacManager
@@ -123,6 +124,15 @@ class SharedAudioMixer(
     /** True while the [outputPolicy] has a bit-perfect stream open: no gain, no soft clip. */
     private var bitPerfect = false
 
+    /** Bits per sample of the track the open configuration was decided for (0 = unknown). */
+    private var cfgBits = 0
+
+    /** Bits of the track about to open the hardware; set right before [configureHardware]. */
+    private var nextBits = 0
+
+    /** Last time [OutputPolicy.bitPerfectStale] was asked; it reads preferences, so not every cycle. */
+    private var staleCheckMs = 0L
+
     /** Whether the hardware is open with float samples (otherwise 16-bit). */
     private var writeFloat = floatOutput
     private var cfgFloat = floatOutput
@@ -136,6 +146,7 @@ class SharedAudioMixer(
     private var rateSwitchSource: Source? = null
     private var rateSwitchRate = 0
     private var rateSwitchChannels = 0
+    private var rateSwitchBits = 0
     private var drainStartMs = 0L
 
     private var mixBuf = FloatArray(0)
@@ -439,6 +450,15 @@ class SharedAudioMixer(
 
         settleEnvelopes()
 
+        // Before the pending write: a USB stream on a rate the DAC refused never takes it.
+        if (hwConfigured && rateSwitchSource == null) {
+            val now = SystemClock.uptimeMillis()
+            if (now - staleCheckMs >= STALE_CHECK_MS) {
+                staleCheckMs = now
+                if (outputPolicy?.bitPerfectStale() == true) reopenForPolicy()
+            }
+        }
+
         if (pending) {
             return when {
                 pushPending() -> 0L
@@ -470,6 +490,7 @@ class SharedAudioMixer(
             val format = primary.sink.peekFormat()
             val formatRate = (format shr 8).toInt()
             val formatChannels = (format and 0xFF).toInt()
+            nextBits = primary.sink.peekBits()
             if (format < 0 || !configureHardware(hardwareRateFor(formatRate), hardwareChannelsFor(formatChannels))) {
                 return STARVED_MS
             }
@@ -549,7 +570,8 @@ class SharedAudioMixer(
 
     private fun configureHardware(rate: Int, channels: Int): Boolean {
         if (rate <= 0 || channels <= 0) return false
-        val policyChanged = outputPolicy?.needsReconfigure() == true
+        val policyChanged = outputPolicy?.needsReconfigure() == true ||
+                (bitPerfect && BitPerfectRules.isDeep(nextBits) != BitPerfectRules.isDeep(cfgBits))
         // The USB driver converts float to the DAC's own 16/24/32-bit format exactly, so it
         // always gets float: a 16-bit hand-over would cut 24-bit tracks down to 16 bits.
         val wantFloat = wantsFloat
@@ -557,7 +579,7 @@ class SharedAudioMixer(
             // Must run before the sink opens its stream: the platform applies a preferred
             // (bit-perfect) mixer only to streams created after it was set.
             bitPerfect = try {
-                outputPolicy?.onHardwareConfigure(rate, channels, wantFloat) ?: false
+                outputPolicy?.onHardwareConfigure(rate, channels, wantFloat, nextBits) ?: false
             } catch (e: Exception) {
                 Log.e(TAG, "Output policy configure failed", e)
                 false
@@ -587,6 +609,7 @@ class SharedAudioMixer(
             }
             cfgRate = rate
             cfgChannels = channels
+            cfgBits = nextBits
             cfgFloat = wantFloat
             cfgWriteFloat = writeAsFloat
             hardwareSampleRate = rate
@@ -613,6 +636,7 @@ class SharedAudioMixer(
             if (s.block.generation != s.seenGeneration) {
                 // A flush landed between the cycle start and this read.
                 syncFlush(s, s.block.generation)
+                nextBits = s.block.bits
                 if (!hwConfigured && !configureHardware(hardwareRateFor(s.block.sampleRate), hardwareChannelsFor(s.block.channels))) return
             }
             if (wantsRateSwitch(s)) {
@@ -649,14 +673,19 @@ class SharedAudioMixer(
      */
     private fun wantsRateSwitch(s: Source): Boolean {
         if (!hwConfigured || targetSampleRate > 0 || outputPolicy == null) return false
-        if (!s.formatChanged() || s.envelope.active) return false
+        // With bit-perfect asked for, a track deeper than 16 bits after a 16-bit one (or the other
+        // way round) reopens the output: a 16-bit bit-perfect stream would cut it, and the policy
+        // decides again for the new depth.
+        val depthChanged = s.depthChanged() && outputPolicy.wantsBitPerfect()
+        if ((!s.formatChanged() && !depthChanged) || s.envelope.active) return false
         // DoP cannot be resampled, so a DoP track always reopens the output at its own rate.
-        if (!AudioPreferences.isGaplessRateSwitchEnabled() && !s.block.dop) return false
+        if (!AudioPreferences.isGaplessRateSwitchEnabled() && !s.block.dop && !depthChanged) return false
         if (sources.any { it !== s && it.sink.isActive && (it.readyFrames > 0 || it.sink.hasQueuedData()) }) return false
         val rate = hardwareRateFor(s.block.sampleRate)
-        if (rate <= 0 || (rate == cfgRate && hardwareChannelsFor(s.block.channels) == cfgChannels)) return false
+        if (rate <= 0 || (rate == cfgRate && hardwareChannelsFor(s.block.channels) == cfgChannels && !depthChanged)) return false
         rateSwitchRate = rate
         rateSwitchChannels = hardwareChannelsFor(s.block.channels)
+        rateSwitchBits = s.block.bits
         return true
     }
 
@@ -696,12 +725,27 @@ class SharedAudioMixer(
         timelineBaseUs += timelineFrames * 1_000_000L / outRate
         timelineFrames = 0L
         guarded("flush") { hardwareSink.flush() }
+        nextBits = rateSwitchBits
         if (!configureHardware(rateSwitchRate, rateSwitchChannels)) {
             Log.w(TAG, "Reopening at ${rateSwitchRate}Hz failed; resetting the output")
             hardwareFlush()
             return
         }
         s.append(outRate, outChannels, gainFor(s), !bitPerfect)
+    }
+
+    /**
+     * The bit-perfect preference or the volume setup changed while playing (DVC turned on, say):
+     * reopen the output now so the policy decides again, instead of waiting for the next track.
+     * The audio already queued in the sources is kept; what sat in the hardware buffer is dropped.
+     */
+    private fun reopenForPolicy() {
+        Log.i(TAG, "Bit-perfect decision is out of date; reopening the output")
+        timelineBaseUs += timelineFrames * 1_000_000L / outRate.coerceAtLeast(1)
+        timelineFrames = 0L
+        pending = false
+        guarded("flush") { hardwareSink.flush() }
+        hwConfigured = false
     }
 
     /** Gives up on a pending rate switch and converts the held block to the open rate instead. */
@@ -966,6 +1010,13 @@ class SharedAudioMixer(
         fun formatChanged(): Boolean =
             srcRate != 0 && (block.sampleRate != srcRate || block.channels != srcChannels)
 
+        /** Bits per sample of the last block converted (0 = unknown). */
+        private var srcBits = 0
+
+        /** True when [block] is deeper than 16 bits and the previous blocks were not, or the reverse. */
+        fun depthChanged(): Boolean =
+            srcBits != 0 && block.bits != 0 && BitPerfectRules.isDeep(block.bits) != BitPerfectRules.isDeep(srcBits)
+
         fun release() {
             resampler?.release()
             resampler = null
@@ -993,6 +1044,7 @@ class SharedAudioMixer(
             resamplerVersion = AudioPreferences.resamplerVersion
             srcRate = block.sampleRate
             srcChannels = block.channels
+            if (block.bits != 0) srcBits = block.bits
             dstRate = outRate
             dstChannels = outChannels
             matrix = buildMatrix(srcChannels, dstChannels)
@@ -1147,6 +1199,9 @@ class SharedAudioMixer(
         private const val ERROR_RETRY_MS = 100L
         private const val DRAIN_POLL_MS = 5L
         private const val MAX_DRAIN_MS = 750L
+
+        /** How often the bit-perfect decision is checked against the current settings. */
+        private const val STALE_CHECK_MS = 250L
         private const val DRAIN_MARGIN_US = 10_000L
     }
 }

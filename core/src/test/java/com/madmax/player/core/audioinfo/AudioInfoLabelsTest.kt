@@ -255,4 +255,14 @@ class AudioInfoLabelsTest {
         assertEquals("All Songs - 1 / 111", L.library("All Songs", 1, 111))
         assertEquals("Queue", L.library("Queue", 0, 0))
     }
+
+    @Test
+    fun usbClockSaysHowTheDacIsFollowed() {
+        val measured = L.usbClock(feedback = true, measuredHz = 44_100.37, confirmedRate = 44_100, openRate = 44_100)
+        assertTrue(measured, measured.contains("async") && measured.contains("44100.4") && measured.contains("confirmed"))
+        assertTrue(L.usbClock(true, 0.0, 0, 48_000).contains("waiting"))
+        val host = L.usbClock(false, 0.0, 0, 48_000)
+        assertTrue(host, host.contains("host-paced") && host.contains("not read back"))
+        assertTrue(L.usbClock(false, 0.0, 44_100, 48_000).contains("44100 Hz"))
+    }
 }

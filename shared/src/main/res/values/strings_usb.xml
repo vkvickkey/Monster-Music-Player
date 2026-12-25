@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings > Audio > Output > USB DAC -->
+    <string name="usb_idle_release">Release DAC when paused</string>
+    <string name="usb_idle_release_summary">After this long paused, the DAC is put on its idle setting so it can sleep. Playback programs it again, which takes a moment.</string>
+    <string name="usb_idle_release_never">Never</string>
+    <string name="usb_idle_release_value">After %1$d s</string>
+
+</resources>

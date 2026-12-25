@@ -37,12 +37,28 @@ Java_com_madmax_player_engine_usb_UsbDacDriver_nativeInitUsb(
 /**
  * Called from UsbDacDriver.nativeNegotiateFormat. Runs the UAC descriptor parser
  * and then the format negotiator so the DAC is locked into the requested sample
- * rate, bit depth, and channel count.
+ * rate, bit depth, and channel count. With [strictRate], fails when the DAC reads
+ * back another rate (see nativeGetStreamInfo for the rate it reported).
  */
 JNIEXPORT jboolean JNICALL
 Java_com_madmax_player_engine_usb_UsbDacDriver_nativeNegotiateFormat(
         JNIEnv *env, jobject thiz,
-        jint sampleRate, jint bitDepth, jint channels);
+        jint sampleRate, jint bitDepth, jint channels, jboolean strictRate);
+
+/** Standard rates the DAC accepts (descriptors or UAC2 RANGE); empty when it doesn't say. */
+JNIEXPORT jintArray JNICALL
+Java_com_madmax_player_engine_usb_UsbDacDriver_nativeGetSupportedRates(
+        JNIEnv *env, jobject thiz);
+
+/** {confirmedRate, feedbackActive, measuredRateMilliHz} of the current stream. */
+JNIEXPORT jintArray JNICALL
+Java_com_madmax_player_engine_usb_UsbDacDriver_nativeGetStreamInfo(
+        JNIEnv *env, jobject thiz);
+
+/** Stops the stream and puts the streaming interface on its zero-bandwidth alt-setting. */
+JNIEXPORT void JNICALL
+Java_com_madmax_player_engine_usb_UsbDacDriver_nativeIdle(
+        JNIEnv *env, jobject thiz);
 
 /**
  * Called from UsbDacDriver.nativeReleaseUsb. Releases the interface, closes the

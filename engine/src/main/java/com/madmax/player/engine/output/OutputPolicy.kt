@@ -5,6 +5,7 @@ import android.media.AudioFormat
 import android.util.Log
 import com.madmax.player.core.output.UsbQuirks
 import com.madmax.player.engine.dsd.DopRoute
+import com.madmax.player.engine.usb.UsbDacDriver
 import com.madmax.player.engine.usb.UsbDacManager
 import com.madmax.player.preferences.AudioPreferences
 
@@ -17,9 +18,11 @@ import com.madmax.player.preferences.AudioPreferences
  *
  * @param onBitPerfectChanged Invoked when bit-perfect mode turns on or off, so the caller can
  *                            bypass the DSP chain and software volume.
+ * @param isDvcActive         Whether DVC is on for the current output (see [BitPerfectRules]).
  */
 class OutputPolicy(
         context: Context,
+        private val isDvcActive: () -> Boolean = { false },
         private val onBitPerfectChanged: (Boolean) -> Unit = {}
 ) {
     private val appContext = context.applicationContext
@@ -59,12 +62,22 @@ class OutputPolicy(
                         AudioCapabilityProbe.formatRate(remasterRate)
                 return remasterRate
             }
-            val usbRate = UsbQuirks.capFormat(trackRate, UsbQuirks.FULL_SPEED_MAX_BITS, fullSpeed).first
-            lastDecision = if (usbRate == trackRate) {
-                "USB exclusive: ${AudioCapabilityProbe.formatRate(trackRate)} (negotiated by driver)"
-            } else {
-                "USB exclusive, USB 1.1 cap: ${AudioCapabilityProbe.formatRate(trackRate)} → " +
+            // The rates the DAC accepts: from its descriptors or its clock's RANGE answer, minus
+            // any rate it was asked for and didn't really switch to.
+            val accepted = try {
+                UsbDacDriver.getInstance(appContext).acceptedRates()
+            } catch (e: Exception) {
+                Log.e(TAG, "Reading the DAC's rates failed", e)
+                IntArray(0)
+            }
+            val usbRate = UsbQuirks.pickRate(trackRate, accepted, fullSpeed)
+            val capped = UsbQuirks.capFormat(trackRate, UsbQuirks.FULL_SPEED_MAX_BITS, fullSpeed).first
+            lastDecision = when {
+                usbRate == trackRate -> "USB exclusive: ${AudioCapabilityProbe.formatRate(trackRate)} (DAC confirms the rate)"
+                usbRate == capped -> "USB exclusive, USB 1.1 cap: ${AudioCapabilityProbe.formatRate(trackRate)} → " +
                         AudioCapabilityProbe.formatRate(usbRate)
+                else -> "USB exclusive: ${AudioCapabilityProbe.formatRate(trackRate)} → " +
+                        "${AudioCapabilityProbe.formatRate(usbRate)} (the DAC doesn't take ${AudioCapabilityProbe.formatRate(trackRate)})"
             }
             return usbRate
         }
@@ -113,33 +126,79 @@ class OutputPolicy(
      * channel count stay the same.
      */
     fun needsReconfigure(): Boolean =
-        AudioPreferences.isBitPerfectEnabled() != lastWanted || UsbDacManager.isActive != lastUsb
+        AudioPreferences.isBitPerfectEnabled() != lastWanted || UsbDacManager.isActive != lastUsb ||
+                UsbDacDriver.rejectionCount != lastRejections ||
+                (lastWanted && volumeRefusal() != lastVolumeRefusal)
 
     @Volatile
     private var lastUsb: Boolean = false
+
+    @Volatile
+    private var lastRejections: Int = 0
+
+    /** [BitPerfectRules.volumeRefusal] at the last configure. */
+    @Volatile
+    private var lastVolumeRefusal: String? = null
+
+    /**
+     * True when the open output no longer matches the bit-perfect preference or the volume setup
+     * (DVC turned on, USB volume mode changed), so the mixer reopens it now rather than at the
+     * next track. Also true when the USB DAC refused the rate it was opened at, so the output
+     * reopens at a rate it takes. Reads preferences: the mixer asks a few times a second.
+     */
+    fun bitPerfectStale(): Boolean {
+        if (UsbDacDriver.rejectionCount != lastRejections) return true
+        val wanted = AudioPreferences.isBitPerfectEnabled()
+        if (wanted != lastWanted) return true
+        if (!wanted) return false
+        return volumeRefusal() != lastVolumeRefusal
+    }
+
+    /** True when the user asked for bit-perfect output. */
+    fun wantsBitPerfect(): Boolean = AudioPreferences.isBitPerfectEnabled()
+
+    private fun volumeRefusal(): String? = BitPerfectRules.volumeRefusal(
+            dvcActive = try { isDvcActive() } catch (e: Exception) { false },
+            usb = UsbDacManager.isActive,
+            usbVolumeMode = AudioPreferences.getUsbVolumeMode())
 
     /**
      * Called right before the hardware sink is configured. Engages or releases the bit-perfect
      * mixer to match the preference and the stream about to be opened.
      *
+     * @param sourceBits Bits per sample of the track about to play (16, 24, 32; 0 = unknown).
      * @return true when bit-perfect playback is active for this stream.
      */
-    fun onHardwareConfigure(rate: Int, channels: Int, floatOutput: Boolean): Boolean {
+    fun onHardwareConfigure(rate: Int, channels: Int, floatOutput: Boolean, sourceBits: Int = 0): Boolean {
         lastWanted = AudioPreferences.isBitPerfectEnabled()
         lastUsb = UsbDacManager.isActive
+        lastRejections = UsbDacDriver.rejectionCount
+        val volumeRefusal = if (lastWanted) volumeRefusal() else null
+        lastVolumeRefusal = volumeRefusal
+        val trackRefusal = if (lastWanted && !UsbDacManager.isActive) {
+            BitPerfectRules.trackRefusal(floatOutput, sourceBits)
+        } else {
+            null
+        }
         val engaged = when {
             !lastWanted -> {
                 bitPerfect.release()
                 bitPerfectStatus = ""
                 false
             }
+            volumeRefusal != null || trackRefusal != null -> {
+                bitPerfect.release()
+                bitPerfectStatus = "Not active — ${volumeRefusal ?: trackRefusal}"
+                Log.i(TAG, bitPerfectStatus)
+                false
+            }
             UsbDacManager.isActive -> {
                 // The exclusive driver already bypasses Android's mixer and follows the track
-                // rate. Bit-perfect here means no DSP, no software volume and no soft clip, so
-                // the float samples reach the driver's exact integer conversion untouched.
-                // Volume stays on the DAC's own hardware control.
+                // rate. Bit-perfect here means nothing changes the samples (see MadMaxAudioSink's
+                // runChain): the float samples reach the driver's exact integer conversion.
+                // Volume stays on the DAC.
                 bitPerfect.release()
-                bitPerfectStatus = "Active — USB exclusive driver, DSP and software volume bypassed"
+                bitPerfectStatus = BitPerfectRules.usbActiveStatus(AudioPreferences.getUsbVolumeMode())
                 true
             }
             else -> {

@@ -557,7 +557,7 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
         ), outputPolicy = createOutputPolicy())
 
         playerManager = CrossfadePlayerManager(this, sharedMixer, audioProcessorManager, extensionMode, loadControl)
-        playerManager.crossfadeDurationMs = if (AudioPreferences.isCrossfadeEnabled()) AudioPreferences.getCrossfadeDuration() else 0L
+        applyCrossfadeDuration()
         playerManager.eventListener = playerListener
         playerManager.analyticsListener = analyticsListener
         playerManager.onActivePlayerChanged = { newPlayer ->
@@ -895,7 +895,7 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
         ), outputPolicy = createOutputPolicy())
 
         playerManager = CrossfadePlayerManager(this, sharedMixer, audioProcessorManager, extensionMode, loadControl)
-        playerManager.crossfadeDurationMs = if (AudioPreferences.isCrossfadeEnabled()) AudioPreferences.getCrossfadeDuration() else 0L
+        applyCrossfadeDuration()
         playerManager.eventListener = playerListener
         playerManager.analyticsListener = analyticsListener
         playerManager.onActivePlayerChanged = { newPlayer ->
@@ -1644,13 +1644,8 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
             }
             AudioPreferences.CROSSFADE_DURATION,
             AudioPreferences.CROSSFADE_ENABLED -> {
-                val duration = if (AudioPreferences.isCrossfadeEnabled()) {
-                    AudioPreferences.getCrossfadeDuration()
-                } else {
-                    0L
-                }
-                playerManager.crossfadeDurationMs = duration
-                Log.d(TAG, "Crossfade duration changed to: $duration ms")
+                applyCrossfadeDuration()
+                Log.d(TAG, "Crossfade duration changed to: ${playerManager.crossfadeDurationMs} ms")
             }
             PlayerPreferences.REPEAT_MODE -> {
                 val repeatMode = PlayerPreferences.getRepeatMode()
@@ -2288,8 +2283,9 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                         levels = runCatching {
                             (getSystemService(AUDIO_SERVICE) as AudioManager).getStreamMaxVolume(AudioManager.STREAM_MUSIC)
                         }.getOrDefault(0)),
+                // Off while bit-perfect is engaged: the player plays gapless then.
                 crossfadeLabel = AudioInfoLabels.crossfade(
-                        AudioPreferences.isCrossfadeEnabled(), AudioPreferences.getCrossfadeDuration(),
+                        AudioPreferences.isCrossfadeEnabled() && !bitPerfectNow, AudioPreferences.getCrossfadeDuration(),
                         AudioPreferences.isCrossfadeManualSkipEnabled()),
                 presetLabel = presetLabel,
                 outputFlags = OutputFlags.label(OutputFlags.State(
@@ -2469,7 +2465,15 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
             null
         } ?: return "USB DAC: no format negotiated"
         val slot = if (f.subslotBytes * 8 != f.bitResolution) " in ${f.subslotBytes * 8}-bit slots" else ""
-        return "USB DAC negotiated: ${f.sampleRate} Hz, ${f.bitResolution}-bit$slot, ${f.channels} ch"
+        val info = try {
+            UsbDacDriver.getInstance(this).streamInfo()
+        } catch (e: Throwable) {
+            null
+        }
+        val clock = info?.let {
+            " · " + AudioInfoLabels.usbClock(it.feedback, it.measuredRateHz, it.confirmedRate, f.sampleRate)
+        } ?: ""
+        return "USB DAC negotiated: ${f.sampleRate} Hz, ${f.bitResolution}-bit$slot, ${f.channels} ch$clock"
     }
 
     /**
@@ -2477,10 +2481,21 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
      * While a bit-perfect stream is open the native DSP is bypassed on every output path.
      */
     private fun createOutputPolicy(): OutputPolicy {
-        return OutputPolicy(this) { bitPerfect ->
+        return OutputPolicy(this, isDvcActive = { PlaybackVolumeManager.isDvcActive }) { bitPerfect ->
             audioProcessorManager.nativeDspProcessor.isBypassedForBitPerfect = bitPerfect
             Log.i(TAG, "Bit-perfect output ${if (bitPerfect) "engaged" else "released"}")
+            // Crossfade sums two tracks, which no bit-perfect stream may carry: tracks play
+            // gapless while it is engaged.
+            mainHandler.post { applyCrossfadeDuration() }
         }
+    }
+
+    /** Crossfade length for the player: the setting, or 0 while bit-perfect output is engaged. */
+    private fun applyCrossfadeDuration() {
+        if (!::playerManager.isInitialized) return
+        val bitPerfect = audioProcessorManager.nativeDspProcessor.isBypassedForBitPerfect
+        val duration = if (AudioPreferences.isCrossfadeEnabled() && !bitPerfect) AudioPreferences.getCrossfadeDuration() else 0L
+        playerManager.crossfadeDurationMs = duration
     }
 
     private fun startPeriodicStateSaving() {

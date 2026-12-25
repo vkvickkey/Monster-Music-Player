@@ -1183,6 +1183,9 @@ internal fun BasePreferenceFragment.buildEngineSection(section: String?): List<P
         preferences.add(choicePopup(R.string.usb_warmup, R.string.usb_warmup_summary, UsbQuirks.WARMUP_CHOICES_MS,
                 { if (it == 0) getString(R.string.off) else getString(R.string.usb_warmup_value, it) },
                 AudioPreferences::getUsbWarmupMs, AudioPreferences::setUsbWarmupMs))
+        preferences.add(choicePopup(R.string.usb_idle_release, R.string.usb_idle_release_summary, UsbQuirks.IDLE_RELEASE_CHOICES_S,
+                { if (it == 0) getString(R.string.usb_idle_release_never) else getString(R.string.usb_idle_release_value, it) },
+                AudioPreferences::getUsbIdleReleaseSeconds, AudioPreferences::setUsbIdleReleaseSeconds))
         preferences.add(toggleRow(R.string.usb_full_speed, R.string.usb_full_speed_summary,
                 AudioPreferences::isUsbFullSpeedCompat, AudioPreferences::setUsbFullSpeedCompat))
         preferences.add(toggleRow(R.string.usb_reset_volume, R.string.usb_reset_volume_summary,

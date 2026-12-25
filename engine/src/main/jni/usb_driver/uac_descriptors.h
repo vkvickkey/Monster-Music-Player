@@ -119,6 +119,10 @@ static constexpr uint8_t FU_CS_VOLUME = 0x02;
 /** CS for the sample frequency on a Clock Source entity (UAC2). */
 static constexpr uint8_t UAC2_CS_SAM_FREQ_CONTROL = 0x01;
 
+/** UAC2 class requests (§A.14): one CUR and one RANGE request, direction from bmRequestType. */
+static constexpr uint8_t UAC2_REQUEST_CUR = 0x01;
+static constexpr uint8_t UAC2_REQUEST_RANGE = 0x02;
+
 /** CS that tells us whether the clock has locked onto its source (UAC2). */
 static constexpr uint8_t UAC2_CS_CLOCK_VALID_CONTROL = 0x02;
 
@@ -228,6 +232,13 @@ struct UacAltSetting {
 
     /** For UAC2: the entity ID of the Clock Source linked to this stream. */
     uint8_t bClockId;
+
+    /**
+     * Isochronous IN endpoint on which an asynchronous DAC reports its real clock (explicit
+     * feedback), or 0 when there is none.
+     */
+    uint8_t feedbackEndpoint;
+    uint16_t feedbackMaxPacket;
 };
 
 /**

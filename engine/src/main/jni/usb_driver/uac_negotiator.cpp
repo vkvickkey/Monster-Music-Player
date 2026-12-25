@@ -4,6 +4,13 @@
 #include <cstring>
 #include <cstdlib>
 #include <climits>
+#include <ctime>
+
+/** Some DACs report the old rate for a moment after a change: wait this long and read again. */
+static void settle_pause() {
+    struct timespec ts{0, 50'000'000L}; // 50 ms
+    nanosleep(&ts, nullptr);
+}
 
 // ------------------------------------------------------------------ //
 //  UAC Control Transfer helpers
@@ -53,17 +60,21 @@ static bool send_set_cur(libusb_device_handle *handle,
  * Sends a UAC GET_CUR control transfer and reads back the current value of a
  * property from an AC entity. Used to verify that SET_CUR was accepted.
  *
+ * UAC1 reads with GET_CUR (0x81); UAC2 has a single CUR request (0x01) whose
+ * direction comes from bmRequestType. Sending 0x81 to a UAC2 device stalls, which
+ * is why UAC2 read-backs used to fail silently.
+ *
  * @return Number of bytes received, or a negative libusb error code.
  */
 static int send_get_cur(libusb_device_handle *handle,
                         uint8_t entityId, uint8_t acInterfaceNum,
                         uint8_t controlSelector, uint8_t channel,
-                        uint8_t *data, uint16_t dataLen) {
+                        uint8_t *data, uint16_t dataLen, bool uac2) {
     // bmRequestType = 0xA1: device-to-host | class | interface
     return libusb_control_transfer(
             handle,
             /*bmRequestType=*/0xA1,
-            /*bRequest=*/UAC_GET_CUR,
+            /*bRequest=*/uac2 ? UAC2_REQUEST_CUR : UAC_GET_CUR,
             /*wValue=*/static_cast<uint16_t>((controlSelector << 8) | channel),
             /*wIndex=*/static_cast<uint16_t>((entityId << 8) | acInterfaceNum),
             data, dataLen,
@@ -83,7 +94,8 @@ static int send_get_cur(libusb_device_handle *handle,
  */
 static bool uac1_set_endpoint_sample_rate(libusb_device_handle *handle,
                                           uint8_t endpointAddr,
-                                          uint32_t sampleRate) {
+                                          uint32_t sampleRate,
+                                          uint32_t *confirmedOut) {
     uint8_t buf[3];
     buf[0] = static_cast<uint8_t>(sampleRate & 0xFF);
     buf[1] = static_cast<uint8_t>((sampleRate >> 8) & 0xFF);
@@ -105,27 +117,35 @@ static bool uac1_set_endpoint_sample_rate(libusb_device_handle *handle,
         return false;
     }
 
-    // Read it back to confirm the device accepted our request.
+    // Read it back to confirm the device accepted our request (a second time after a short
+    // pause if the first answer differs: some DACs still report the old rate at first).
     uint8_t verify[3] = {};
-    const int vret = libusb_control_transfer(
-            handle,
-            /*bmRequestType=*/0xA2, // device-to-host | class | endpoint
-            /*bRequest=*/UAC_GET_CUR,
-            /*wValue=*/static_cast<uint16_t>(UAC1_ENDPOINT_CS_SAMPLING_FREQ << 8),
-            /*wIndex=*/static_cast<uint16_t>(endpointAddr),
-            verify, 3,
-            /*timeout_ms=*/1000);
+    int vret = -1;
+    uint32_t confirmed = 0;
+    for (int attempt = 0; attempt < 2; attempt++) {
+        if (attempt > 0) settle_pause();
+        vret = libusb_control_transfer(
+                handle,
+                /*bmRequestType=*/0xA2, // device-to-host | class | endpoint
+                /*bRequest=*/UAC_GET_CUR,
+                /*wValue=*/static_cast<uint16_t>(UAC1_ENDPOINT_CS_SAMPLING_FREQ << 8),
+                /*wIndex=*/static_cast<uint16_t>(endpointAddr),
+                verify, 3,
+                /*timeout_ms=*/1000);
+        if (vret != 3) break;
+        confirmed = static_cast<uint32_t>(verify[0]) | (static_cast<uint32_t>(verify[1]) << 8) |
+                    (static_cast<uint32_t>(verify[2]) << 16);
+        if (confirmed == sampleRate) break;
+    }
 
     if (vret == 3) {
-        const uint32_t confirmed =
-                static_cast<uint32_t>(verify[0]) | (static_cast<uint32_t>(verify[1]) << 8) |
-                (static_cast<uint32_t>(verify[2]) << 16);
         if (confirmed == sampleRate) {
             LOGI("UAC1 sample rate confirmed: %u Hz", confirmed);
         } else {
             LOGW("UAC1 sample rate mismatch: requested %u Hz, device reports %u Hz",
                  sampleRate, confirmed);
         }
+        if (confirmedOut) *confirmedOut = confirmed;
     }
     return true;
 }
@@ -144,7 +164,7 @@ static bool uac1_set_endpoint_sample_rate(libusb_device_handle *handle,
  */
 static bool uac2_set_clock_frequency(libusb_device_handle *handle,
                                      uint8_t clockId, uint8_t acInterfaceNum,
-                                     uint32_t sampleRate) {
+                                     uint32_t sampleRate, uint32_t *confirmedOut) {
     uint8_t buf[4];
     buf[0] = static_cast<uint8_t>(sampleRate & 0xFF);
     buf[1] = static_cast<uint8_t>((sampleRate >> 8) & 0xFF);
@@ -157,28 +177,35 @@ static bool uac2_set_clock_frequency(libusb_device_handle *handle,
     }
     LOGI("UAC2 clock %d: SET_CUR sample rate → %u Hz", clockId, sampleRate);
 
-    // Read back to confirm.
+    // Read back to confirm (again after a short pause if the first answer differs).
     uint8_t readback[4] = {};
-    const int got = send_get_cur(handle, clockId, acInterfaceNum,
-                                 UAC2_CS_SAM_FREQ_CONTROL, 0, readback, 4);
+    int got = -1;
+    uint32_t confirmed = 0;
+    for (int attempt = 0; attempt < 2; attempt++) {
+        if (attempt > 0) settle_pause();
+        got = send_get_cur(handle, clockId, acInterfaceNum,
+                           UAC2_CS_SAM_FREQ_CONTROL, 0, readback, 4, true);
+        if (got != 4) break;
+        confirmed = static_cast<uint32_t>(readback[0]) | (static_cast<uint32_t>(readback[1]) << 8) |
+                    (static_cast<uint32_t>(readback[2]) << 16) |
+                    (static_cast<uint32_t>(readback[3]) << 24);
+        if (confirmed == sampleRate) break;
+    }
     if (got == 4) {
-        const uint32_t confirmed =
-                static_cast<uint32_t>(readback[0]) | (static_cast<uint32_t>(readback[1]) << 8) |
-                (static_cast<uint32_t>(readback[2]) << 16) |
-                (static_cast<uint32_t>(readback[3]) << 24);
         if (confirmed != sampleRate) {
             LOGW("UAC2 clock %d rate mismatch: requested %u Hz, confirmed %u Hz",
                  clockId, sampleRate, confirmed);
         } else {
             LOGI("UAC2 clock %d rate confirmed: %u Hz", clockId, confirmed);
         }
+        if (confirmedOut) *confirmedOut = confirmed;
     }
 
     // Check the clock validity flag (bit 0 of the 1-byte CS_CLOCK_VALID_CONTROL).
     // A value of 1 means the internal PLL has locked and the device is ready to stream.
     uint8_t validByte = 0;
     const int vret = send_get_cur(handle, clockId, acInterfaceNum,
-                                  UAC2_CS_CLOCK_VALID_CONTROL, 0, &validByte, 1);
+                                  UAC2_CS_CLOCK_VALID_CONTROL, 0, &validByte, 1, true);
     if (vret == 1) {
         if (validByte & 0x01) {
             LOGI("UAC2 clock %d: PLL locked and valid", clockId);
@@ -360,7 +387,9 @@ static uint8_t resolve_clock_source(const UacDeviceInfo *info, const UacAltSetti
 
 int uac_negotiate_format(libusb_device_handle *handle,
                          const UacDeviceInfo *info,
-                         const UacFormatRequest &request) {
+                         const UacFormatRequest &request,
+                         uint32_t *confirmedRate) {
+    if (confirmedRate) *confirmedRate = 0;
 
     LOGI("Format negotiation start — target: %u Hz / %d-bit / %d ch",
          request.sampleRate, request.bitDepth, request.channels);
@@ -400,7 +429,7 @@ int uac_negotiate_format(libusb_device_handle *handle,
         if (chosen.endpointAddress != 0) {
             if (!uac1_set_endpoint_sample_rate(handle,
                                                chosen.endpointAddress,
-                                               request.sampleRate)) {
+                                               request.sampleRate, confirmedRate)) {
                 LOGW("UAC1 sample rate programming failed — device may auto-select a rate");
             }
         }
@@ -410,7 +439,7 @@ int uac_negotiate_format(libusb_device_handle *handle,
         if (clockId != 0) {
             if (!uac2_set_clock_frequency(handle, clockId,
                                           info->acInterfaceNumber,
-                                          request.sampleRate)) {
+                                          request.sampleRate, confirmedRate)) {
                 LOGW("UAC2 clock programming failed — device may auto-select a rate");
             }
         } else {
@@ -438,7 +467,7 @@ int uac_negotiate_format(libusb_device_handle *handle,
             // Verify the mute state was accepted.
             uint8_t readback = 0xFF;
             const int got = send_get_cur(handle, fu.bUnitID, info->acInterfaceNumber,
-                                         FU_CS_MUTE, 0, &readback, 1);
+                                         FU_CS_MUTE, 0, &readback, 1, info->uacVersion == 2);
             if (got == 1 && readback == 0x00) {
                 LOGI("Feature Unit %d: mute state confirmed as unmuted", fu.bUnitID);
             } else if (got >= 0) {
@@ -504,4 +533,82 @@ void uac_set_volume(libusb_device_handle *handle,
     LOGD("uac_set_volume: DAC has %d Feature Unit(s) but none report volume control — "
          "this DAC likely uses a hardware knob and ignores software volume requests",
          info->featureUnitCount);
+}
+
+// ------------------------------------------------------------------ //
+//  Supported sample rates
+// ------------------------------------------------------------------ //
+
+/** The rates MadMax can resample to; a DAC's ranges are expanded onto these. */
+static const uint32_t kStandardRates[] = {
+        8000, 11025, 16000, 22050, 32000, 44100, 48000, 64000, 88200, 96000,
+        128000, 176400, 192000, 352800, 384000, 705600, 768000};
+
+static int add_rate(uint32_t *out, int count, int max, uint32_t rate) {
+    if (rate == 0 || count >= max) return count;
+    for (int i = 0; i < count; i++) if (out[i] == rate) return count;
+    out[count] = rate;
+    return count + 1;
+}
+
+/** Adds every standard rate inside [lo, hi] (on the [res] grid when it has one) to [out]. */
+static int add_range(uint32_t *out, int count, int max, uint32_t lo, uint32_t hi, uint32_t res) {
+    if (lo == hi) return add_rate(out, count, max, lo);
+    for (uint32_t r : kStandardRates) {
+        if (r < lo || r > hi) continue;
+        if (res > 0 && (r - lo) % res != 0) continue;
+        count = add_rate(out, count, max, r);
+    }
+    return count;
+}
+
+int uac_read_supported_rates(libusb_device_handle *handle, const UacDeviceInfo *info,
+                             uint32_t *out, int max) {
+    int count = 0;
+    if (info->uacVersion == 1) {
+        // UAC1 lists the rates in each alt-setting's format descriptor.
+        for (int a = 0; a < info->altSettingCount; a++) {
+            const UacAltSetting &alt = info->altSettings[a];
+            if (alt.bSamFreqType == 0 && alt.sampleRateCount >= 2) {
+                count = add_range(out, count, max, alt.sampleRates[0], alt.sampleRates[1],
+                                  alt.sampleRateCount >= 3 ? alt.sampleRates[2] : 0);
+            } else {
+                for (int i = 0; i < alt.sampleRateCount; i++) count = add_rate(out, count, max, alt.sampleRates[i]);
+            }
+        }
+        return count;
+    }
+    if (info->altSettingCount <= 0) return 0;
+
+    // UAC2 keeps the rates on the Clock Source: RANGE request on its frequency control.
+    const uint8_t clockId = resolve_clock_source(info, info->altSettings[0]);
+    if (clockId == 0) return 0;
+    const uint16_t wValue = static_cast<uint16_t>(UAC2_CS_SAM_FREQ_CONTROL << 8);
+    const uint16_t wIndex = static_cast<uint16_t>((clockId << 8) | info->acInterfaceNumber);
+    uint8_t head[2] = {};
+    int got = libusb_control_transfer(handle, 0xA1, UAC2_REQUEST_RANGE, wValue, wIndex, head, 2, 1000);
+    if (got < 2) {
+        LOGW("UAC2 clock %d: RANGE request not answered (%d)", clockId, got);
+        return 0;
+    }
+    int ranges = head[0] | (head[1] << 8);
+    if (ranges <= 0) return 0;
+    if (ranges > 64) ranges = 64;
+    const int len = 2 + ranges * 12;
+    auto *buf = static_cast<uint8_t *>(calloc(static_cast<size_t>(len), 1));
+    if (!buf) return 0;
+    got = libusb_control_transfer(handle, 0xA1, UAC2_REQUEST_RANGE, wValue, wIndex,
+                                  buf, static_cast<uint16_t>(len), 1000);
+    const int complete = got >= 2 ? (got - 2) / 12 : 0;
+    for (int i = 0; i < complete && i < ranges; i++) {
+        const uint8_t *p = buf + 2 + i * 12;
+        auto rd = [](const uint8_t *q) {
+            return static_cast<uint32_t>(q[0]) | (static_cast<uint32_t>(q[1]) << 8) |
+                   (static_cast<uint32_t>(q[2]) << 16) | (static_cast<uint32_t>(q[3]) << 24);
+        };
+        count = add_range(out, count, max, rd(p), rd(p + 4), rd(p + 8));
+    }
+    free(buf);
+    LOGI("UAC2 clock %d: %d sub-ranges, %d usable rates", clockId, complete, count);
+    return count;
 }

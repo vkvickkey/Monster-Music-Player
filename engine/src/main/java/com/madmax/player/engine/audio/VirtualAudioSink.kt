@@ -44,7 +44,9 @@ class VirtualAudioSink(
             /** True when the samples are DoP (see [DopDetector]): they must reach the DAC unchanged. */
             val dop: Boolean = false,
             /** Silence inserted between tracks ([AudioPreferences.getTrackGapMs]); the track position does not move through it. */
-            val gap: Boolean = false
+            val gap: Boolean = false,
+            /** Bits per sample the decoder delivered: 16, 24 or 32 (also float); 0 for gaps. */
+            val bits: Int = 0
     ) {
         var offsetFrames = 0
 
@@ -65,6 +67,9 @@ class VirtualAudioSink(
 
         /** True when the block is DoP and must reach the DAC bit for bit. */
         var dop = false
+
+        /** Bits per sample the decoder delivered (16, 24, 32; 0 = unknown, e.g. a gap). */
+        var bits = 0
 
         /** ReplayGain of the track this block belongs to. */
         var gain = TrackGain.UNITY
@@ -162,6 +167,9 @@ class VirtualAudioSink(
         (chunk.sampleRate.toLong() shl 8) or chunk.channels.toLong()
     }
 
+    /** Bits per sample of the next chunk (see [SourceBlock.bits]), or 0 when nothing is queued. */
+    fun peekBits(): Int = synchronized(lock) { queue.firstOrNull()?.bits ?: 0 }
+
     /**
      * Copies up to [maxFrames] frames from the head chunk into [block]. A read never crosses a
      * chunk boundary, so [SourceBlock.sampleRate] and [SourceBlock.channels] always describe the
@@ -184,6 +192,7 @@ class VirtualAudioSink(
         block.sampleRate = chunk.sampleRate
         block.channels = chunk.channels
         block.dop = chunk.dop
+        block.bits = chunk.bits
         block.gain = chunk.gain
         block.track = chunk.track
 
@@ -490,7 +499,12 @@ class VirtualAudioSink(
         buffer.position(buffer.limit())
         // Only 24-bit streams can carry DoP; a DSD file sent as DoP arrives as 24-bit PCM.
         val dop = encoding == C.ENCODING_PCM_24BIT && DopDetector.isDop(out, 0, frames, channels)
-        return Chunk(out, frames, cfgSampleRate, channels, dop)
+        val bits = when (encoding) {
+            C.ENCODING_PCM_8BIT, C.ENCODING_PCM_16BIT -> 16
+            C.ENCODING_PCM_24BIT -> 24
+            else -> 32
+        }
+        return Chunk(out, frames, cfgSampleRate, channels, dop, bits = bits)
     }
 
     override fun playToEndOfStream() {

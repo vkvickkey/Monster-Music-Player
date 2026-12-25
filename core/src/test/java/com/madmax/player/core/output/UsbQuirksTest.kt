@@ -36,4 +36,33 @@ class UsbQuirksTest {
         assertEquals(0.toShort(), UsbQuirks.dacVolumeDb256(UsbQuirks.VOLUME_FIXED, db))
         assertEquals(1f, UsbQuirks.softwareGain(UsbQuirks.VOLUME_FIXED, 0.1f), 0f)
     }
+
+    @Test
+    fun pickRateKeepsTheTrackRateWhenTheDacTakesIt() {
+        val dac = intArrayOf(44_100, 48_000, 96_000, 192_000)
+        assertEquals(96_000, UsbQuirks.pickRate(96_000, dac, fullSpeed = false))
+        // A DAC that doesn't list its rates: try the track rate.
+        assertEquals(88_200, UsbQuirks.pickRate(88_200, IntArray(0), fullSpeed = false))
+    }
+
+    @Test
+    fun pickRatePrefersTheSameFamilyAbove() {
+        val dac = intArrayOf(44_100, 48_000, 96_000, 176_400, 192_000)
+        // 88.2 kHz is missing: 176.4 kHz is the same family, a plain 2x.
+        assertEquals(176_400, UsbQuirks.pickRate(88_200, dac, fullSpeed = false))
+        // No 44.1 family above: the next higher rate of any family.
+        assertEquals(96_000, UsbQuirks.pickRate(88_200, intArrayOf(48_000, 96_000), fullSpeed = false))
+    }
+
+    @Test
+    fun pickRateFallsBackToTheHighestBelow() {
+        assertEquals(96_000, UsbQuirks.pickRate(384_000, intArrayOf(44_100, 48_000, 96_000), fullSpeed = false))
+    }
+
+    @Test
+    fun pickRateRespectsTheUsb11Cap() {
+        val dac = intArrayOf(44_100, 48_000, 88_200, 96_000, 192_000)
+        assertEquals(88_200, UsbQuirks.pickRate(176_400, dac, fullSpeed = true))
+        assertEquals(96_000, UsbQuirks.pickRate(192_000, intArrayOf(48_000, 96_000, 192_000), fullSpeed = true))
+    }
 }

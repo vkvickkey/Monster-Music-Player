@@ -218,6 +218,25 @@ class VolumeFadeProcessor : BaseAudioProcessor() {
         }
     }
 
+    /**
+     * For audio that must not be changed (bit-perfect output, DoP): leaves the samples alone, but
+     * keeps the fade state moving so nothing waits on it. A pending or running fade completes at
+     * once (its [onFadeFinished] fires, so pause does not wait for a fade nobody hears), and
+     * volume and duck settle on their targets.
+     */
+    fun passThrough(sampleRate: Int) {
+        if (sampleRate > 0 && sampleRate != this.sampleRate) updateSampleRate(sampleRate)
+        pickUpPendingFade()
+        currentVolume = targetVolume
+        currentDuck = targetDuck
+        if (fadeActive) {
+            fadeGain = fadeTarget
+            fadeActive = false
+            fadeWaiting = false
+            onFadeFinished?.invoke(fadeId)
+        }
+    }
+
     // ------------------------------------------------------------------------------------------ //
     // Internals (audio thread)
     // ------------------------------------------------------------------------------------------ //

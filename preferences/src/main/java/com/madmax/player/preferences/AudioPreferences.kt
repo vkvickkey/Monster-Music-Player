@@ -664,6 +664,17 @@ object AudioPreferences {
         SharedPreferences.getSharedPreferences().edit { putInt(USB_WARMUP_MS, ms.coerceIn(0, 2000)) }
     }
 
+    /** Seconds paused before the USB DAC is put to idle (zero-bandwidth); 0 = never. */
+    const val USB_IDLE_RELEASE_S = "usb_idle_release_s"
+    const val DEFAULT_USB_IDLE_RELEASE_S = 60
+
+    fun getUsbIdleReleaseSeconds(): Int =
+        SharedPreferences.getSharedPreferences().getInt(USB_IDLE_RELEASE_S, DEFAULT_USB_IDLE_RELEASE_S).coerceIn(0, 3600)
+
+    fun setUsbIdleReleaseSeconds(seconds: Int) {
+        SharedPreferences.getSharedPreferences().edit { putInt(USB_IDLE_RELEASE_S, seconds.coerceIn(0, 3600)) }
+    }
+
     fun isUsbFullSpeedCompat(): Boolean =
         SharedPreferences.getSharedPreferences().getBoolean(USB_FULL_SPEED, false)
 

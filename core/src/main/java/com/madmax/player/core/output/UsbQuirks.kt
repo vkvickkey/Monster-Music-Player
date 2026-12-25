@@ -37,6 +37,32 @@ object UsbQuirks {
         return rate to minOf(bitDepth, FULL_SPEED_MAX_BITS)
     }
 
+    /**
+     * The rate to open the DAC at for a track at [trackRate], given the rates the DAC accepts
+     * ([accepted]; empty when it doesn't say, then the track rate is tried). The track rate when
+     * the DAC takes it; otherwise the lowest accepted rate above it in the same family (44.1 or
+     * 48 kHz multiples, so the conversion is simplest), then any higher rate, then the highest
+     * rate below it. The USB 1.1 cap applies first.
+     */
+    fun pickRate(trackRate: Int, accepted: IntArray, fullSpeed: Boolean): Int {
+        val wanted = capFormat(trackRate, FULL_SPEED_MAX_BITS, fullSpeed).first
+        val usable = accepted.filter { it > 0 && (!fullSpeed || it <= FULL_SPEED_MAX_RATE) }
+        if (usable.isEmpty() || wanted in usable) return wanted
+        val sorted = usable.sorted()
+        return sorted.firstOrNull { it > wanted && sameFamily(it, wanted) }
+            ?: sorted.firstOrNull { it > wanted }
+            ?: sorted.last { it < wanted }
+    }
+
+    private fun sameFamily(a: Int, b: Int): Boolean {
+        val fa = if (a % 11025 == 0) 11025 else if (a % 8000 == 0) 8000 else a
+        val fb = if (b % 11025 == 0) 11025 else if (b % 8000 == 0) 8000 else b
+        return fa == fb
+    }
+
+    /** Seconds paused before the DAC is put to idle; 0 = never. */
+    val IDLE_RELEASE_CHOICES_S = intArrayOf(0, 10, 30, 60, 300)
+
     /** Interleaved samples of silence for [ms] at [sampleRate] with [channels] channels. */
     fun warmupSamples(ms: Int, sampleRate: Int, channels: Int): Int {
         if (ms <= 0 || sampleRate <= 0 || channels <= 0) return 0

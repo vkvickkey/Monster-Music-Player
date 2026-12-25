@@ -293,7 +293,29 @@ static void parse_as_alt_setting(const libusb_interface_descriptor *alt,
         p += bLength;
     }
 
-    // Walk the endpoint list to find the isochronous OUT endpoint.
+    // Walk the endpoint list to find the isochronous OUT endpoint, and the IN endpoint an
+    // asynchronous DAC reports its clock on (usage type "feedback", or the OUT endpoint's
+    // bSynchAddress on UAC1).
+    uint8_t synchAddress = 0;
+    for (int e = 0; e < alt->bNumEndpoints; e++) {
+        const libusb_endpoint_descriptor &ep = alt->endpoint[e];
+        const bool iso = (ep.bmAttributes & 0x03) == LIBUSB_TRANSFER_TYPE_ISOCHRONOUS;
+        const bool out = (ep.bEndpointAddress & LIBUSB_ENDPOINT_DIR_MASK) == LIBUSB_ENDPOINT_OUT;
+        if (iso && out) synchAddress = ep.bSynchAddress;
+    }
+    for (int e = 0; e < alt->bNumEndpoints; e++) {
+        const libusb_endpoint_descriptor &ep = alt->endpoint[e];
+        const bool iso = (ep.bmAttributes & 0x03) == LIBUSB_TRANSFER_TYPE_ISOCHRONOUS;
+        const bool in = (ep.bEndpointAddress & LIBUSB_ENDPOINT_DIR_MASK) == LIBUSB_ENDPOINT_IN;
+        const int usage = (ep.bmAttributes >> 4) & 0x03;
+        if (iso && in && (usage == 1 || (synchAddress != 0 && ep.bEndpointAddress == synchAddress))) {
+            as.feedbackEndpoint = ep.bEndpointAddress;
+            as.feedbackMaxPacket = ep.wMaxPacketSize & 0x7FF;
+            LOGI("Alt %d: feedback endpoint 0x%02X maxPkt=%d", as.bAlternateSetting,
+                 as.feedbackEndpoint, as.feedbackMaxPacket);
+            break;
+        }
+    }
     for (int e = 0; e < alt->bNumEndpoints; e++) {
         const libusb_endpoint_descriptor &ep = alt->endpoint[e];
 

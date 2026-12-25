@@ -63,6 +63,22 @@ static int g_cached_sample_rate = 0;
 static int g_cached_bit_depth = 0;
 static int g_cached_channels = 0;
 
+/** The rate the DAC reported back after the last rate change (0 when it doesn't answer). */
+static int g_confirmed_sample_rate = 0;
+
+/** Standard rates the DAC accepts, read once per session; -1 = not read yet. */
+static uint32_t g_supported_rates[UAC_MAX_SAMPLE_RATES * 2];
+static int g_supported_rate_count = -1;
+
+static void reset_format_state() {
+    g_active_alt_idx = -1;
+    g_negotiated_sample_rate = 0;
+    g_cached_sample_rate = 0;
+    g_cached_bit_depth = 0;
+    g_cached_channels = 0;
+    g_confirmed_sample_rate = 0;
+}
+
 /**
  * Attempts to detach a kernel driver from the given interface, if one is attached.
  * On Android, the kernel sometimes binds a dummy driver to USB audio endpoints; we
@@ -130,12 +146,9 @@ Java_com_madmax_player_engine_usb_UsbDacDriver_nativeInitUsb(
         g_usb_ctx = nullptr;
     }
     g_device_info_valid = false;
-    g_active_alt_idx = -1;
-    g_negotiated_sample_rate = 0;
     g_iso_stream_ready.store(false, std::memory_order_release);
-    g_cached_sample_rate = 0;
-    g_cached_bit_depth = 0;
-    g_cached_channels = 0;
+    reset_format_state();
+    g_supported_rate_count = -1;
 
     // --- CRITICAL FIX FOR ANDROID SELINUX ---
     // Prevent libusb from scanning the device tree, which is blocked by Android.
@@ -247,10 +260,62 @@ Java_com_madmax_player_engine_usb_UsbDacDriver_nativeInitUsb(
     return JNI_TRUE;
 }
 
+/**
+ * Parses the DAC's descriptors once per device session and keeps only the playback
+ * alt-settings. Returns false when the DAC has no usable playback interface.
+ */
+static bool ensure_device_parsed() {
+    if (g_device_info_valid) return true;
+    if (!uac_parse_device(g_usb_handle, &g_device_info)) {
+        LOGE("Descriptor parse failed — cannot negotiate format");
+        return false;
+    }
+
+    // Keep the endpoint filter as a fail-safe in case uac_parse_device
+    // aggressively grabs endpoints from unclaimed interfaces.
+    int playbackSettingCount = 0;
+    for (int i = 0; i < g_device_info.altSettingCount; i++) {
+        uint8_t epAddr = g_device_info.altSettings[i].endpointAddress;
+
+        if ((epAddr & 0x80) == 0) {
+            if (playbackSettingCount != i) {
+                g_device_info.altSettings[playbackSettingCount] = g_device_info.altSettings[i];
+            }
+            playbackSettingCount++;
+        } else {
+            LOGD("Filtering out recording alt-setting index %d (endpoint=0x%02X)", i, epAddr);
+        }
+    }
+
+    g_device_info.altSettingCount = playbackSettingCount;
+
+    if (g_device_info.altSettingCount == 0) {
+        LOGE("Sanitization error: No valid OUT/Playback interfaces found.");
+        return false;
+    }
+
+    // Correct the device-level asInterfaceNumber to match the remaining
+    // playback alt-settings.  The parser naively stores the *last* AS
+    // interface it encounters, which is wrong for DACs that expose
+    // separate playback and capture AudioStreaming interfaces (e.g.
+    // HiBy FC3 where playback is on interface 1 but capture is on
+    // interface 2).  Since we just filtered out all capture alt-settings,
+    // every remaining entry points at the playback AS interface.
+    if (g_device_info.altSettingCount > 0) {
+        g_device_info.asInterfaceNumber =
+                g_device_info.altSettings[0].asInterfaceNumber;
+        LOGD("Corrected asInterfaceNumber to %d based on filtered alt-settings",
+             g_device_info.asInterfaceNumber);
+    }
+
+    g_device_info_valid = true;
+    return true;
+}
+
 JNIEXPORT jboolean JNICALL
 Java_com_madmax_player_engine_usb_UsbDacDriver_nativeNegotiateFormat(
         JNIEnv * /*env*/, jobject /*thiz*/,
-        jint sampleRate, jint bitDepth, jint channels) {
+        jint sampleRate, jint bitDepth, jint channels, jboolean strictRate) {
 
     if (g_usb_handle == nullptr) {
         LOGE("nativeNegotiateFormat called but no device is open");
@@ -259,52 +324,7 @@ Java_com_madmax_player_engine_usb_UsbDacDriver_nativeNegotiateFormat(
 
     LOGI("nativeNegotiateFormat — %d Hz / %d-bit / %d ch", sampleRate, bitDepth, channels);
 
-    // Parse descriptors once per device session.
-    if (!g_device_info_valid) {
-        if (!uac_parse_device(g_usb_handle, &g_device_info)) {
-            LOGE("Descriptor parse failed — cannot negotiate format");
-            return JNI_FALSE;
-        }
-
-        // Keep the endpoint filter as a fail-safe in case uac_parse_device
-        // aggressively grabs endpoints from unclaimed interfaces.
-        int playbackSettingCount = 0;
-        for (int i = 0; i < g_device_info.altSettingCount; i++) {
-            uint8_t epAddr = g_device_info.altSettings[i].endpointAddress;
-
-            if ((epAddr & 0x80) == 0) {
-                if (playbackSettingCount != i) {
-                    g_device_info.altSettings[playbackSettingCount] = g_device_info.altSettings[i];
-                }
-                playbackSettingCount++;
-            } else {
-                LOGD("Filtering out recording alt-setting index %d (endpoint=0x%02X)", i, epAddr);
-            }
-        }
-
-        g_device_info.altSettingCount = playbackSettingCount;
-
-        if (g_device_info.altSettingCount == 0) {
-            LOGE("Sanitization error: No valid OUT/Playback interfaces found.");
-            return JNI_FALSE;
-        }
-
-        // Correct the device-level asInterfaceNumber to match the remaining
-        // playback alt-settings.  The parser naively stores the *last* AS
-        // interface it encounters, which is wrong for DACs that expose
-        // separate playback and capture AudioStreaming interfaces (e.g.
-        // HiBy FC3 where playback is on interface 1 but capture is on
-        // interface 2).  Since we just filtered out all capture alt-settings,
-        // every remaining entry points at the playback AS interface.
-        if (g_device_info.altSettingCount > 0) {
-            g_device_info.asInterfaceNumber =
-                    g_device_info.altSettings[0].asInterfaceNumber;
-            LOGD("Corrected asInterfaceNumber to %d based on filtered alt-settings",
-                 g_device_info.asInterfaceNumber);
-        }
-
-        g_device_info_valid = true;
-    }
+    if (!ensure_device_parsed()) return JNI_FALSE;
 
     // Smart re-negotiation: if the requested format exactly matches the last
     // successful negotiation, skip the USB handshake entirely.  Some DACs
@@ -323,7 +343,23 @@ Java_com_madmax_player_engine_usb_UsbDacDriver_nativeNegotiateFormat(
     req.bitDepth = static_cast<uint8_t>(bitDepth);
     req.channels = static_cast<uint8_t>(channels);
 
-    const int chosenIdx = uac_negotiate_format(g_usb_handle, &g_device_info, req);
+    uint32_t confirmed = 0;
+    int chosenIdx = uac_negotiate_format(g_usb_handle, &g_device_info, req, &confirmed);
+    g_confirmed_sample_rate = static_cast<int>(confirmed);
+    // A real mismatch: a plausible rate more than 1 % away (an answer of a few Hz off, zero or
+    // garbage is firmware noise, not another clock). The engine stops being strict after a
+    // few refusals, so a DAC that misreports still plays.
+    const bool plausible = confirmed >= 8000u && confirmed <= 1536000u;
+    const uint32_t diff = confirmed > req.sampleRate ? confirmed - req.sampleRate : req.sampleRate - confirmed;
+    if (chosenIdx >= 0 && strictRate && plausible && diff * 100u > req.sampleRate) {
+        // The DAC runs at another rate than asked. Streaming now would play at the wrong
+        // speed, so the negotiation fails and the engine resamples to a rate the DAC takes.
+        LOGE("DAC clock is at %u Hz after asking for %d Hz — refusing to stream at the wrong rate",
+             confirmed, sampleRate);
+        reset_format_state();
+        g_confirmed_sample_rate = static_cast<int>(confirmed);
+        chosenIdx = -1;
+    }
     if (chosenIdx >= 0) {
         g_active_alt_idx = chosenIdx;
         g_negotiated_sample_rate = sampleRate;
@@ -380,12 +416,9 @@ Java_com_madmax_player_engine_usb_UsbDacDriver_nativeReleaseUsb(
     }
 
     g_device_info_valid = false;
-    g_active_alt_idx = -1;
-    g_negotiated_sample_rate = 0;
     g_iso_stream_ready.store(false, std::memory_order_release);
-    g_cached_sample_rate = 0;
-    g_cached_bit_depth = 0;
-    g_cached_channels = 0;
+    reset_format_state();
+    g_supported_rate_count = -1;
 }
 
 JNIEXPORT jboolean JNICALL
@@ -562,6 +595,69 @@ Java_com_madmax_player_engine_usb_UsbDacDriver_nativeGetActiveFormat(
     jintArray out = env->NewIntArray(4);
     if (out != nullptr) env->SetIntArrayRegion(out, 0, 4, values);
     return out;
+}
+
+/**
+ * The standard sample rates the DAC accepts (UAC1 format descriptors or a UAC2 clock
+ * RANGE request), or an empty array when the DAC doesn't say.
+ */
+JNIEXPORT jintArray JNICALL
+Java_com_madmax_player_engine_usb_UsbDacDriver_nativeGetSupportedRates(
+        JNIEnv *env, jobject /*thiz*/) {
+    if (g_usb_handle == nullptr || !ensure_device_parsed()) return env->NewIntArray(0);
+    if (g_supported_rate_count < 0) {
+        g_supported_rate_count = uac_read_supported_rates(
+                g_usb_handle, &g_device_info, g_supported_rates,
+                static_cast<int>(sizeof(g_supported_rates) / sizeof(g_supported_rates[0])));
+    }
+    const int n = g_supported_rate_count > 0 ? g_supported_rate_count : 0;
+    jintArray out = env->NewIntArray(n);
+    if (out == nullptr || n == 0) return out;
+    jint tmp[sizeof(g_supported_rates) / sizeof(g_supported_rates[0])];
+    for (int i = 0; i < n; i++) tmp[i] = static_cast<jint>(g_supported_rates[i]);
+    env->SetIntArrayRegion(out, 0, n, tmp);
+    return out;
+}
+
+/**
+ * {confirmedRate, feedbackActive, measuredRateMilliHz}: the rate the DAC reported after the
+ * last rate change (0 if it doesn't answer), whether an async feedback endpoint is steering
+ * the packet sizes, and the DAC clock it measures (0 until known).
+ */
+JNIEXPORT jintArray JNICALL
+Java_com_madmax_player_engine_usb_UsbDacDriver_nativeGetStreamInfo(
+        JNIEnv *env, jobject /*thiz*/) {
+    jint values[3] = {static_cast<jint>(g_confirmed_sample_rate), 0, 0};
+    if (g_iso_stream != nullptr && g_iso_stream_ready.load(std::memory_order_acquire)) {
+        values[1] = g_iso_stream->hasFeedback() ? 1 : 0;
+        values[2] = static_cast<jint>(g_iso_stream->measuredRateMilliHz());
+    }
+    jintArray out = env->NewIntArray(3);
+    if (out != nullptr) env->SetIntArrayRegion(out, 0, 3, values);
+    return out;
+}
+
+/**
+ * Puts the streaming interface back on its zero-bandwidth alt-setting so the DAC can idle
+ * (called after a long pause). The next negotiation programs the format again.
+ */
+JNIEXPORT void JNICALL
+Java_com_madmax_player_engine_usb_UsbDacDriver_nativeIdle(
+        JNIEnv * /*env*/, jobject /*thiz*/) {
+    if (g_usb_handle == nullptr || !g_device_info_valid) return;
+    g_iso_stream_ready.store(false, std::memory_order_release);
+    if (g_iso_stream != nullptr) {
+        g_iso_stream->stop();
+        delete g_iso_stream;
+        g_iso_stream = nullptr;
+    }
+    const int ret = libusb_set_interface_alt_setting(g_usb_handle, g_device_info.asInterfaceNumber, 0);
+    if (ret != LIBUSB_SUCCESS) {
+        LOGW("Idle: alt-setting 0 failed: %s", libusb_strerror((libusb_error) ret));
+    } else {
+        LOGI("DAC idle: streaming interface %d on alt-setting 0", g_device_info.asInterfaceNumber);
+    }
+    reset_format_state();
 }
 
 } // extern "C"

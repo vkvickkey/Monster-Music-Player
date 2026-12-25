@@ -310,4 +310,26 @@ object AudioInfoLabels {
     /** `All Songs - 1 / 111`. */
     fun library(source: String, position: Int, total: Int): String =
         if (total <= 0 || position <= 0) source else "$source - $position / $total"
+
+    /**
+     * How the USB DAC's clock is followed, for Audio Info.
+     *
+     * @param feedback     An async feedback endpoint steers the packet sizes.
+     * @param measuredHz   The DAC clock measured from feedback; 0 until the first report.
+     * @param confirmedRate The rate the DAC reported after it was set; 0 when it doesn't answer.
+     * @param openRate     The rate the stream was opened at.
+     */
+    fun usbClock(feedback: Boolean, measuredHz: Double, confirmedRate: Int, openRate: Int): String {
+        val clock = when {
+            feedback && measuredHz > 0 -> "async, DAC clock ${"%.1f".format(java.util.Locale.ROOT, measuredHz)} Hz"
+            feedback -> "async, waiting for the DAC's first clock report"
+            else -> "host-paced (no feedback endpoint)"
+        }
+        val rate = when {
+            confirmedRate <= 0 -> "rate not read back"
+            confirmedRate == openRate -> "rate confirmed by the DAC"
+            else -> "DAC reports $confirmedRate Hz"
+        }
+        return "USB clock: $clock; $rate"
+    }
 }

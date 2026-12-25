@@ -33,6 +33,57 @@ dithers now (every route takes float; the Dither row is no longer listed as acti
 applied to a bit-perfect stream or DoP. The service's unused renderers factory still builds an old-style
 chain; no player uses it.
 
+## Batch D, true bit-perfect and USB (built and unit-tested 2026-12-25, not device-tested)
+
+Bit-perfect:
+- While bit-perfect is engaged nothing changes the samples on any route: no DVC, fade, duck,
+  headroom, ReplayGain, DSP, compressor, peak guard, speed or USB software volume. Fades still
+  complete at once, so pause and skip don't wait for a fade nobody hears. DoP gets the same
+  pass-through (fades used to never finish on DoP).
+- Bit-perfect is refused, and Audio Info says why, when:
+  - DVC is on for the output (it pins the device volume at maximum, so skipping its gain would be
+    full volume);
+  - the USB volume mode is Software (it scales the samples);
+  - on Android's bit-perfect mixer, the track is decoded at more than 16 bits and the stream would
+    be 16-bit (it used to be cut to 16 bits). With Hi-Res Output on, a float stream is asked for.
+  Refused means MadMax's normal processing runs.
+- The decision is checked a few times a second while playing. Turning DVC on, switching the USB
+  volume mode or the bit-perfect switch reopens the output at once (it used to wait for the next
+  track). A 24-bit track after a 16-bit one (or the reverse) reopens it too, so the policy decides
+  again for the new depth.
+- Crossfade is off while bit-perfect is engaged (tracks play gapless); Audio Info shows it off.
+- The USB status now says what is true: no DSP, ReplayGain, fades, DVC or software volume; volume
+  on the DAC.
+
+USB driver:
+- The rate the DAC reports after a rate change is read back. UAC2 read-backs used the UAC1
+  request code (0x81), which UAC2 devices stall on, so they never ran; now they use CUR (0x01).
+  When the DAC stays at another rate, negotiation fails instead of streaming at the wrong speed:
+  the rate is marked as not accepted and the output reopens at a rate the DAC takes (from its
+  list, or the rate it said it runs at). A differing answer is read again after 50 ms (some DACs
+  report the old rate at first); answers within 1 %, zero or out of range count as firmware noise;
+  after 3 refusals on one connection the DAC's answer is no longer trusted, so a DAC that
+  misreports still plays.
+- The DAC's rates are read: UAC1 from its format descriptors, UAC2 with a RANGE request on its
+  clock source. Ranges are expanded onto the standard rates. The output then picks the track rate
+  when the DAC takes it, else the lowest accepted rate above it in the same family (44.1 or 48 kHz),
+  then any higher rate, then the highest below. Audio Info's rate decision says why.
+- Async feedback: the feedback endpoint (usage type feedback, or the OUT endpoint's synch address)
+  is read continuously. Its value (16.16 at high speed, 10.14 at full speed; the other formats DACs
+  are known to send are accepted when within 12.5 % of the nominal rate) sets the frames per packet,
+  so the DAC's own clock paces the stream. Without one, packets follow the nominal rate as before.
+- Audio Info › USB: clock mode (async with the measured DAC clock, or host-paced) and whether the
+  DAC confirmed the rate.
+- Release when paused: after a set time paused (Settings › USB DAC › Release DAC when paused;
+  default 60 s, or Never) the streaming interface goes to its zero-bandwidth setting so the DAC can
+  idle. Play programs the format again.
+
+Still open after Batch D: an integer 24- or 32-bit bit-perfect stream on Android's mixer (now
+refused, not used). The UAC2 clock-valid flag is still only logged. Feedback values are not
+smoothed (each report is used as it comes). Native code (rate read-back, RANGE parsing, feedback
+parsing) has no unit tests; it needs a DAC to test. Audio focus ducking does nothing while
+bit-perfect is engaged.
+
 ## Batch C, ReplayGain timing and DVC (built and unit-tested 2026-12-25, not device-tested)
 
 ReplayGain:
@@ -157,7 +208,7 @@ Native DSP order: preamp → EQ (graphic or parametric) → bass shelf → trebl
 | **A (part 2, built 2026-12-25)** | One float post-mix chain in MadMaxAudioSink for **every** route, AudioTrack included, which then always takes float: DVC/fades → DSP → compressor before the limiter → visualizer → speed (Sonic). Process each block once and keep it until the output accepts all of it. Remove the mixer's 16-bit soft clip. USB backpressure. | 1, 2, 3, 6 |
 | **B (built 2026-12-25)** | Resampler fallback reported truthfully. Distinct SoX quality steps plus a phase setting. Keep the filter tail on rate change. Flush at end of stream. Build coefficient tables off the audio thread. Offer only rates the device supports. Read back the real stream rate. | 7, 8 |
 | **C (built 2026-12-25)** | DVC per output, auto headroom, no jump on enable, restore every device's volume. ReplayGain known before the first sample, with a ramped gapless change. Clip guard without a peak tag. | 5 |
-| D | True bit-perfect: bypass DVC, fades, headroom and software volume, or refuse with a reason. USB rate verification, async feedback, release on pause, UAC2 rate ranges. | 4 |
+| **D (built 2026-12-25)** | True bit-perfect: bypass DVC, fades, headroom and software volume, or refuse with a reason. USB rate verification, async feedback, release on pause, UAC2 rate ranges. | 4 |
 | E | Global DSP bypass, all-pass filter, Nyquist guard, limiter-on default with auto headroom, atomic coefficient updates. | 9 |
 | F | Dither on every route at the real output depth (16/24/32), with no double dither. Optional Float64 processing mode. | 7, 9 |
 | G | Better DSD → PCM filter, native DSD where the DAC supports it. | 9 |

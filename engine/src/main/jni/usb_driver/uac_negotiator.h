@@ -20,7 +20,8 @@
  */
 int uac_negotiate_format(libusb_device_handle *handle,
                          const UacDeviceInfo *info,
-                         const UacFormatRequest &request);
+                         const UacFormatRequest &request,
+                         uint32_t *confirmedRate = nullptr);
 
 /**
  * Attempts to set the volume on the first Feature Unit that reports volume control
@@ -33,3 +34,11 @@ int uac_negotiate_format(libusb_device_handle *handle,
 void uac_set_volume(libusb_device_handle *handle,
                     const UacDeviceInfo *info,
                     int16_t volumeDb256);
+
+/**
+ * The sample rates the DAC accepts, as standard rates: UAC1 from the format descriptors,
+ * UAC2 from a RANGE request on the clock source. Returns how many were written to [out];
+ * 0 when the DAC doesn't say (then any rate is tried).
+ */
+int uac_read_supported_rates(libusb_device_handle *handle, const UacDeviceInfo *info,
+                             uint32_t *out, int max);

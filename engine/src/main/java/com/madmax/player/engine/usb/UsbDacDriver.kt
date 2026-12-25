@@ -48,6 +48,24 @@ class UsbDacDriver private constructor(private val context: Context) {
     /** Last phone volume pushed to the DAC; -1 forces the next sync. */
     private var lastSyncedVolume = -1
 
+    /** Serialises negotiation, start, stop and idle (playback thread vs. the idle timer). */
+    private val streamLock = Any()
+
+    /** Rates the DAC accepts, read once per connection; null = not read yet. */
+    private var supportedRates: IntArray? = null
+
+    /** Rates the DAC was asked for and did not really switch to (this connection). */
+    private val rejectedRates = mutableSetOf<Int>()
+
+    /** The last format asked for, so a stream can be reopened after [releaseToIdle]. */
+    private var lastRequest: IntArray? = null
+
+    /** True after [releaseToIdle] until the format is negotiated again. */
+    private var idle = false
+
+    /** The rate the DAC said it runs at when it last refused one; 0 = none. */
+    private var lastReportedRate = 0
+
     /**
      * MadMax holds the DAC directly, so Android's own volume no longer reaches it. This
      * watches the phone volume (volume keys, the volume panel) and passes changes on.
@@ -319,6 +337,13 @@ class UsbDacDriver private constructor(private val context: Context) {
         connection?.close()
         connection = null
         activeDevice = null
+        synchronized(streamLock) {
+            supportedRates = null
+            rejectedRates.clear()
+            lastReportedRate = 0
+            lastRequest = null
+            idle = false
+        }
     }
 
     /**
@@ -332,11 +357,13 @@ class UsbDacDriver private constructor(private val context: Context) {
      * @param bitDepth   Desired bit depth (e.g. 16, 24, 32).
      * @param channels   Number of output channels.
      */
-    fun negotiateFormat(requestedRate: Int, requestedBits: Int, channels: Int) {
+    fun negotiateFormat(requestedRate: Int, requestedBits: Int, channels: Int): Boolean = synchronized(streamLock) {
         if (connection == null) {
             Log.d(TAG, "negotiateFormat skipped — no DAC connected")
-            return
+            return@synchronized false
         }
+        lastRequest = intArrayOf(requestedRate, requestedBits, channels)
+        idle = false
         // USB 1.1 compatibility caps the word length at 24 bits here. The rate is capped where
         // it is chosen (OutputPolicy.resolveRate), so the audio is resampled to match; capping
         // it only here would play the track at the wrong speed.
@@ -353,26 +380,94 @@ class UsbDacDriver private constructor(private val context: Context) {
         // in-flight can confuse some DAC firmware.
         nativeStopStream()
 
-        val ok = nativeNegotiateFormat(sampleRate, bitDepth, channels)
+        // Strict: refuse a rate the DAC didn't really switch to. After a few refusals the DAC
+        // may simply misreport, so it is trusted from then on.
+        val ok = nativeNegotiateFormat(sampleRate, bitDepth, channels, rejectedRates.size < MAX_RATE_REFUSALS)
         if (ok) {
             Log.i(TAG, "Format negotiation succeeded — call startStream() to begin playback")
             // The native negotiator resets volume to unity (0 dB). Re-apply the
             // current system volume so the DAC does not suddenly blast at 100%.
             syncSystemVolumeToDac()
         } else {
-            Log.w(TAG, "Format negotiation failed — DAC may use a fallback format")
+            val confirmed = streamInfo()?.confirmedRate ?: 0
+            if (confirmed > 0 && confirmed != sampleRate) {
+                // The DAC stayed at another rate. Playing now would be at the wrong speed, so
+                // the rate is marked as not accepted and the output reopens at one it takes.
+                Log.w(TAG, "DAC refused $sampleRate Hz (it runs at $confirmed Hz); choosing another rate")
+                rejectedRates += sampleRate
+                lastReportedRate = confirmed
+                rejectionCount++
+            } else {
+                Log.w(TAG, "Format negotiation failed for $sampleRate Hz / $bitDepth-bit / $channels ch")
+            }
         }
+        ok
     }
+
+    /**
+     * The sample rates this DAC accepts (from its descriptors, or its UAC2 clock's RANGE
+     * answer), minus any it was asked for and did not switch to. Empty when the DAC doesn't say:
+     * then any rate is tried and checked when it is set.
+     */
+    fun acceptedRates(): IntArray = synchronized(streamLock) {
+        if (connection == null) return@synchronized IntArray(0)
+        val all = supportedRates ?: (try {
+            nativeGetSupportedRates()
+        } catch (e: UnsatisfiedLinkError) {
+            IntArray(0)
+        }).also {
+            supportedRates = it
+            Log.i(TAG, "DAC rates: ${it.joinToString()}")
+        }
+        if (rejectedRates.isEmpty()) return@synchronized all
+        val left = all.filter { it !in rejectedRates }.toIntArray()
+        // Nothing listed is left (or the DAC lists nothing): use the rate the DAC said it runs at.
+        if (left.isEmpty() && lastReportedRate > 0) intArrayOf(lastReportedRate) else left
+    }
+
+    /**
+     * Puts the DAC on its zero-bandwidth setting after a long pause, so it can idle (and stop
+     * drawing stream power). The next [startStream] programs the format again.
+     */
+    fun releaseToIdle() = synchronized(streamLock) {
+        if (connection == null || idle) return@synchronized
+        nativeIdle()
+        idle = true
+        Log.i(TAG, "DAC released to idle after pause")
+    }
+
+    /** What the stream really runs at; null when no DAC is connected. */
+    fun streamInfo(): UsbStreamInfo? {
+        if (connection == null) return null
+        val v = try {
+            nativeGetStreamInfo()
+        } catch (e: UnsatisfiedLinkError) {
+            null
+        } ?: return null
+        return if (v.size >= 3) UsbStreamInfo(v[0], v[1] != 0, v[2] / 1000.0) else null
+    }
+
+    /**
+     * @param confirmedRate   The rate the DAC reported after the last rate change (0 when it doesn't answer).
+     * @param feedback        An async feedback endpoint is steering the packet sizes.
+     * @param measuredRateHz  The DAC clock measured from feedback (0 until known).
+     */
+    data class UsbStreamInfo(val confirmedRate: Int, val feedback: Boolean, val measuredRateHz: Double)
 
     /**
      * Starts the isochronous USB stream if a DAC is currently connected.
      * Safe to call at any time; silently no-ops when no device is open.
      * The audio sink calls this when playback begins or resumes.
      */
-    fun startStream() {
-        if (connection != null) {
-            nativeStartStream()
+    fun startStream() = synchronized(streamLock) {
+        if (connection == null) return@synchronized
+        val request = lastRequest
+        if (idle && request != null) {
+            // Back from idle: the DAC is on its zero-bandwidth setting, program the format again.
+            idle = false
+            negotiateFormat(request[0], request[1], request[2])
         }
+        nativeStartStream()
     }
 
     /**
@@ -398,7 +493,7 @@ class UsbDacDriver private constructor(private val context: Context) {
      * stream was never started or the DAC has already been detached.
      * The audio sink calls this when playback is paused or flushed.
      */
-    fun stopStream() {
+    fun stopStream() = synchronized(streamLock) {
         nativeStopStream()
     }
 
@@ -452,7 +547,7 @@ class UsbDacDriver private constructor(private val context: Context) {
      * @param channels   Number of output channels (1 = mono, 2 = stereo).
      * @return `true` if format negotiation succeeded and the DAC is ready to stream.
      */
-    private external fun nativeNegotiateFormat(sampleRate: Int, bitDepth: Int, channels: Int): Boolean
+    private external fun nativeNegotiateFormat(sampleRate: Int, bitDepth: Int, channels: Int, strictRate: Boolean): Boolean
 
     /**
      * Allocates the isochronous URB pool and spawns the high-priority USB event
@@ -546,6 +641,15 @@ class UsbDacDriver private constructor(private val context: Context) {
     /** Tells the native layer to stop the stream, release libusb, and exit. */
     private external fun nativeReleaseUsb()
 
+    /** Standard rates the DAC accepts; empty when it doesn't say. */
+    private external fun nativeGetSupportedRates(): IntArray
+
+    /** `{confirmedRate, feedbackActive, measuredRateMilliHz}`. */
+    private external fun nativeGetStreamInfo(): IntArray?
+
+    /** Stops the stream and puts the streaming interface on alt-setting 0. */
+    private external fun nativeIdle()
+
     /** `{rate, bitResolution, subslotBytes, channels}` of the negotiated format, or null. */
     private external fun nativeGetActiveFormat(): IntArray?
 
@@ -632,6 +736,17 @@ class UsbDacDriver private constructor(private val context: Context) {
         @SuppressLint("StaticFieldLeak")
         @Volatile
         private var instance: UsbDacDriver? = null
+
+        /**
+         * Counts the rates any DAC refused; the output policy reopens the output when it moves.
+         * Static so the policy can read it without touching the driver on every mixer cycle.
+         */
+        @Volatile
+        var rejectionCount: Int = 0
+            private set
+
+        /** Refusals per connection before the DAC's read-back is trusted no longer. */
+        private const val MAX_RATE_REFUSALS = 3
 
         /** Returns the process-wide singleton, creating it on first call. */
         fun getInstance(context: Context): UsbDacDriver {
