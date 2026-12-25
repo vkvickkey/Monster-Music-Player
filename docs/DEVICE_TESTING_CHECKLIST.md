@@ -544,3 +544,13 @@ With Skin = Proxima-inspired, Settings › Appearance shows nine options under S
 - [ ] Audio Info on Oboe/OpenSL and USB outputs: the DSP step's Effects line lists "Fidelity 40%, 3D Surround 20%, Dynamic Boost 50%, Bass Boost 50%" (none while the switch is off).
 - [ ] The DSP number rises with effects on (about 40+ with the default sound) and falls toward 0 with the switch off and EQ off; both numbers show their one-line caption.
 - [ ] Fidelity on Bluetooth stays lower (Bluetooth −25); on wired headphones with effects off it is higher.
+
+## 41. Float from decoder to output on Oboe / OpenSL ES / AAudio, SoX to the phone's rate (2026-12-25)
+
+- [ ] Output = Oboe, OpenSL ES or AAudio, a 24-bit FLAC playing: Audio Info › DSP reads "PCM 32-bit float" (was "PCM 16-bit").
+- [ ] Output = AudioTrack with Hi-Res off: DSP still reads 16-bit and EQ/effects still work (unchanged path).
+- [ ] After this update, on Bluetooth buds or the speaker: Audio Info › Resampler shows SoX converting 44.1 kHz → 48 kHz (the phone's rate), not "No resampling"; Fidelity no longer lists "System mixer resamples".
+- [ ] Wired headphones / USB DAC still follow each track's rate.
+- [ ] Switching between AudioTrack, AAudio, Oboe and OpenSL ES while playing: sound continues on each, no silence or noise; OpenSL ES shows "OpenSL ES" in Audio Info › Output.
+- [ ] Underruns in Audio Info › Output stay at 0 over a few songs on Oboe and OpenSL ES (no crackle).
+- [ ] Known gap, not fixed yet: tempo (speed) changes the sound only on AudioTrack output.

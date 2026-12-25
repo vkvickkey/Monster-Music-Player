@@ -13,8 +13,33 @@ class AudioAutoConfigTest {
             highRes: Boolean = false,
             bitPerfect: Boolean = false,
             usb: Boolean = false,
-            dsp: Boolean = false
-    ) = AudioAutoConfig.Input(kind, rates, highRes, bitPerfect, usb, dsp)
+            dsp: Boolean = false,
+            mixer: Int = 0
+    ) = AudioAutoConfig.Input(kind, rates, highRes, bitPerfect, usb, dsp, mixerRate = mixer)
+
+    @Test
+    fun bluetoothIsFixedToThePhoneMixerRateSoMadMaxResamples() {
+        val r = AudioAutoConfig.recommend(
+                input(OutputKind.BLUETOOTH, intArrayOf(44_100, 48_000), mixer = 48_000))
+        assertEquals(48_000, r.settings.outputSampleRate)
+        assertEquals(false, r.settings.gaplessRateSwitch)
+        assertTrue(r.reasons.any { it.contains("SoX") })
+    }
+
+    @Test
+    fun speakerWithNoRateListUsesTheMixerRate() {
+        val s = AudioAutoConfig.recommend(input(OutputKind.SPEAKER, mixer = 48_000)).settings
+        assertEquals(48_000, s.outputSampleRate)
+    }
+
+    @Test
+    fun wiredAndUsbStillFollowTheTrackWhateverTheMixerRate() {
+        val rates = intArrayOf(44_100, 48_000, 96_000)
+        assertEquals(SampleRatePolicy.FOLLOW_TRACK,
+                AudioAutoConfig.recommend(input(OutputKind.WIRED, rates, mixer = 48_000)).settings.outputSampleRate)
+        assertEquals(SampleRatePolicy.FOLLOW_TRACK,
+                AudioAutoConfig.recommend(input(OutputKind.USB, rates, highRes = true, mixer = 48_000)).settings.outputSampleRate)
+    }
 
     @Test
     fun speakerWithOneRateIsFixedTo16BitWithDither() {

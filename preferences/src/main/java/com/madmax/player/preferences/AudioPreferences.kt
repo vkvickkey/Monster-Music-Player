@@ -500,6 +500,9 @@ object AudioPreferences {
     /** Convenience check — true when the user chose OpenSL ES (Oboe on its OpenSL ES backend). */
     fun isOpenSlEnabled(): Boolean = getOutputSink() == SINK_OPENSL
 
+    /** AAudio, Oboe or OpenSL ES: an output MadMax drives itself, with its DSP running on float. */
+    fun isDirectOutputSelected(): Boolean = isAaudioEnabled() || isOboeEnabled() || isOpenSlEnabled()
+
     /**
      * Output buffer for Oboe, AAudio and OpenSL ES in milliseconds, one of
      * `OutputBuffer.PRESETS_MS` (core.output). The key once held a mode (0 = Normal, 1 = Low
@@ -582,6 +585,14 @@ object AudioPreferences {
     /** Null until the list was first written (before the feature ever ran). */
     fun getAutoConfiguredDevices(): Set<String>? {
         return SharedPreferences.getSharedPreferences().getStringSet(AUTO_CONFIGURED_DEVICES, null)?.toSet()
+    }
+
+    /**
+     * Forgets which outputs were auto-configured (keeps the list itself, so this isn't treated as
+     * a first run): each output is configured once more the next time it is connected.
+     */
+    fun forgetAutoConfiguredDevices() {
+        SharedPreferences.getSharedPreferences().edit { putStringSet(AUTO_CONFIGURED_DEVICES, HashSet()) }
     }
 
     fun addAutoConfiguredDevice(key: String) {

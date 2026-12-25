@@ -26,6 +26,21 @@ object BestSoundPreferences {
 
     private const val APPLIED_VERSION = "best_sound_applied_version"
 
+    /**
+     * Raise when the per-output rules change (v2: speaker and Bluetooth run at the phone's own
+     * rate, converted by SoX), so every output is configured once more with the new rules.
+     */
+    const val OUTPUT_RULES_VERSION = 2
+
+    private const val OUTPUT_RULES_APPLIED = "best_sound_output_rules_version"
+
+    fun isOutputRulesDue(): Boolean =
+            SharedPreferences.getSharedPreferences().getInt(OUTPUT_RULES_APPLIED, 0) < OUTPUT_RULES_VERSION
+
+    fun markOutputRulesApplied() {
+        SharedPreferences.getSharedPreferences().edit { putInt(OUTPUT_RULES_APPLIED, OUTPUT_RULES_VERSION) }
+    }
+
     /** True when this install hasn't had [VERSION] of the profile yet. */
     fun isDue(): Boolean = SharedPreferences.getSharedPreferences().getInt(APPLIED_VERSION, 0) < VERSION
 

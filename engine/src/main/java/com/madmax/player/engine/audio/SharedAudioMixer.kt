@@ -61,6 +61,10 @@ class SharedAudioMixer(
 ) {
     private val TAG = "SharedAudioMixer"
 
+    /** Float from decoder to output right now; see [MixerFormat]. Read at each hardware configure. */
+    val wantsFloat: Boolean
+        get() = MixerFormat.wantsFloat(floatOutput, UsbDacManager.isActive, AudioPreferences.isDirectOutputSelected())
+
     var sinkA: VirtualAudioSink? = null
     var sinkB: VirtualAudioSink? = null
 
@@ -518,7 +522,7 @@ class SharedAudioMixer(
         val policyChanged = outputPolicy?.needsReconfigure() == true
         // The USB driver converts float to the DAC's own 16/24/32-bit format exactly, so it
         // always gets float: a 16-bit hand-over would cut 24-bit tracks down to 16 bits.
-        val wantFloat = floatOutput || UsbDacManager.isActive
+        val wantFloat = wantsFloat
         if (rate != cfgRate || channels != cfgChannels || wantFloat != cfgFloat || policyChanged) {
             // Must run before the sink opens its stream: the platform applies a preferred
             // (bit-perfect) mixer only to streams created after it was set.

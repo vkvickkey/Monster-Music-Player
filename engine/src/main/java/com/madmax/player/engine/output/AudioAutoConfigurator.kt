@@ -35,7 +35,7 @@ object AudioAutoConfigurator {
             Log.e(TAG, "Capability probe failed", e)
             null
         } ?: return null
-        val result = AudioAutoConfig.recommend(inputFor(output))
+        val result = AudioAutoConfig.recommend(inputFor(output, mixerRateOf(context)))
         write(result.settings)
         AudioPreferences.addAutoConfiguredDevice(deviceKey(output))
         Log.i(TAG, "Configured ${deviceKey(output)}: ${result.reasons.joinToString("; ")}")
@@ -65,7 +65,15 @@ object AudioAutoConfigurator {
 
     private fun deviceKey(output: OutputCapabilities): String = "${output.type}:${output.productName}"
 
-    private fun inputFor(output: OutputCapabilities): AudioAutoConfig.Input {
+    /** The rate Android's mixer runs at, from AudioManager; 0 when the phone doesn't say. */
+    private fun mixerRateOf(context: Context): Int = try {
+        (context.applicationContext.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager)
+                .getProperty(android.media.AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)?.toIntOrNull() ?: 0
+    } catch (e: Exception) {
+        0
+    }
+
+    private fun inputFor(output: OutputCapabilities, mixerRate: Int): AudioAutoConfig.Input {
         val kind = when {
             output.isUsb -> AudioAutoConfig.OutputKind.USB
             output.isBluetooth -> AudioAutoConfig.OutputKind.BLUETOOTH
@@ -83,7 +91,8 @@ object AudioAutoConfigurator {
                 supportsHighResEncoding = output.encodings.any { isHighResEncoding(it) },
                 supportsBitPerfect = output.supportsBitPerfect,
                 usbExclusiveActive = UsbDacManager.isActive,
-                dspInUse = isDspInUse()
+                dspInUse = isDspInUse(),
+                mixerRate = mixerRate
         )
     }
 

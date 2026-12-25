@@ -139,7 +139,7 @@ namespace {
                     ->setSampleRate(ctx->sampleRate)
                     ->setChannelCount(ctx->channelCount)
                     ->setFormat(oboeFormatFor(ctx->requestedBits))
-                    ->setSampleRateConversionQuality(oboe::SampleRateConversionQuality::Medium)
+                    ->setSampleRateConversionQuality(oboe::SampleRateConversionQuality::High)
                     ->setErrorCallback(ctx->errorCallback.get());
 
             if (ctx->forceOpenSl) {

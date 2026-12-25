@@ -208,8 +208,9 @@ class VirtualAudioSink(
         return when (format.pcmEncoding) {
             C.ENCODING_PCM_16BIT -> AudioSink.SINK_FORMAT_SUPPORTED_DIRECTLY
             // Decoders only produce float when we say so, which keeps 16-bit mode on 16-bit.
+            // Float whenever the mixer writes float, so FFmpeg keeps 24-bit files at 24 bits.
             C.ENCODING_PCM_FLOAT ->
-                if (mixer.floatOutput) AudioSink.SINK_FORMAT_SUPPORTED_DIRECTLY
+                if (mixer.wantsFloat) AudioSink.SINK_FORMAT_SUPPORTED_DIRECTLY
                 else AudioSink.SINK_FORMAT_SUPPORTED_WITH_TRANSCODING
             C.ENCODING_PCM_8BIT,
             C.ENCODING_PCM_24BIT,

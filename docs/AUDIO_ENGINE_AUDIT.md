@@ -1,0 +1,84 @@
+# MadMax audio engine audit (2026-12-25)
+
+Read-only audit of the real code paths, done before the "Poweramp-level audio engine" batches
+(Phase 18: audit first). Each claim was followed from the Kotlin preference through the
+processor and JNI into C++. Nothing here is device-tested.
+
+Status words:
+- **WORKING**: the setting really changes the audio or the output.
+- **PARTIAL**: real, but something listed is missing or wrong.
+- **MISSING**: not there.
+- **MISLEADING**: a setting or label exists, but the engine does something else.
+
+## The real pipeline today
+
+```
+File → Extractor → Decoder (FFmpeg first, or Android MediaCodec)
+     → VirtualAudioSink (one per player; byte-swap, any PCM → float)
+     → SharedAudioMixer: channel matrix → resampler (Built-in / SoX / SWR) × (ReplayGain × software volume)
+                          → crossfade gains → sum → write float or 16-bit
+     → MadMaxAudioSink, which picks the route:
+         AudioTrack:          Media3 DefaultAudioSink chain (ToInt16 → downmix → karaoke → native DSP
+                              → night mode → visualizer → Sonic speed) → AudioTrack
+         AAudio/Oboe/OpenSL:  DVC/fades → native DSP → compressor → visualizer → native stream
+         USB driver:          DVC/fades → native DSP → compressor → software volume → USB iso stream
+Native DSP order: preamp → EQ (graphic or parametric) → bass shelf → treble shelf → width → balance
+     → saturation → bass enhance → loudness → clarity → spatial → leveler → reverb → crossfeed
+     → swap → mono → limiter → dither
+```
+
+## Status by phase
+
+| Phase | Area | Status | Key facts |
+|---|---|---|---|
+| 1 | One pipeline, float inside | **PARTIAL** | AudioTrack route without Hi-Res: the mixer writes 16-bit with no dither and soft-clips from −1.4 dBFS, *before* EQ/DVC. With Hi-Res on, Media3 skips the whole chain (verified in Media3 1.11.1 bytecode): no DSP, DVC, compressor, visualizer or speed. Night Mode runs after the limiter and dither, with up to +24 dB makeup gain. |
+| 2 | Resampler engines | **WORKING** | Built-in Kaiser sinc, SoX (libsoxr 0.1.3), FFmpeg SWR, each a separate native class. Cutoff 80–99.5 %, default 97 %. Same-rate bypass works. |
+| 2 | Resampler details | **PARTIAL** | SoX: two of the four quality steps are duplicates (16 = 32 = HQ, 64 = 128 = VHQ). No phase setting. Built-in "taps" are really stopband levels. A failed SoX/SWR start silently falls back to Built-in while Audio Info still names SoX. A rate change or settings change drops the filter tail (glitch). The end-of-stream tail is never flushed. The coefficient table is built on the mixer thread. |
+| 3 | Dither | **PARTIAL** | Types: rectangular, TPDF, HP-TPDF, Lipshitz, F-weighted, E-weighted, Shibata ×3. On AudioTrack it dithers audio the mixer has already rounded to 16-bit. On AAudio/Oboe/USB the dither switch and type do nothing (Oboe adds plain TPDF at 16-bit only; USB adds none). No 32-bit integer dither. |
+| 4A | AudioTrack | **PARTIAL** | Underruns and recovery work. The buffer setting doesn't apply. The real rate and format aren't read back. The routed device is a priority guess. |
+| 4B/C | AAudio / Oboe / OpenSL ES | **PARTIAL** | Exclusive → shared fallback, integer → float fallback, OpenSL forcing and the actual API name are real. Blocking writes, not callbacks. **A partial write re-runs DVC, DSP, compressor and visualizer on the unwritten tail (glitch).** The recovery thread can use freed memory. The real stream rate isn't checked against the request. |
+| 4D | USB DAC driver | **PARTIAL** | UAC1/UAC2, bit-depth scoring and warm-up are real. **No backpressure: the push result is ignored, so the ring buffer drops audio.** No async feedback endpoint. UAC2 rate ranges aren't read. A rate mismatch is only logged, and Audio Info then shows the requested rate as negotiated. Doesn't release the DAC on pause. Hardware volume has no min/max. |
+| 4E | Bluetooth | **PARTIAL** | The codec is read by reflection on a hidden API, which is usually refused. Then only the app's own rate is shown. |
+| 5 | Output sample rate | **WORKING** | Follow Track, fixed rate, 44.1/48 base rate, allowed-rates mask, gapless rate switch. Rates offered are 44.1–384 kHz whatever the device supports, so an unsupported rate can be shown. |
+| 6 | Bit-perfect | **MISLEADING** | Android 14 mixer attributes and USB exclusive exist, and DSP, ReplayGain, resampling and soft clip are bypassed. **But DVC gain, no-DVC headroom, fades, USB software volume, karaoke and crossfade still apply** while Audio Info says bit-perfect is active. |
+| 7 | DVC | **PARTIAL** | It really pins system volume and applies −60 dB..+6 dB of digital gain with smoothing. Only the Bluetooth toggle is per output. Headroom only applies when the EQ is on, with no auto mode. On enable, the system volume jumps to max before the gain has settled. Other devices stay pinned at max after DVC is turned off. Audio Info calls DVC off on USB while it is applied. |
+| 8 | ReplayGain | **PARTIAL** | Tags, R128, modes, fallback, preamp and peak cap are correct, and gain is applied once in the mixer. **On a cache miss, the first play starts at 0 dB and then jumps. Gapless updates arrive late, with no ramp.** No clip guard without a peak tag. Audio Info shows gain applied even in bit-perfect. |
+| 9 | EQ and tone | **WORKING** | Graphic EQ 5/10/15/31 bands. Parametric: 64 bands with peaking, shelves, LP, HP, BP and notch, per channel L/R/both. Tone shelves with frequency and Q. All-pass is missing. The 10-band path has no Nyquist guard. **No global DSP bypass.** The limiter is off by default and there is no auto headroom. Coefficient updates race the audio thread. |
+| 10 | Float64 | **MISSING** | Only biquad coefficients and state are double. |
+| 11 | DSD | **WORKING / PARTIAL** | DSF/DFF, DSD64–512 → PCM (decimator stopband about 70 dB), DoP over USB with guards, PCM → DSD remaster. No native DSD. |
+| 12 | Per-output profiles | **PARTIAL** | Per category (speaker/wired/BT/USB), not per device. The resampler, allowed rates, ReplayGain, crossfeed, mono, width and balance aren't stored. Applied at the next stream open. |
+| 13 | Buffer and latency | **PARTIAL** | 40–500 ms presets on native routes only. Real frames on AudioTrack, AAudio and Oboe. USB has no stats and a guessed latency. |
+| 14 | Audio Info | **PARTIAL** | Many real values: decoder, stream format requested vs actual, USB format, bit-perfect reason, rate decision. Guessed values are shown as facts: 16-bit when unknown, device bit depth taken from capabilities, device from a priority list, "device rate" from the HAL property. No refresh on settings change. No per-stage unsupported/reason field. |
+| 15 | Settings UI | **PARTIAL** | Every row is read by the engine (no dead rows). No "Reset audio settings". The "per-output headroom bypass" is really one global key. |
+| — | Tempo / speed | **MISLEADING** | Works only on AudioTrack without Hi-Res. It does nothing on AAudio, Oboe, OpenSL ES, USB, or Hi-Res AudioTrack, although the player reports the new speed. Karaoke and forced stereo downmix are AudioTrack-only too. |
+| — | Real-time safety | **PARTIAL** | A direct ByteBuffer is allocated per buffer on the AudioTrack DSP path. SoX/SWR vectors grow during processing. The mixer lock is shared with the decoder thread. |
+
+## Most important defects, in fix order
+
+1. **Default AudioTrack route degrades every track.** Undithered 16-bit rounding plus a −1.4 dBFS soft clip before the DSP, then dither on top.
+2. **Hi-Res AudioTrack skips all DSP, DVC, compressor and speed.** Auto-setup turns Hi-Res on for wired outputs. With DVC on, the system volume is pinned to max and no app gain is applied.
+3. **Native routes re-process the tail after a partial write** (glitches). The USB route has no backpressure (dropped audio).
+4. **Bit-perfect still applies DVC, headroom, fades and USB software volume** while saying it doesn't.
+5. **ReplayGain starts at 0 dB, then jumps.** Gapless gain changes land late, with no ramp.
+6. **Speed, karaoke and stereo downmix do nothing** on the native and USB routes.
+7. **Dither settings do nothing on native and USB routes.** SoX has duplicate quality levels. A resampler fallback is hidden.
+8. **Audio Info shows guesses as facts:** device bit depth, routed device, device rate, DVC on USB, and RG in bit-perfect.
+9. **No global DSP bypass, no auto headroom, no Float64, no native DSD, no "Reset audio settings".**
+
+## Batch plan
+
+| Batch | Contents | Defects |
+|---|---|---|
+| **A (part 1, built 2026-12-25)** | Float from decoder to output on AAudio/Oboe/OpenSL ES. Speaker and Bluetooth fixed to the phone's own mixer rate, so MadMax resamples instead of Android. Oboe's own converter at High quality. | Part of 1 |
+| **A (part 2)** | One float post-mix chain in MadMaxAudioSink for **every** route, AudioTrack included, which then always takes float: DVC/fades → DSP → compressor before the limiter → visualizer → speed (Sonic). Process each block once and keep it until the output accepts all of it. Remove the mixer's 16-bit soft clip. USB backpressure. | 1, 2, 3, 6 |
+| B | Resampler fallback reported truthfully. Distinct SoX quality steps plus a phase setting. Keep the filter tail on rate change. Flush at end of stream. Build coefficient tables off the audio thread. Offer only rates the device supports. Read back the real stream rate. | 7, 8 |
+| C | DVC per output, auto headroom, no jump on enable, restore every device's volume. ReplayGain known before the first sample, with a ramped gapless change. Clip guard without a peak tag. | 5 |
+| D | True bit-perfect: bypass DVC, fades, headroom and software volume, or refuse with a reason. USB rate verification, async feedback, release on pause, UAC2 rate ranges. | 4 |
+| E | Global DSP bypass, all-pass filter, Nyquist guard, limiter-on default with auto headroom, atomic coefficient updates. | 9 |
+| F | Dither on every route at the real output depth (16/24/32), with no double dither. Optional Float64 processing mode. | 7, 9 |
+| G | Better DSD → PCM filter, native DSD where the DAC supports it. | 9 |
+| H | Audio Info: requested vs actual everywhere, real routed device, per-stage active/bypassed/unsupported with reason, refresh on settings change. Per-device profiles. "Reset audio settings". | 8, 9 |
+| I | Signal tests (sine, sweep, noise, impulse; THD+N, aliasing, bit-exact) and the device checklist on speaker, wired, Bluetooth and USB DAC. | all |
+
+Each batch: compile, unit tests, release build, and an entry in `DEVICE_TESTING_CHECKLIST.md`.
+A batch is "done" only after phone testing.

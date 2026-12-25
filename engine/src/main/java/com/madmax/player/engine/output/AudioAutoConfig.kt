@@ -33,7 +33,9 @@ object AudioAutoConfig {
             /** MadMax's own USB exclusive driver is driving this DAC. */
             val usbExclusiveActive: Boolean,
             /** An equalizer or any effect is switched on. */
-            val dspInUse: Boolean
+            val dspInUse: Boolean,
+            /** The rate Android's own mixer runs at (usually 48 kHz); 0 = unknown. */
+            val mixerRate: Int = 0
     )
 
     /** The settings [AudioAutoConfigurator] writes. */
@@ -62,7 +64,16 @@ object AudioAutoConfig {
         val singleRate = input.sampleRates.distinct().singleOrNull()
         val outputRate: Int
         val mask: Int
-        if (singleRate != null && singleRate > 0 && !input.usbExclusiveActive) {
+        // Speaker and Bluetooth always go through Android's mixer, which converts anything that
+        // isn't its own rate with a plain resampler. Sending it that rate already, converted by
+        // MadMax's own resampler, is the cleaner path (the same choice Poweramp makes).
+        val throughMixer = input.kind == OutputKind.SPEAKER || input.kind == OutputKind.BLUETOOTH
+        if (throughMixer && input.mixerRate > 0) {
+            outputRate = input.mixerRate
+            mask = SampleRatePolicy.ALL_RATES_MASK
+            reasons += "Output fixed to ${rateLabel(input.mixerRate)}, the phone's own rate: " +
+                    "MadMax's resampler (SoX after Best sound) converts, not Android's mixer"
+        } else if (singleRate != null && singleRate > 0 && !input.usbExclusiveActive) {
             outputRate = singleRate
             mask = SampleRatePolicy.ALL_RATES_MASK
             reasons += "Output runs only at ${rateLabel(singleRate)}: fixed to it, MadMax resamples"
