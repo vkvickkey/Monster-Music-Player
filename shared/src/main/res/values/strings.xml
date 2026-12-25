@@ -213,7 +213,9 @@
     <string name="num_tracks">Num Tracks</string>
     <string name="format">Format</string>
     <string name="skip_silence">Skip Silence</string>
-    <string name="skip_silence_summary">Skip silent part while playing the song.</string>
+    <string name="skip_silence_summary">Cuts the silence at the start and end of each song and shortens gaps longer than 2 seconds. Pauses in the music are kept. Applies from the next song.</string>
+    <string name="skip_silence_threshold">Silence level</string>
+    <string name="skip_silence_threshold_summary">Anything quieter than this counts as silence. Lower keeps quiet fade-outs; higher also cuts tape hiss.</string>
     <string name="list_style">List Style</string>
     <string name="library">Library</string>
     <string name="library_desc">Manage music library scanning and indexing.</string>

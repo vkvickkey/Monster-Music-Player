@@ -35,7 +35,8 @@ object AudioSettingsReset {
             AudioPreferences.COMP_MAKEUP, AudioPreferences.CROSSFEED, AudioPreferences.MONO_OUTPUT,
             AudioPreferences.CHANNEL_SWAP, AudioPreferences.IS_STEREO_DOWNMIX_FORCED,
             // Gapless, crossfade, silence
-            AudioPreferences.GAPLESS_PLAYBACK, AudioPreferences.SKIP_SILENCE, AudioPreferences.CROSSFADE_ENABLED,
+            AudioPreferences.GAPLESS_PLAYBACK, AudioPreferences.SKIP_SILENCE, AudioPreferences.SKIP_SILENCE_THRESHOLD_DB,
+            AudioPreferences.CROSSFADE_ENABLED,
             AudioPreferences.CROSSFADE_DURATION, AudioPreferences.CROSSFADE_MANUAL_SKIP,
             AudioPreferences.CROSSFADE_MANUAL_DURATION, AudioPreferences.DECODE_BUFFER_SECONDS,
             AudioPreferences.TRACK_GAP_MS,

@@ -754,3 +754,13 @@ Built and unit-tested only. Nothing here has been tried on a phone.
 - [ ] Fresh install: every effect is off.
 - [ ] Best sound: decoder, SoX, dither and limiter set as before; the EQ and effects are not changed.
 - [ ] Audio Info lists the effects by the new names.
+
+## 53. Skip silence for music and resume on reopen (2026-12-25, code only)
+
+- [ ] Skip silence on: a song with silence at the start starts at its first sound; the silence at its end is cut.
+- [ ] A song with short pauses (a quiet bridge, a classical rest) plays them in full.
+- [ ] A song with a long hidden-track gap: the gap is shortened to about 2 seconds.
+- [ ] Seeking into a pause inside a song plays the pause, it does not jump ahead.
+- [ ] "Silence level" slider: −80 keeps quiet fade-outs; −40 also cuts tape hiss. Applies from the next song.
+- [ ] Skip silence off: nothing is cut anywhere.
+- [ ] Resume on app start on: pause, swipe the app away (service keeps running), reopen it: playback starts. Rotating the phone while paused does not start it.

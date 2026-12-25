@@ -13,6 +13,8 @@ object AudioPreferences {
     const val GAPLESS_PLAYBACK = "gapless_playback"
     const val HIRES_OUTPUT = "hires_output"
     const val SKIP_SILENCE = "skip_silence"
+    const val SKIP_SILENCE_THRESHOLD_DB = "skip_silence_threshold_db"
+    const val DEFAULT_SKIP_SILENCE_THRESHOLD_DB = -60f
     const val CROSSFADE_DURATION = "crossfade_duration"
     const val CROSSFADE_ENABLED = "crossfade_enabled"
     const val CROSSFADE_MANUAL_SKIP = "crossfade_manual_skip"
@@ -282,6 +284,14 @@ object AudioPreferences {
 
     fun isSkipSilenceEnabled(): Boolean {
         return SharedPreferences.getSharedPreferences().getBoolean(SKIP_SILENCE, false)
+    }
+
+    /** Level below which skip silence treats audio as silent, in dBFS: −80 to −40, default −60. */
+    fun getSkipSilenceThresholdDb(): Float = SharedPreferences.getSharedPreferences()
+            .getFloat(SKIP_SILENCE_THRESHOLD_DB, DEFAULT_SKIP_SILENCE_THRESHOLD_DB).coerceIn(-80f, -40f)
+
+    fun setSkipSilenceThresholdDb(db: Float) {
+        SharedPreferences.getSharedPreferences().edit { putFloat(SKIP_SILENCE_THRESHOLD_DB, db.coerceIn(-80f, -40f)) }
     }
 
     // --------------------------------------------------------------------------------------------- //

@@ -1042,6 +1042,27 @@ internal fun BasePreferenceFragment.buildEngineSection(section: String?): List<P
             }
     )
 
+    /** How quiet counts as silence for skip silence (dBFS). */
+    val skipSilenceThreshold = Preference(
+            title = R.string.skip_silence_threshold,
+            summary = R.string.skip_silence_threshold_summary,
+            icon = R.drawable.ic_skip,
+            type = PreferenceType.SLIDER,
+            valueProvider = {
+                SeekbarState(
+                        position = AudioPreferences.getSkipSilenceThresholdDb(),
+                        max = -40F,
+                        min = -80F,
+                        stepSize = 5F,
+                        default = AudioPreferences.DEFAULT_SKIP_SILENCE_THRESHOLD_DB,
+                        rightLabel = true,
+                        rightLabelProvider = { v, _, _ -> String.format(Locale.US, "%.0f dB", v) })
+            },
+            onPreferenceAction = { view, _ ->
+                AudioPreferences.setSkipSilenceThresholdDb((view as MadMaxSeekbar).getProgress())
+            }
+    )
+
     val replayGainHeader = Preference(type = PreferenceType.SUB_HEADER, title = R.string.replay_gain)
 
     /**
@@ -1351,6 +1372,7 @@ internal fun BasePreferenceFragment.buildEngineSection(section: String?): List<P
         if (section == null) preferences.add(crossfadeHeader)
         preferences.add(gaplessToggle)
         preferences.add(skipSilenceToggle)
+        preferences.add(skipSilenceThreshold)
         preferences.addAll(playbackTimingRows())
         preferences.add(crossfadeToggle)
         preferences.add(crossfadeDurationSlider)

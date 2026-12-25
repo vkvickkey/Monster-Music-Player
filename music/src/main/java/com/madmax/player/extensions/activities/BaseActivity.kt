@@ -82,6 +82,13 @@ open class BaseActivity : AppCompatActivity(), SharedPreferences.OnSharedPrefere
 
     protected var mediaController: MediaController? = null
     private var controllerFuture: ListenableFuture<MediaController>? = null
+
+    /**
+     * True from a real launch (not a rotation or other recreation) until the queue is ready, so
+     * Resume On App Start also applies when the app is reopened while the service kept a paused
+     * queue, and never on a rotation.
+     */
+    private var launchedFresh = false
     private lateinit var content: FrameLayout
 
     private var predictiveBackCallback: OnBackInvokedCallback? = null
@@ -121,6 +128,7 @@ open class BaseActivity : AppCompatActivity(), SharedPreferences.OnSharedPrefere
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        launchedFresh = savedInstanceState == null
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             presetMaterialYouDynamicColors()
@@ -251,10 +259,19 @@ open class BaseActivity : AppCompatActivity(), SharedPreferences.OnSharedPrefere
             // Re-sync MediaPlaybackManager's in-memory queue with what the service has
             val currentIndex = mediaController?.currentMediaItemIndex ?: 0
             MediaPlaybackManager.notifyCurrentPosition(currentIndex)
+            // Reopened (not rotated) while the service kept a paused queue: Resume On App Start
+            // plays it, the same as after a cold start.
+            if (launchedFresh && PlaybackPreferences.isResumeOnStartEnabled() &&
+                    mediaController?.isPlaying == false) {
+                Log.d(TAG, "Resume On App Start: playing the queue the service kept")
+                mediaController?.play()
+            }
+            launchedFresh = false
             onStateReady()
             return
         }
 
+        launchedFresh = false
         lifecycleScope.launch(Dispatchers.Default) {
             try {
                 val audioDatabase = AudioDatabase.getInstance(applicationContext)

@@ -756,8 +756,10 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
     }
 
     private fun setSilenceState() {
-        // Skip silence is always disabled for natural audio playback
-        player.skipSilenceEnabled = AudioPreferences.isSkipSilenceEnabled()
+        // Media3's own silence skipping is for speech: it shortens every pause, also inside a
+        // song. MadMax's SilenceTrimmingProcessor does skip silence for music (start, end and
+        // long gaps only), so Media3's stays off whatever the setting.
+        player.skipSilenceEnabled = false
     }
 
     /**
@@ -1066,7 +1068,7 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
      * equal-temperament formula (multiplier = 2^(n/12)) before being handed off to
      * ExoPlayer, keeping the math in one place and the stored preferences human-readable.
      *
-     * @param speed          Playback speed multiplier in [0.5 .. 2.0]. 1.0 = normal.
+     * @param speed          Playback speed multiplier in [0.5 .. 3.0] ([SpeedScale]). 1.0 = normal.
      * @param pitchSemitones Pitch offset in semitones. 0 = concert pitch, ±12 = ±1 octave.
      */
     private fun applyPlaybackParameters(speed: Float, pitchSemitones: Float) {
@@ -1602,7 +1604,7 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
             }
             AudioPreferences.SKIP_SILENCE -> {
                 setSilenceState()
-                Log.d(TAG, "Skip silence preference changed to: ${AudioPreferences.isSkipSilenceEnabled()} (Note: Skip silence is currently disabled for all modes)")
+                Log.d(TAG, "Skip silence preference changed to: ${AudioPreferences.isSkipSilenceEnabled()} (applies from the next track)")
             }
             OutputProfilePreferences.PER_OUTPUT_PROFILES,
             OutputProfilePreferences.PER_DEVICE_PROFILES -> {

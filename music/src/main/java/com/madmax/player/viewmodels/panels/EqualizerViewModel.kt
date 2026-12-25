@@ -346,7 +346,7 @@ class EqualizerViewModel(application: Application) : WrappedViewModel(applicatio
      * @property reverbSize Reverb room size in [0 .. 1].
      * @property reverbDamp Reverb high-frequency damping in [0 .. 1].
      * @property pitch Pitch offset in semitones [-12 .. +12]. 0 = no shift.
-     * @property playbackSpeed Playback speed multiplier in [0.5 .. 2.0]. 1.0 = normal.
+     * @property playbackSpeed Playback speed multiplier in [0.5 .. 3.0]. 1.0 = normal.
      * @property pitchSpeedLocked Whether the pitch and speed knobs are linked together.
      * @property isParametricMode Whether the EQ is currently in parametric mode.
      * @property peqBandsRaw Previously saved PEQ band configuration, null if never used.

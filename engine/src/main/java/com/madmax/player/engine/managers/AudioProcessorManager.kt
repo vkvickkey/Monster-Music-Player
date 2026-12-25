@@ -107,11 +107,9 @@ class AudioProcessorManager {
      */
     fun getPreMixProcessors(): Array<AudioProcessor> {
         val processors = mutableListOf<AudioProcessor>()
-        if (AudioPreferences.isSkipSilenceEnabled()) {
-            val processor = SilenceTrimmingProcessor()
-            processor.setThreshold(silenceTrimmingProcessor.getThreshold())
-            processors.add(processor)
-        }
+        // Always in the chain; it is active only while skip silence is on (checked per track),
+        // so turning it on applies from the next track without rebuilding the players.
+        processors.add(SilenceTrimmingProcessor())
         return processors.toTypedArray()
     }
 
