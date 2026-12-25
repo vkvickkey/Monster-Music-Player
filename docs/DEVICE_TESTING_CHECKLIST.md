@@ -548,9 +548,24 @@ With Skin = Proxima-inspired, Settings › Appearance shows nine options under S
 ## 41. Float from decoder to output on Oboe / OpenSL ES / AAudio, SoX to the phone's rate (2026-12-25)
 
 - [ ] Output = Oboe, OpenSL ES or AAudio, a 24-bit FLAC playing: Audio Info › DSP reads "PCM 32-bit float" (was "PCM 16-bit").
-- [ ] Output = AudioTrack with Hi-Res off: DSP still reads 16-bit and EQ/effects still work (unchanged path).
+- [ ] Output = AudioTrack with Hi-Res off: EQ/effects still work. (Superseded by section 42: DSP now reads float here too.)
 - [ ] After this update, on Bluetooth buds or the speaker: Audio Info › Resampler shows SoX converting 44.1 kHz → 48 kHz (the phone's rate), not "No resampling"; Fidelity no longer lists "System mixer resamples".
 - [ ] Wired headphones / USB DAC still follow each track's rate.
 - [ ] Switching between AudioTrack, AAudio, Oboe and OpenSL ES while playing: sound continues on each, no silence or noise; OpenSL ES shows "OpenSL ES" in Audio Info › Output.
 - [ ] Underruns in Audio Info › Output stay at 0 over a few songs on Oboe and OpenSL ES (no crackle).
-- [ ] Known gap, not fixed yet: tempo (speed) changes the sound only on AudioTrack output.
+- [ ] Tempo (speed) on every output: see section 42 (was a known gap here).
+
+## 42. One processing chain on every output, speed everywhere, no re-processing (2026-12-25)
+
+Built and unit-tested only. Nothing here has been tried on a phone.
+
+- [ ] Output = AudioTrack, Hi-Res **off**: EQ, bass/treble, FxSound effects and DVC all change the sound; Audio Info › DSP reads "PCM 32-bit float" (it read 16-bit before).
+- [ ] Output = AudioTrack, Hi-Res **on**: the same settings now change the sound too (before, Hi-Res skipped all of them).
+- [ ] Speed 0.5×, 1.5× and 2× on AudioTrack, AAudio, Oboe, OpenSL ES and USB: tempo changes on every one, pitch stays; the seek bar and lyrics stay in step; back to 1× sounds exactly as before.
+- [ ] Vocal remover and "force stereo downmix" (a 5.1 file) work on AAudio, Oboe and USB, not only AudioTrack.
+- [ ] Oboe / AAudio with a small buffer (40–80 ms) under load: no clicks or repeated fragments (the rest of a partly written block is no longer processed twice).
+- [ ] USB DAC: a long play shows no skips; unplugging the DAC while playing does not freeze the app (audio is dropped after half a second).
+- [ ] Crossfade between two loud tracks: no harsh clipping at the overlap (peak guard); quiet passages sound unchanged.
+- [ ] Visualizer moves on every output.
+- [ ] Bit-perfect on (where the phone supports it) with Hi-Res off: Audio Info still says bit-perfect, sound unchanged; speed is not applied in this mode (known).
+- [ ] Pause / play / seek fades still smooth on every output.

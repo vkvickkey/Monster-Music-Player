@@ -60,7 +60,7 @@ object PlaybackVolumeManager {
         .setMaxVolume(100)
         .build()
 
-    /** Inserted by [AudioProcessorManager.getPostMixProcessors] right before the native DSP. */
+    /** Run by MadMaxAudioSink's post-mix chain on every route, right before the native DSP. */
     val processor = VolumeFadeProcessor()
 
     private val mainHandler = Handler(Looper.getMainLooper())

@@ -10,7 +10,30 @@ Status words:
 - **MISSING**: not there.
 - **MISLEADING**: a setting or label exists, but the engine does something else.
 
-## The real pipeline today
+## The pipeline after Batch A (built and unit-tested 2026-12-25, not device-tested)
+
+```
+File → Extractor → Decoder (FFmpeg first, or Android MediaCodec)
+     → VirtualAudioSink (one per player; byte-swap, any PCM → float)
+     → SharedAudioMixer: channel matrix (also the forced surround → stereo downmix)
+                          → resampler (Built-in / SoX / SWR) × (ReplayGain × software volume)
+                          → crossfade gains → sum → float (16-bit only for an engaged bit-perfect stream; no soft clip)
+     → MadMaxAudioSink.runChain, the same on every route, once per block:
+         vocal remover → DVC / fades / ducking → native DSP → Night Mode → peak guard (above −0.18 dBFS only)
+         → visualizer → speed and pitch (Media3 Sonic, float)
+       The processed block is kept until the output has taken all of it (no re-processing on a retry).
+     → AudioTrack (float, no Media3 processors) | AAudio / Oboe / OpenSL ES | USB driver (+ software volume,
+       DSD remaster; waits when the ring buffer is full, drops only after 500 ms of no progress)
+Bit-perfect integer stream on AudioTrack: passed through untouched. DoP: no gain, effects or speed.
+```
+
+Not changed by Batch A, still open: Night Mode runs after the DSP's limiter (its overs are now caught by the
+peak guard, not by the limiter) → Batch E. DVC and fades still apply in bit-perfect → Batch D. No route
+dithers now (every route takes float; the Dither row is no longer listed as active) → Batch F. Speed is not
+applied to a bit-perfect stream or DoP. The service's unused renderers factory still builds an old-style
+chain; no player uses it.
+
+## The pipeline before Batch A (as audited)
 
 ```
 File → Extractor → Decoder (FFmpeg first, or Android MediaCodec)
@@ -70,7 +93,7 @@ Native DSP order: preamp → EQ (graphic or parametric) → bass shelf → trebl
 | Batch | Contents | Defects |
 |---|---|---|
 | **A (part 1, built 2026-12-25)** | Float from decoder to output on AAudio/Oboe/OpenSL ES. Speaker and Bluetooth fixed to the phone's own mixer rate, so MadMax resamples instead of Android. Oboe's own converter at High quality. | Part of 1 |
-| **A (part 2)** | One float post-mix chain in MadMaxAudioSink for **every** route, AudioTrack included, which then always takes float: DVC/fades → DSP → compressor before the limiter → visualizer → speed (Sonic). Process each block once and keep it until the output accepts all of it. Remove the mixer's 16-bit soft clip. USB backpressure. | 1, 2, 3, 6 |
+| **A (part 2, built 2026-12-25)** | One float post-mix chain in MadMaxAudioSink for **every** route, AudioTrack included, which then always takes float: DVC/fades → DSP → compressor before the limiter → visualizer → speed (Sonic). Process each block once and keep it until the output accepts all of it. Remove the mixer's 16-bit soft clip. USB backpressure. | 1, 2, 3, 6 |
 | B | Resampler fallback reported truthfully. Distinct SoX quality steps plus a phase setting. Keep the filter tail on rate change. Flush at end of stream. Build coefficient tables off the audio thread. Offer only rates the device supports. Read back the real stream rate. | 7, 8 |
 | C | DVC per output, auto headroom, no jump on enable, restore every device's volume. ReplayGain known before the first sample, with a ramped gapless change. Clip guard without a peak tag. | 5 |
 | D | True bit-perfect: bypass DVC, fades, headroom and software volume, or refuse with a reason. USB rate verification, async feedback, release on pause, UAC2 rate ranges. | 4 |

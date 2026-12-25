@@ -537,11 +537,12 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
         Log.i(TAG, "LoadControl configured for ${if (hiresEnabled) "Hi-Res" else "Standard"} mode")
 
         // Build new player manager instance
+        // The AudioTrack gets float and no processors: MadMaxAudioSink runs the whole post-mix
+        // chain (DVC, DSP, effects, speed) itself, the same as on every other output.
         val defaultAudioSink = DefaultAudioSink.Builder(this)
-            .setEnableFloatOutput(hiresEnabled)
+            .setEnableFloatOutput(true)
             .setAudioCapabilities(AudioCapabilities.getCapabilities(this))
-            // Apply Post-Mix Processors here so AudioTrack gets EQ/Visualizer if it falls back
-            .setAudioProcessors(audioProcessorManager.getPostMixProcessors(AudioPreferences.isStereoDownmixForced()))
+            .setAudioProcessors(emptyArray())
             .build()
         // One fixed session for the real AudioTrack, so system effects can find MadMax's audio.
         defaultAudioSink.setAudioSessionId(effectsSessionId)
@@ -551,7 +552,8 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 context = this,
                 nativeDsp = audioProcessorManager.nativeDspProcessor,
                 visualizer = audioProcessorManager.visualizerProcessor,
-                compressor = audioProcessorManager.nightModeProcessor
+                compressor = audioProcessorManager.nightModeProcessor,
+                karaoke = audioProcessorManager.karaokeProcessor
         ), outputPolicy = createOutputPolicy())
 
         playerManager = CrossfadePlayerManager(this, sharedMixer, audioProcessorManager, extensionMode, loadControl)
@@ -873,10 +875,12 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 .build()
         }
 
+        // The AudioTrack gets float and no processors: MadMaxAudioSink runs the whole post-mix
+        // chain (DVC, DSP, effects, speed) itself, the same as on every other output.
         val defaultAudioSink = DefaultAudioSink.Builder(this)
-            .setEnableFloatOutput(hiresEnabled)
+            .setEnableFloatOutput(true)
             .setAudioCapabilities(AudioCapabilities.getCapabilities(this))
-            .setAudioProcessors(audioProcessorManager.getPostMixProcessors(AudioPreferences.isStereoDownmixForced()))
+            .setAudioProcessors(emptyArray())
             .build()
         // One fixed session for the real AudioTrack, so system effects can find MadMax's audio.
         defaultAudioSink.setAudioSessionId(effectsSessionId)
@@ -886,7 +890,8 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 context = this,
                 nativeDsp = audioProcessorManager.nativeDspProcessor,
                 visualizer = audioProcessorManager.visualizerProcessor,
-                compressor = audioProcessorManager.nightModeProcessor
+                compressor = audioProcessorManager.nightModeProcessor,
+                karaoke = audioProcessorManager.karaokeProcessor
         ), outputPolicy = createOutputPolicy())
 
         playerManager = CrossfadePlayerManager(this, sharedMixer, audioProcessorManager, extensionMode, loadControl)

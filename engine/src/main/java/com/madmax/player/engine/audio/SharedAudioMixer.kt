@@ -12,7 +12,6 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.util.UnstableApi
 import com.madmax.player.engine.audio.SharedAudioMixer.Companion.BLOCK_FRAMES
-import com.madmax.player.engine.audio.SharedAudioMixer.Companion.CLIP_KNEE
 import com.madmax.player.engine.output.OutputPolicy
 import com.madmax.player.engine.output.PcmQuantizer
 import com.madmax.player.engine.usb.UsbDacManager
@@ -22,13 +21,10 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.roundToInt
 import kotlin.math.sin
-import kotlin.math.tanh
 
 /**
  * Pulls decoded audio from the [VirtualAudioSink] of each ExoPlayer, brings every source to a
@@ -63,7 +59,8 @@ class SharedAudioMixer(
 
     /** Float from decoder to output right now; see [MixerFormat]. Read at each hardware configure. */
     val wantsFloat: Boolean
-        get() = MixerFormat.wantsFloat(floatOutput, UsbDacManager.isActive, AudioPreferences.isDirectOutputSelected())
+        get() = MixerFormat.wantsFloat(floatOutput, UsbDacManager.isActive,
+                AudioPreferences.isDirectOutputSelected(), AudioPreferences.isBitPerfectEnabled())
 
     var sinkA: VirtualAudioSink? = null
     var sinkB: VirtualAudioSink? = null
@@ -108,6 +105,8 @@ class SharedAudioMixer(
     /** Whether the hardware is open with float samples (otherwise 16-bit). */
     private var writeFloat = floatOutput
     private var cfgFloat = floatOutput
+    /** What the open hardware really gets: float unless bit-perfect is actually engaged. */
+    private var cfgWriteFloat = floatOutput
 
     /** Presentation time at which the current hardware configuration started. */
     private var timelineBaseUs = 0L
@@ -450,7 +449,7 @@ class SharedAudioMixer(
             val format = primary.sink.peekFormat()
             val formatRate = (format shr 8).toInt()
             val formatChannels = (format and 0xFF).toInt()
-            if (format < 0 || !configureHardware(hardwareRateFor(formatRate), formatChannels)) {
+            if (format < 0 || !configureHardware(hardwareRateFor(formatRate), hardwareChannelsFor(formatChannels))) {
                 return STARVED_MS
             }
         }
@@ -517,6 +516,14 @@ class SharedAudioMixer(
         }
     }
 
+    /**
+     * The output channel count for a source with [channels]. With "force stereo downmix" on, a
+     * surround track is mixed down to stereo here, by the mixer's ITU matrix, so every output
+     * route gets it (it used to be a Media3 processor that only the AudioTrack route ran).
+     */
+    private fun hardwareChannelsFor(channels: Int): Int =
+            MixerFormat.outputChannels(channels, AudioPreferences.isStereoDownmixForced())
+
     private fun configureHardware(rate: Int, channels: Int): Boolean {
         if (rate <= 0 || channels <= 0) return false
         val policyChanged = outputPolicy?.needsReconfigure() == true
@@ -532,9 +539,12 @@ class SharedAudioMixer(
                 Log.e(TAG, "Output policy configure failed", e)
                 false
             }
+            // Integer only for a bit-perfect stream that really opened. When bit-perfect was
+            // asked for but the output refused it, MadMax's DSP runs again, and it works on float.
+            val writeAsFloat = wantFloat || !bitPerfect
             val format = Format.Builder()
                 .setSampleMimeType(MimeTypes.AUDIO_RAW)
-                .setPcmEncoding(if (wantFloat) C.ENCODING_PCM_FLOAT else C.ENCODING_PCM_16BIT)
+                .setPcmEncoding(if (writeAsFloat) C.ENCODING_PCM_FLOAT else C.ENCODING_PCM_16BIT)
                 .setSampleRate(rate)
                 .setChannelCount(channels)
                 .build()
@@ -555,12 +565,13 @@ class SharedAudioMixer(
             cfgRate = rate
             cfgChannels = channels
             cfgFloat = wantFloat
+            cfgWriteFloat = writeAsFloat
             hardwareSampleRate = rate
-            Log.i(TAG, "Hardware configured: ${rate}Hz, ${channels}ch, ${if (wantFloat) "float" else "16-bit"}" +
+            Log.i(TAG, "Hardware configured: ${rate}Hz, ${channels}ch, ${if (writeAsFloat) "float" else "16-bit"}" +
                     if (bitPerfect) ", bit-perfect" else "")
         }
 
-        writeFloat = cfgFloat
+        writeFloat = cfgWriteFloat
         outRate = rate
         outChannels = channels
         if (mixBuf.size < BLOCK_FRAMES * channels) mixBuf = FloatArray(BLOCK_FRAMES * channels)
@@ -579,7 +590,7 @@ class SharedAudioMixer(
             if (s.block.generation != s.seenGeneration) {
                 // A flush landed between the cycle start and this read.
                 syncFlush(s, s.block.generation)
-                if (!hwConfigured && !configureHardware(hardwareRateFor(s.block.sampleRate), s.block.channels)) return
+                if (!hwConfigured && !configureHardware(hardwareRateFor(s.block.sampleRate), hardwareChannelsFor(s.block.channels))) return
             }
             if (wantsRateSwitch(s)) {
                 beginRateSwitch(s)
@@ -605,9 +616,9 @@ class SharedAudioMixer(
         if (!AudioPreferences.isGaplessRateSwitchEnabled() && !s.block.dop) return false
         if (sources.any { it !== s && it.sink.isActive && (it.readyFrames > 0 || it.sink.hasQueuedData()) }) return false
         val rate = hardwareRateFor(s.block.sampleRate)
-        if (rate <= 0 || (rate == cfgRate && s.block.channels == cfgChannels)) return false
+        if (rate <= 0 || (rate == cfgRate && hardwareChannelsFor(s.block.channels) == cfgChannels)) return false
         rateSwitchRate = rate
-        rateSwitchChannels = s.block.channels
+        rateSwitchChannels = hardwareChannelsFor(s.block.channels)
         return true
     }
 
@@ -748,34 +759,19 @@ class SharedAudioMixer(
     /** True while DoP blocks are being silenced, so the log says it once. */
     private var dopMuted = false
 
-    /**
-     * Transparent up to [CLIP_KNEE], then a tanh roll-off that approaches full scale. It has no
-     * gain change below the knee, so a lone source plays identically before and after a crossfade
-     * while a loud overlap of two sources is still kept in range.
-     */
-    private fun softClip(x: Float): Float {
-        val a = abs(x)
-        if (a <= CLIP_KNEE) return x
-        val shaped = CLIP_KNEE + CLIP_HEADROOM * tanh((a - CLIP_KNEE) / CLIP_HEADROOM)
-        return if (x < 0f) -shaped else shaped
-    }
-
     private fun writeOutput(frames: Int, channels: Int) {
         val samples = frames * channels
         outBuf.clear()
         if (writeFloat) {
             for (i in 0 until samples) outBuf.putFloat(i * 4, mixBuf[i])
             outBuf.limit(samples * 4)
-        } else if (bitPerfect) {
-            // No soft clip: a 16-bit source converted to float and back must come out unchanged.
+        } else {
+            // Only a bit-perfect stream gets integers (see configureHardware). No soft clip and
+            // no dither: a 16-bit source converted to float and back must come out unchanged.
+            // Float output is not clipped here at all; the DSP's limiter after the mix catches
+            // peaks, such as a loud crossfade overlap.
             for (i in 0 until samples) {
                 outBuf.putShort(i * 2, PcmQuantizer.toInt16(mixBuf[i]).toShort())
-            }
-            outBuf.limit(samples * 2)
-        } else {
-            for (i in 0 until samples) {
-                val v = (softClip(mixBuf[i]) * 32768f).roundToInt().coerceIn(-32768, 32767)
-                outBuf.putShort(i * 2, v.toShort())
             }
             outBuf.limit(samples * 2)
         }
@@ -1051,7 +1047,5 @@ class SharedAudioMixer(
         private const val DRAIN_POLL_MS = 5L
         private const val MAX_DRAIN_MS = 750L
         private const val DRAIN_MARGIN_US = 10_000L
-        private const val CLIP_KNEE = 0.85f
-        private const val CLIP_HEADROOM = 1f - CLIP_KNEE
     }
 }

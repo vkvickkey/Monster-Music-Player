@@ -27,6 +27,7 @@ import com.madmax.player.engine.dsd.DopRoute
 import com.madmax.player.engine.dsd.DsdRemaster
 import com.madmax.player.engine.processors.AAudioOutputProcessor
 import com.madmax.player.engine.processors.NativeDspAudioProcessor
+import com.madmax.player.engine.processors.KaraokeProcessor
 import com.madmax.player.engine.processors.NightModeProcessor
 import com.madmax.player.engine.processors.OboeOutputProcessor
 import com.madmax.player.engine.processors.VisualizerProcessor
@@ -35,6 +36,7 @@ import com.madmax.player.engine.usb.UsbDacManager
 import com.madmax.player.engine.utils.PcmUtils
 import com.madmax.player.preferences.AudioPreferences
 import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -83,8 +85,10 @@ class MadMaxAudioSink(
         private val context: Context,
         private val nativeDsp: NativeDspAudioProcessor,
         private val visualizer: VisualizerProcessor,
-        /** The compressor; the direct outputs run it here because they skip Media3's chain. */
-        private val compressor: NightModeProcessor? = null
+        /** The Night Mode compressor, run in this sink's chain on every route. */
+        private val compressor: NightModeProcessor? = null,
+        /** Vocal remover, run in this sink's chain on every route. */
+        private val karaoke: KaraokeProcessor? = null
 ) : AudioSink {
 
     // -----------------------------------------------------------------------------------------
@@ -161,19 +165,83 @@ class MadMaxAudioSink(
     // -----------------------------------------------------------------------------------------
 
     /**
-     * Wraps [DefaultAudioSink] so it fits the [InternalSink] contract.
-     * All calls forward straight through, letting the AudioProcessor chain
-     * handle DSP the normal ExoPlayer way.
+     * The AudioTrack route. It used to leave the DSP to Media3's processor chain, but Media3 skips
+     * that chain whenever it outputs float, so with Hi-Res on the EQ, effects, DVC and speed did
+     * nothing, and with Hi-Res off everything was cut to 16-bit first. Now the AudioTrack gets
+     * float, and this sink runs the same chain as every other route ([runChain]) before it.
+     *
+     * The one exception is a bit-perfect integer stream, which is passed on untouched.
      */
     private inner class DefaultSinkWrapper : InternalSink {
         override val isReady = true
-        override fun configure(inputFormat: Format, specifiedBufferSize: Int, outputChannels: IntArray?) = defaultSink.configure(inputFormat, specifiedBufferSize, outputChannels)
-        override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int) = defaultSink.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
+
+        private val block = ProcessedBlock()
+        private var out: ByteBuffer = ByteBuffer.allocateDirect(0).order(ByteOrder.nativeOrder())
+        private var outPtsUs = 0L
+        private var passthrough = false
+        private var channels = 2
+        private var rate = 48_000
+
+        /**
+         * Output-time stamps. At a speed other than 1 the mixer's media-time stamps advance
+         * faster or slower than the samples written, which AudioTrack's sink would take for gaps.
+         */
+        private var basePtsUs = Long.MIN_VALUE
+        private var outFrames = 0L
+
+        override fun configure(inputFormat: Format, specifiedBufferSize: Int, outputChannels: IntArray?) {
+            passthrough = inputFormat.pcmEncoding != C.ENCODING_PCM_FLOAT && nativeDsp.isBypassedForBitPerfect
+            channels = inputFormat.channelCount.coerceAtLeast(1)
+            rate = inputFormat.sampleRate.coerceAtLeast(1)
+            resetStream()
+            val format = if (passthrough) inputFormat
+                    else inputFormat.buildUpon().setPcmEncoding(C.ENCODING_PCM_FLOAT).build()
+            defaultSink.configure(format, specifiedBufferSize, outputChannels)
+        }
+
+        override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
+            if (passthrough) return defaultSink.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
+
+            if (!block.isFor(presentationTimeUs)) {
+                val n = toChainInput(buffer)
+                if (n > 0) runChain(n, channels, rate, block, presentationTimeUs, isDop = false)
+                if (block.isEmpty) {
+                    // Nothing to play yet (speed still filling up).
+                    buffer.position(buffer.limit())
+                    return true
+                }
+                val bytes = block.remaining * 4
+                if (out.capacity() < bytes) out = ByteBuffer.allocateDirect(bytes).order(ByteOrder.nativeOrder())
+                out.clear()
+                out.asFloatBuffer().put(block.data, block.start, block.remaining)
+                out.limit(bytes)
+                if (basePtsUs == Long.MIN_VALUE) basePtsUs = presentationTimeUs
+                outPtsUs = basePtsUs + outFrames * 1_000_000L / rate
+                outFrames += block.remaining / channels
+            }
+            // AudioTrack's sink keeps a partly written buffer and wants the same one again.
+            val done = defaultSink.handleBuffer(out, outPtsUs, encodedAccessUnitCount)
+            if (done) {
+                block.clear()
+                buffer.position(buffer.limit())
+            }
+            return done
+        }
+
+        private fun resetStream() {
+            block.clear()
+            basePtsUs = Long.MIN_VALUE
+            outFrames = 0L
+        }
+
         override fun getCurrentPositionUs(sourceEnded: Boolean): Long = defaultSink.getCurrentPositionUs(sourceEnded)
         override fun hasPendingData(): Boolean = defaultSink.hasPendingData()
         override fun play() = defaultSink.play()
         override fun pause() = defaultSink.pause()
-        override fun flush() = defaultSink.flush()
+        override fun flush() {
+            resetStream()
+            defaultSink.flush()
+        }
         override fun release() = defaultSink.release()
         override fun setVolume(volume: Float) = defaultSink.setVolume(volume)
         override fun muteImmediately() {
@@ -215,6 +283,9 @@ class MadMaxAudioSink(
         @Volatile
         private var immediateMuteRequested = false
 
+        /** This route's processed block, kept until the stream has taken all of it. */
+        private val block = ProcessedBlock()
+
         override fun configure(inputFormat: Format, specifiedBufferSize: Int, outputChannels: IntArray?) {}
 
         override fun hasPendingData(): Boolean {
@@ -253,32 +324,23 @@ class MadMaxAudioSink(
                 audioSinkListener?.onPositionAdvancing(System.currentTimeMillis() + latencyMs)
             }
 
-            val snapshot = buffer.slice().order(buffer.order())
-            val sampleCount = snapshotToFloat(snapshot, currentEncoding)
-            if (sampleCount > 0) {
-                PlaybackVolumeManager.processor.processInPlace(floatScratchBuffer, sampleCount, channelCount, currentSampleRate)
-                nativeDsp.processInPlace(floatScratchBuffer, sampleCount, channelCount)
-                if (!nativeDsp.isBypassedForBitPerfect) {
-                    compressor?.processFloatInPlace(floatScratchBuffer, sampleCount, channelCount, currentSampleRate)
-                }
-                visualizer.feedFloat(floatScratchBuffer, sampleCount, channelCount)
-                val samplesWritten = stream.write(floatScratchBuffer, sampleCount)
-
-                // The native write blocks for a short window (tens of milliseconds) waiting
-                // for hardware buffer room, which is what keeps playback gap-free without
-                // needing a separate writer thread. It only returns fewer samples than asked
-                // when that window expires with the hardware still full — in which case we
-                // advance past what was accepted and ask ExoPlayer to retry the remainder.
-                //
-                // pause() itself does not wait on this: see [muteImmediately], which is
-                // called straight from the app thread the instant pause is requested, so the
-                // hardware goes silent immediately even if this write is mid-flight.
-                if (!isPaused && samplesWritten < sampleCount) {
-                    val accepted = samplesWritten.coerceAtLeast(0)
-                    val bytesPerSample = PcmUtils.bytesPerSample(currentEncoding)
-                    buffer.position(buffer.position() + accepted * bytesPerSample)
-                    return false
-                }
+            // The chain runs once per block. When the output takes only part of it (its buffer
+            // is full), the rest is kept and written on the mixer's retry, never processed again.
+            if (!block.isFor(presentationTimeUs)) {
+                val n = toChainInput(buffer)
+                if (n > 0) runChain(n, channelCount, currentSampleRate, block, presentationTimeUs, isDop = false)
+            }
+            // The native write blocks for a short window (tens of milliseconds) waiting for
+            // hardware buffer room, which keeps playback gap-free without a writer thread. It
+            // returns fewer samples than asked only when that window expires with the hardware
+            // still full; the mixer then offers the same block again.
+            //
+            // pause() itself does not wait on this: see [muteImmediately], called straight from
+            // the app thread the instant pause is requested.
+            if (!block.isEmpty) {
+                block.compact()
+                block.consume(stream.write(block.data, block.remaining))
+                if (!block.isEmpty) return false
             }
             buffer.position(buffer.limit())
             return true
@@ -326,6 +388,7 @@ class MadMaxAudioSink(
 
         override fun flush() {
             stream.stop()
+            block.clear()
             isFirstBuffer = true
             accumulatedPlayedUs = 0L
             isClockRunning = false
@@ -377,6 +440,9 @@ class MadMaxAudioSink(
         @Volatile
         private var immediateMuteRequested = false
 
+        /** This route's processed block, kept until the stream has taken all of it. */
+        private val block = ProcessedBlock()
+
         override fun configure(inputFormat: Format, specifiedBufferSize: Int, outputChannels: IntArray?) {}
 
         override fun hasPendingData(): Boolean = !isFirstBuffer
@@ -411,32 +477,23 @@ class MadMaxAudioSink(
                 audioSinkListener?.onPositionAdvancing(System.currentTimeMillis() + latencyMs)
             }
 
-            val snapshot = buffer.slice().order(buffer.order())
-            val sampleCount = snapshotToFloat(snapshot, currentEncoding)
-            if (sampleCount > 0) {
-                PlaybackVolumeManager.processor.processInPlace(floatScratchBuffer, sampleCount, channelCount, currentSampleRate)
-                nativeDsp.processInPlace(floatScratchBuffer, sampleCount, channelCount)
-                if (!nativeDsp.isBypassedForBitPerfect) {
-                    compressor?.processFloatInPlace(floatScratchBuffer, sampleCount, channelCount, currentSampleRate)
-                }
-                visualizer.feedFloat(floatScratchBuffer, sampleCount, channelCount)
-                val samplesWritten = stream.write(floatScratchBuffer, sampleCount)
-
-                // The native write blocks for a short window waiting for hardware buffer
-                // room, which is what keeps playback gap-free. It only returns fewer samples
-                // than asked when that window expires with the hardware still full — in
-                // which case we advance past what was accepted and ask ExoPlayer to retry
-                // the remainder.
-                //
-                // pause() itself does not wait on this: see [muteImmediately], called
-                // straight from the app thread the instant pause is requested, so the
-                // hardware goes silent immediately even if this write is mid-flight.
-                if (!isPaused && samplesWritten < sampleCount) {
-                    val accepted = samplesWritten.coerceAtLeast(0)
-                    val bytesPerSample = PcmUtils.bytesPerSample(currentEncoding)
-                    buffer.position(buffer.position() + accepted * bytesPerSample)
-                    return false
-                }
+            // The chain runs once per block. When the output takes only part of it (its buffer
+            // is full), the rest is kept and written on the mixer's retry, never processed again.
+            if (!block.isFor(presentationTimeUs)) {
+                val n = toChainInput(buffer)
+                if (n > 0) runChain(n, channelCount, currentSampleRate, block, presentationTimeUs, isDop = false)
+            }
+            // The native write blocks for a short window (tens of milliseconds) waiting for
+            // hardware buffer room, which keeps playback gap-free without a writer thread. It
+            // returns fewer samples than asked only when that window expires with the hardware
+            // still full; the mixer then offers the same block again.
+            //
+            // pause() itself does not wait on this: see [muteImmediately], called straight from
+            // the app thread the instant pause is requested.
+            if (!block.isEmpty) {
+                block.compact()
+                block.consume(stream.write(block.data, block.remaining))
+                if (!block.isEmpty) return false
             }
             buffer.position(buffer.limit())
             return true
@@ -484,6 +541,7 @@ class MadMaxAudioSink(
 
         override fun flush() {
             stream.stop()
+            block.clear()
             isFirstBuffer = true
             accumulatedPlayedUs = 0L
             isClockRunning = false
@@ -542,6 +600,12 @@ class MadMaxAudioSink(
         /** Send warm-up silence before the next audio (the stream was just started). */
         private var needsWarmup = true
 
+        /** This route's processed block, kept until the ring buffer has taken all of it. */
+        private val block = ProcessedBlock()
+
+        /** When the ring buffer last refused everything; 0 while it is taking audio. */
+        private var stallSinceMs = 0L
+
         override fun configure(inputFormat: Format, specifiedBufferSize: Int, outputChannels: IntArray?) {}
 
         override fun hasPendingData(): Boolean = !isFirstBuffer
@@ -566,42 +630,56 @@ class MadMaxAudioSink(
                 audioSinkListener?.onPositionAdvancing(System.currentTimeMillis() + 50)
             }
 
-            val snapshot = buffer.slice().order(buffer.order())
-            val sampleCount = snapshotToFloat(snapshot, currentEncoding)
-            if (sampleCount > 0) {
-                // DVC / fades / ducking; never on DoP, where any gain change turns DSD into noise.
-                val frames = sampleCount / channelCount
-                val isDop = frames >= DopDetector.MIN_FRAMES && DopDetector.isDop(floatScratchBuffer, 0, frames, channelCount)
-                if (!isDop) {
-                    PlaybackVolumeManager.processor.processInPlace(floatScratchBuffer, sampleCount, channelCount, sampleRate)
+            // The chain and the USB-only steps run once per block (DSD remastering keeps state, so
+            // running it twice over a retried block would corrupt the DoP stream).
+            if (!block.isFor(presentationTimeUs)) {
+                val n = toChainInput(buffer)
+                if (n > 0) {
+                    // DVC, fades and effects never touch DoP: any change turns DSD into noise.
+                    val frames = n / channelCount
+                    val isDop = frames >= DopDetector.MIN_FRAMES && DopDetector.isDop(chainInput, 0, frames, channelCount)
+                    runChain(n, channelCount, sampleRate, block, presentationTimeUs, isDop)
+                    val m = block.remaining
+                    // USB volume in software mode (the DAC stays at 0 dB); never on DoP.
+                    val usbGain = driver.softwareVolumeGain
+                    if (!isDop && usbGain < 1f) {
+                        val d = block.data
+                        for (i in 0 until m) d[i] *= usbGain
+                    }
+                    remasterIfWanted(block.data, m)
+                    if (needsWarmup) {
+                        needsWarmup = false
+                        driver.pushWarmupSilence(sampleRate, channelCount)
+                    }
                 }
-                nativeDsp.processInPlace(floatScratchBuffer, sampleCount, channelCount)
-                if (!isDop && !nativeDsp.isBypassedForBitPerfect) {
-                    compressor?.processFloatInPlace(floatScratchBuffer, sampleCount, channelCount, sampleRate)
-                }
-                visualizer.feedFloat(floatScratchBuffer, sampleCount, channelCount)
-                // USB volume in software mode (the DAC stays at 0 dB); never on DoP.
-                val usbGain = driver.softwareVolumeGain
-                if (!isDop && usbGain < 1f) {
-                    for (i in 0 until sampleCount) floatScratchBuffer[i] *= usbGain
-                }
-                remasterIfWanted(sampleCount)
-                if (needsWarmup) {
-                    needsWarmup = false
-                    driver.pushWarmupSilence(sampleRate, channelCount)
-                }
-                driver.nativePushPcm(floatScratchBuffer, 0, sampleCount)
             }
+            // Backpressure: the ring buffer takes what fits. Whatever did not fit stays here and
+            // the mixer offers it again a few milliseconds later, so nothing is dropped when the
+            // DAC's buffer is full (it used to be thrown away, heard as a skip).
+            if (!block.isEmpty) {
+                val pushed = driver.nativePushPcm(block.data, block.start, block.remaining)
+                block.consume(pushed)
+                if (!block.isEmpty) {
+                    val now = android.os.SystemClock.uptimeMillis()
+                    if (pushed > 0 || stallSinceMs == 0L) stallSinceMs = now
+                    // The stream is not running (DAC unplugged or restarting): drop instead of
+                    // stalling playback for good.
+                    if (now - stallSinceMs < USB_STALL_DROP_MS) return false
+                    Log.w(TAG, "USB stream took nothing for ${USB_STALL_DROP_MS} ms, dropping ${block.remaining} samples")
+                    block.clear()
+                }
+            }
+            stallSinceMs = 0L
             buffer.position(buffer.limit())
             return true
         }
 
         /**
-         * DSD remastering: the processed PCM in [floatScratchBuffer] becomes DoP in place, last of
-         * all so EQ and effects still apply. Blocks that are DoP already (a DSD file sent as DoP)
-         * pass through untouched.
+         * DSD remastering: the processed PCM in [samples] becomes DoP in place, last of all so EQ
+         * and effects still apply. Blocks that are DoP already (a DSD file sent as DoP) pass
+         * through untouched.
          */
-        private fun remasterIfWanted(sampleCount: Int) {
+        private fun remasterIfWanted(samples: FloatArray, sampleCount: Int) {
             val frames = sampleCount / channelCount
             val wanted = DopRoute.shouldRemaster(context, sampleRate, channelCount)
             if (wanted != remastering) {
@@ -611,11 +689,11 @@ class MadMaxAudioSink(
             }
             if (!wanted || frames <= 0) return
             if (frames >= DopDetector.MIN_FRAMES) {
-                lastBlockWasDop = DopDetector.isDop(floatScratchBuffer, 0, frames, channelCount)
+                lastBlockWasDop = DopDetector.isDop(samples, 0, frames, channelCount)
             }
             if (lastBlockWasDop) return
             val r = remaster ?: DsdRemaster(channelCount).also { remaster = it }
-            r.process(floatScratchBuffer, frames, floatScratchBuffer)
+            r.process(samples, frames, samples)
         }
 
         private fun startClock() {
@@ -664,6 +742,8 @@ class MadMaxAudioSink(
             // on every seek; flushing plays silence seamlessly until fresh audio arrives.
             driver.flushRingBuffer()
             remaster?.reset()
+            block.clear()
+            stallSinceMs = 0L
             isFirstBuffer = true
             accumulatedPlayedUs = 0L
             isClockRunning = false
@@ -827,11 +907,15 @@ class MadMaxAudioSink(
     private var currentStreamSafeBufferMode: Boolean = false
 
     /**
-     * Pre-allocated float buffer reused across every [handleBuffer] call to avoid
-     * creating garbage that could trigger GC pauses at exactly the wrong time.
-     * It grows only when an incoming frame needs more capacity than before.
+     * The block being processed, as float. Sized exactly to the block (the native DSP works on an
+     * exact-length array without copying); the mixer's blocks have a fixed size, so this is only
+     * reallocated when the format changes.
      */
-    private var floatScratchBuffer: FloatArray = FloatArray(0)
+    private var chainInput: FloatArray = FloatArray(0)
+
+    /** Playback speed and pitch, applied in [runChain] for every route. */
+    private val speedStage = SpeedStage()
+    private var playbackParams = PlaybackParameters.DEFAULT
 
     /**
      * Set to true by [audioDeviceCallback] when a Bluetooth device is added or removed.
@@ -971,6 +1055,12 @@ class MadMaxAudioSink(
         val audioFormat = AudioProcessor.AudioFormat(sr, ch, currentEncoding)
         nativeDsp.configure(audioFormat)
         nativeDsp.flush()
+        // The visualizer is fed by [runChain] on every route; give it the real rate for its bands.
+        try {
+            visualizer.configure(AudioProcessor.AudioFormat(sr, ch, C.ENCODING_PCM_FLOAT))
+        } catch (e: AudioProcessor.UnhandledAudioFormatException) {
+            Log.w(TAG, "Visualizer kept its previous format", e)
+        }
 
         val targetType = targetSinkType()
         val formatChanged = sr != prevSr || ch != prevCh
@@ -1018,6 +1108,7 @@ class MadMaxAudioSink(
     }
 
     override fun flush() {
+        speedStage.flush()
         nativeSourceEnded = false
         nativeEndDeadlineMs = 0L
         visualizer.clearPendingFrames()
@@ -1116,12 +1207,18 @@ class MadMaxAudioSink(
         return activeSink.hasPendingData()
     }
 
+    /**
+     * Speed and pitch are applied by this sink's own chain ([SpeedStage]) on every route, so the
+     * AudioTrack sink is left at normal speed (it would otherwise stretch a second time, and in
+     * float mode it ignores speed anyway).
+     */
     override fun setPlaybackParameters(playbackParameters: PlaybackParameters) {
-        defaultSink.playbackParameters = playbackParameters
+        playbackParams = playbackParameters
+        speedStage.setParameters(playbackParameters.speed, playbackParameters.pitch)
     }
 
     override fun getPlaybackParameters(): PlaybackParameters {
-        return defaultSink.playbackParameters
+        return playbackParams
     }
 
     override fun setSkipSilenceEnabled(skipSilenceEnabled: Boolean) {
@@ -1356,31 +1453,60 @@ class MadMaxAudioSink(
     // -----------------------------------------------------------------------------------------
 
     /**
-     * Converts the PCM bytes in [snapshot] to interleaved float32 and fills
-     * [floatScratchBuffer]. The scratch buffer only grows when the incoming frame
-     * needs more capacity than before — in steady state, no heap allocation occurs.
+     * Converts the PCM bytes of [buffer] (without moving its position) to interleaved float in
+     * [chainInput].
      *
-     * @param snapshot  A read-only view of the raw PCM bytes for one render cycle.
-     * @param encoding  The Media3 encoding constant describing the sample layout.
-     * @return Number of valid samples written into [floatScratchBuffer], or 0 if empty.
+     * @return Number of samples now in [chainInput], or 0 if empty.
      */
-    private fun snapshotToFloat(snapshot: ByteBuffer, encoding: Int): Int {
+    private fun toChainInput(buffer: ByteBuffer): Int {
+        val snapshot = buffer.slice().order(buffer.order())
+        val encoding = currentEncoding
         val bps = PcmUtils.bytesPerSample(encoding)
         val totalSamples = snapshot.remaining() / bps
         if (totalSamples <= 0) return 0
 
-        if (floatScratchBuffer.size < totalSamples) {
-            floatScratchBuffer = FloatArray(totalSamples)
+        if (chainInput.size != totalSamples) {
+            chainInput = FloatArray(totalSamples)
         }
 
         if (encoding == C.ENCODING_PCM_FLOAT) {
-            snapshot.asFloatBuffer().get(floatScratchBuffer, 0, totalSamples)
+            snapshot.asFloatBuffer().get(chainInput, 0, totalSamples)
         } else {
             for (i in 0 until totalSamples) {
-                floatScratchBuffer[i] = PcmUtils.readFloat(snapshot, encoding)
+                chainInput[i] = PcmUtils.readFloat(snapshot, encoding)
             }
         }
         return totalSamples
+    }
+
+    /**
+     * MadMax's post-mix chain, the same on every output route, run once per mixer block on the
+     * [n] float samples in [chainInput]; the result goes into [out]:
+     *
+     * vocal remover → DVC / fades / ducking → DSP (preamp, EQ, tone, effects, limiter) →
+     * Night Mode compressor → peak guard → visualizer → speed and pitch.
+     *
+     * A DoP block ([isDop]) and a bit-perfect stream get no gain, effects or speed: any change
+     * would turn DSD into noise or break the bit-perfect promise.
+     *
+     * @return Samples now in [out] (0 while the speed stage is filling up).
+     */
+    private fun runChain(n: Int, channels: Int, rate: Int, out: ProcessedBlock, ptsUs: Long, isDop: Boolean): Int {
+        val a = chainInput
+        val bitPerfect = nativeDsp.isBypassedForBitPerfect
+        if (!isDop) {
+            if (!bitPerfect) karaoke?.processFloatInPlace(a, n, channels)
+            PlaybackVolumeManager.processor.processInPlace(a, n, channels, rate)
+        }
+        nativeDsp.processInPlace(a, n, channels)
+        if (!isDop && !bitPerfect) {
+            compressor?.processFloatInPlace(a, n, channels, rate)
+            PeakGuard.process(a, n)
+        }
+        visualizer.feedFloat(a, n, channels)
+        val stretched = if (isDop || bitPerfect) SpeedStage.PASSTHROUGH else speedStage.process(a, n, channels, rate)
+        if (stretched == SpeedStage.PASSTHROUGH) out.load(a, n, ptsUs) else out.load(speedStage.output, stretched, ptsUs)
+        return out.remaining
     }
 
     /**
@@ -1419,6 +1545,9 @@ class MadMaxAudioSink(
 
     companion object {
         private const val TAG = "MadMaxAudioSink"
+
+        /** How long the USB ring buffer may refuse all audio before a block is dropped. */
+        private const val USB_STALL_DROP_MS = 500L
 
         /**
          * Whether the AAudio route is currently open and streaming.

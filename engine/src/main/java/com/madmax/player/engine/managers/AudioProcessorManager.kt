@@ -115,26 +115,9 @@ class AudioProcessorManager {
         return processors.toTypedArray()
     }
 
-    /**
-     * Returns the array of processors that must be applied GLOBALLY after mixing.
-     * This includes downmixing, karaoke, EQ, effects, night mode, and visualizer.
-     */
-    fun getPostMixProcessors(forceStereoDownmix: Boolean): Array<AudioProcessor> {
-        val processors = mutableListOf<AudioProcessor>()
-
-        if (forceStereoDownmix) {
-            processors.add(downmixProcessor)
-        }
-
-        processors.add(karaokeProcessor)
-        // DVC, play/pause/seek fades and ducking, right before the DSP so its limiter sees any boost.
-        processors.add(PlaybackVolumeManager.processor)
-        processors.add(nativeDspProcessor)
-        processors.add(nightModeProcessor)
-        processors.add(visualizerProcessor)
-
-        return processors.toTypedArray()
-    }
+    // The post-mix chain (vocal remover, DVC and fades, DSP, Night Mode, visualizer, speed) is
+    // run by MadMaxAudioSink.runChain on every output route; the surround-to-stereo downmix is
+    // done by SharedAudioMixer's channel matrix. There is no Media3 post-mix chain any more.
 
     /**
      * Applies a new stereo balance pan to [nativeDspProcessor].

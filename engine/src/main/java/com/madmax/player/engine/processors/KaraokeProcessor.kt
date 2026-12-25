@@ -63,6 +63,21 @@ class KaraokeProcessor : BaseAudioProcessor() {
         }
     }
 
+    /**
+     * The same centre removal on interleaved float samples, in place, for MadMax's own sink
+     * (every output runs the post-mix chain there). Only stereo is changed.
+     */
+    fun processFloatInPlace(samples: FloatArray, count: Int, channels: Int) {
+        if (!isEnabled || channels != 2) return
+        var i = 0
+        while (i + 1 < count) {
+            val center = (samples[i] + samples[i + 1]) * 0.5f
+            samples[i] -= center
+            samples[i + 1] -= center
+            i += 2
+        }
+    }
+
     override fun queueInput(inputBuffer: ByteBuffer) {
         val remaining = inputBuffer.remaining()
         if (remaining == 0) return

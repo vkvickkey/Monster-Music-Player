@@ -586,8 +586,8 @@ class NativeDspAudioProcessor(
         val preamp = preampLinearGain
         syncOutputStages(dsp, force = false)
 
-        // Direct outputs (USB DAC, AAudio) take float samples and pick their own word length,
-        // so dither would only add noise here.
+        // Every output route takes float samples (the AudioTrack one included), so dither at a
+        // fixed 16 or 24 bits would only add noise here.
         applyDitherBits(dsp, 0)
 
         if (samples.size == length) {
@@ -1071,8 +1071,8 @@ class NativeDspAudioProcessor(
             if (channelSwap) add("L/R swapped")
             if (monoOutput) add("Mono")
             if (limiterEnabled) add("Limiter")
-            // processInPlace turns dither off for the direct outputs (they take float).
-            if (ditherEnabled && !isBypassedForDirectOutput) add("Dither")
+            // Not listed: every route now runs processInPlace, which turns dither off because
+            // every route takes float. Dither at the real output depth is a later step.
         }
     }
 
