@@ -25,6 +25,7 @@ import com.madmax.player.engine.dsd.DopDetector
 import com.madmax.player.engine.managers.PlaybackVolumeManager
 import com.madmax.player.engine.dsd.DopRoute
 import com.madmax.player.engine.dsd.DsdRemaster
+import com.madmax.player.engine.output.OutputDitherSetting
 import com.madmax.player.engine.processors.AAudioOutputProcessor
 import com.madmax.player.engine.processors.DspProcessor
 import com.madmax.player.engine.processors.NativeDspAudioProcessor
@@ -344,6 +345,8 @@ class MadMaxAudioSink(
             // the app thread the instant pause is requested.
             if (!block.isEmpty) {
                 block.compact()
+                // MadMax dithers once, here, if the stream turned out to be 16- or 24-bit integer.
+                stream.setDither(OutputDitherSetting.typeFor(dop = false, bitPerfect = nativeDsp.isBypassedForBitPerfect))
                 block.consume(stream.write(block.data, block.remaining))
                 if (!block.isEmpty) return false
             }
@@ -497,6 +500,8 @@ class MadMaxAudioSink(
             // the app thread the instant pause is requested.
             if (!block.isEmpty) {
                 block.compact()
+                // MadMax dithers once, here, if the stream turned out to be 16- or 24-bit integer.
+                stream.setDither(OutputDitherSetting.typeFor(dop = false, bitPerfect = nativeDsp.isBypassedForBitPerfect))
                 block.consume(stream.write(block.data, block.remaining))
                 if (!block.isEmpty) return false
             }
@@ -609,6 +614,9 @@ class MadMaxAudioSink(
         private var remaster: DsdRemaster? = null
         private var remastering = false
 
+        /** The block being pushed carries DoP (no dither may touch it). */
+        private var blockIsDop = false
+
         /** Whether the last block long enough to judge was DoP already (a DoP track). */
         private var lastBlockWasDop = false
 
@@ -653,6 +661,7 @@ class MadMaxAudioSink(
                     // DVC, fades and effects never touch DoP: any change turns DSD into noise.
                     val frames = n / channelCount
                     val isDop = frames >= DopDetector.MIN_FRAMES && DopDetector.isDop(chainInput, 0, frames, channelCount)
+                    blockIsDop = isDop
                     runChain(n, channelCount, sampleRate, block, presentationTimeUs, isDop)
                     val m = block.remaining
                     // USB volume in software mode (the DAC stays at 0 dB); never on DoP, never
@@ -673,6 +682,9 @@ class MadMaxAudioSink(
             // the mixer offers it again a few milliseconds later, so nothing is dropped when the
             // DAC's buffer is full (it used to be thrown away, heard as a skip).
             if (!block.isEmpty) {
+                // Dither at the DAC's real depth, never on DoP (or remastered DSD) or bit-perfect.
+                driver.setDither(OutputDitherSetting.typeFor(
+                        dop = blockIsDop || remastering, bitPerfect = nativeDsp.isBypassedForBitPerfect))
                 val pushed = driver.nativePushPcm(block.data, block.start, block.remaining)
                 block.consume(pushed)
                 if (!block.isEmpty) {

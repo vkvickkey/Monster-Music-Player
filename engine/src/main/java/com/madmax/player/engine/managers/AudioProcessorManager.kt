@@ -1,7 +1,7 @@
 package com.madmax.player.engine.managers
 
 import com.madmax.player.core.dsp.Dynamics
-import com.madmax.player.core.output.OutputPcmFormat
+import com.madmax.player.engine.output.OutputDitherSetting
 import com.madmax.player.engine.usb.UsbDacManager
 import androidx.annotation.OptIn
 import androidx.media3.common.audio.AudioProcessor
@@ -239,15 +239,13 @@ class AudioProcessorManager {
         nativeDspProcessor.externalStagesActive =
                 EqualizerPreferences.isNightModeEnabled() || EqualizerPreferences.isKaraokeModeEnabled()
         nativeDspProcessor.isGlobalBypass = AudioPreferences.isDspBypassed()
-        // Night Mode now runs between the DSP's main stage and its limiter, so it comes before
-        // the dither and no longer cancels it.
-        // A chosen 16-bit AAudio/Oboe/OpenSL ES stream dithers itself (pcm_convert.h), so the
-        // DSP's own dither would be a second pass of noise.
-        val nativeSink = usesNativeStream()
-        nativeDspProcessor.setDitherEnabled(
-                AudioPreferences.isDitherEnabled() &&
-                        !OutputPcmFormat.outputDithers(nativeSink, AudioPreferences.getOutputPcmFormat())
-        )
+        nativeDspProcessor.setFloat64(AudioPreferences.isDspFloat64())
+        // Dither happens once, where MadMax turns float into integers: the AAudio / Oboe /
+        // OpenSL ES converter and the USB driver, at the stream's real depth (OutputDither). The
+        // DSP's own dither only runs on Media3's integer chain, which no route uses for output.
+        OutputDitherSetting.type = AudioPreferences.getDitherType()
+        OutputDitherSetting.enabled = AudioPreferences.isDitherEnabled()
+        nativeDspProcessor.setDitherEnabled(AudioPreferences.isDitherEnabled())
         nativeDspProcessor.setDitherType(AudioPreferences.getDitherType())
     }
 

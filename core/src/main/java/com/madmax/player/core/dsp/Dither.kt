@@ -146,22 +146,24 @@ object Dither {
         }
 
         /** Uniform in [-0.5, 0.5) LSB. */
-        private fun uniform(): Float = (nextRandom().toUInt().toFloat() / 4294967296f) - 0.5f
+        private fun uniform(): Double = (nextRandom().toUInt().toDouble() / 4294967296.0) - 0.5
 
         fun process(buf: FloatArray, frames: Int, bits: Int, type: Int, sampleRate: Int) {
             val t = effectiveType(type, sampleRate)
-            val scale = (1 shl (bits - 1)).toFloat()      // LSBs per unit
-            val lsb = 1f / scale
-            val maxCode = scale - 1f
+            // Double, like the native engine (jni/output/dither.h): at 24 bits a float can't
+            // hold the ±1 LSB dither on top of a loud sample.
+            val scale = (1 shl (bits - 1)).toDouble()     // LSBs per unit
+            val lsb = 1.0 / scale
+            val maxCode = scale - 1.0
             val coeffs = coefficientsFor(t, sampleRate)
             for (f in 0 until frames) {
                 for (c in 0 until channels) {
                     val i = f * channels + c
                     val x = buf[i] * scale                 // in LSB units
-                    var feedback = 0f
+                    var feedback = 0.0
                     val h = history[c]
                     if (coeffs != null) {
-                        for (k in coeffs.indices) feedback += coeffs[k] * h[k]
+                        for (k in coeffs.indices) feedback += coeffs[k].toDouble() * h[k]
                     }
                     val v = x - feedback
                     val d = when (t) {
@@ -170,19 +172,19 @@ object Dither {
                             val r = nextRandom()
                             val prev = lastRandom[c]
                             lastRandom[c] = r
-                            ((r.toUInt().toFloat() - prev.toUInt().toFloat()) / 4294967296f)
+                            ((r.toUInt().toDouble() - prev.toUInt().toDouble()) / 4294967296.0)
                         }
                         else -> uniform() + uniform()
                     }
-                    var y = floor(v + d + 0.5f)
+                    var y = floor(v + d + 0.5)
                     if (y > maxCode) y = maxCode else if (y < -scale) y = -scale
                     if (coeffs != null) {
                         // Error of this sample, clamped so a clipped burst cannot run away.
-                        val e = (y - v).coerceIn(-2f, 2f)
+                        val e = (y - v).coerceIn(-2.0, 2.0)
                         for (k in h.size - 1 downTo 1) h[k] = h[k - 1]
-                        h[0] = e
+                        h[0] = e.toFloat()
                     }
-                    buf[i] = y * lsb
+                    buf[i] = (y * lsb).toFloat()
                 }
             }
         }

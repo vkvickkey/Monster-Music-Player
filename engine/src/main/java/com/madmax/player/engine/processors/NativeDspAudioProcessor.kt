@@ -914,6 +914,16 @@ class NativeDspAudioProcessor(
     }
 
     /** Turns mono output on or off. */
+    fun setFloat64(enabled: Boolean) {
+        float64Enabled = enabled
+        dspProcessor?.setFloat64(enabled)
+    }
+
+    /** Float64 mode for the EQ and tone cascade (see [DspProcessor.setFloat64]). */
+    @Volatile
+    var float64Enabled: Boolean = false
+        private set
+
     fun setMonoOutput(enabled: Boolean) {
         monoOutput = enabled
     }
@@ -1122,6 +1132,7 @@ class NativeDspAudioProcessor(
             dsp.setEqBands(bandGains, bassDb, trebleDb)
         }
         dsp.setEqEnabled(eqEnabled)
+        dsp.setFloat64(float64Enabled)
         dsp.setStereoWidth(stereoWidth)
         dsp.setBalance(pan)
         dsp.setSaturation(saturationDrive)
@@ -1172,6 +1183,7 @@ class NativeDspAudioProcessor(
             if (preampLinearGain != 1f) add("Preamp")
             if (eqEnabled && (bandGains.any { it != 0f } || peqGains.any { it != 0f })) add("EQ")
             if (bassDb != 0f || trebleDb != 0f) add("Tone")
+            if (float64Enabled && (contains("EQ") || contains("Tone"))) add("Float64 EQ")
             if (stereoWidth != 1f) add("Width")
             if (pan != 0f) add("Balance")
             if (saturationDrive > 0f) add("Saturation")

@@ -579,6 +579,29 @@ class UsbDacDriver private constructor(private val context: Context) {
      */
     external fun nativePushPcm(samples: FloatArray, offset: Int, count: Int): Int
 
+    private var appliedDither = Int.MIN_VALUE
+
+    /** The dither type last handed to the driver, or `OutputDither.OFF` (also before any). */
+    val appliedDitherType: Int
+        get() = appliedDither.takeIf { it != Int.MIN_VALUE } ?: -1
+
+    /**
+     * Dither for the samples sent to the DAC (a core `Dither.TYPE_*`, or `OutputDither.OFF`), at
+     * the DAC's real depth (see [outputDepth]). Cheap to call every block: only a change reaches
+     * native code. Kept for the next stream too.
+     */
+    fun setDither(type: Int) {
+        if (type == appliedDither) return
+        nativeSetDither(type)
+        appliedDither = type
+    }
+
+    /** Bits the DAC really receives per sample (16, 24 or 32), or 0 when no stream is open. */
+    fun outputDepth(): Int = nativeGetOutputDepth()
+
+    private external fun nativeSetDither(type: Int)
+    private external fun nativeGetOutputDepth(): Int
+
     /**
      * Sends a volume control transfer to the DAC's Feature Unit in 1/256 dB steps.
      * 0x0000 = 0 dB (unity gain), negative values = attenuation.

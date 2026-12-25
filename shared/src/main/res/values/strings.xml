@@ -603,7 +603,7 @@
     <string name="resampler_quality_ultra">Very High (built-in 150 dB · SoX 32-bit)</string>
     <string name="resampler_cutoff_summary">Highest frequency kept unchanged, as a share of the lower Nyquist frequency. Higher keeps more treble but needs a longer filter (more battery). Applies right away.</string>
     <string name="dither">Dither</string>
-    <string name="dither_summary">Adds very low noise when audio is reduced to 16-bit or 24-bit, which removes harsh distortion in quiet parts and fade-outs. Has no effect with Hi-Res (float) output.</string>
+    <string name="dither_summary">Adds very low noise where MadMax turns audio into 16-bit or 24-bit samples (AAudio, Oboe and OpenSL ES integer streams, and the USB DAC driver), at the depth the output really takes, which removes harsh distortion in quiet parts and fade-outs. Never applied to 32-bit, DoP or bit-perfect output. A float output is converted by Android, which MadMax cannot dither.</string>
     <string name="output_limiter">Output Limiter</string>
     <string name="output_limiter_summary">Stops loud boosts from the preamp, equalizer or bass from clipping, so you can raise them without distortion.</string>
     <string name="signal_levels">Signal levels</string>

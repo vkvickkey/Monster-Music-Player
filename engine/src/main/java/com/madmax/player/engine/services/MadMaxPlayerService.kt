@@ -44,6 +44,8 @@ import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
 import com.madmax.player.core.output.OutputPcmFormat
+import com.madmax.player.core.output.OutputDither
+import com.madmax.player.engine.output.OutputDitherSetting
 import com.madmax.player.core.playback.PlayCountPolicy
 import com.madmax.player.core.playback.BufferPolicy
 import com.madmax.player.core.playback.DecoderPolicy
@@ -1610,6 +1612,7 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
             AudioPreferences.CROSSFEED,
             AudioPreferences.OUTPUT_LIMITER,
             AudioPreferences.DSP_BYPASS,
+            AudioPreferences.DSP_FLOAT64,
             AudioPreferences.DITHER,
             AudioPreferences.CHANNEL_SWAP,
             AudioPreferences.LIMITER_CEILING,
@@ -2352,7 +2355,13 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                         dither = AudioPreferences.isDitherEnabled(),
                         limiter = AudioPreferences.isOutputLimiterEnabled()),
                 streamFormatLabel = sinkStats?.let {
-                    OutputPcmFormat.streamLabel(it.streamBits, AudioPreferences.getOutputPcmFormat())
+                    val format = OutputPcmFormat.streamLabel(it.streamBits, AudioPreferences.getOutputPcmFormat())
+                    if (format.isEmpty()) "" else {
+                        // What the AAudio / Oboe / OpenSL ES converter really does with dither.
+                        val type = OutputDitherSetting.typeFor(dop = false, bitPerfect = bitPerfectNow)
+                        val reason = if (OutputDitherSetting.enabled && bitPerfectNow) "bit-perfect" else null
+                        format + " · " + OutputDither.label(it.streamBits, type, it.sampleRate, reason)
+                    }
                 }.orEmpty()
         )
 
@@ -2476,7 +2485,16 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
         val clock = info?.let {
             " · " + AudioInfoLabels.usbClock(it.feedback, it.measuredRateHz, it.confirmedRate, f.sampleRate)
         } ?: ""
-        return "USB DAC negotiated: ${f.sampleRate} Hz, ${f.bitResolution}-bit$slot, ${f.channels} ch$clock"
+        val driver = UsbDacDriver.getInstance(this)
+        val depth = driver.outputDepth().takeIf { it > 0 } ?: OutputDither.usbDepth(f.subslotBytes, f.bitResolution)
+        val applied = driver.appliedDitherType
+        val reason = when {
+            !OutputDitherSetting.enabled || applied != OutputDither.OFF -> null
+            playerManager.sharedMixer.outputPolicy?.isBitPerfect == true -> "bit-perfect"
+            else -> "DoP / DSD"
+        }
+        val dither = " · " + OutputDither.label(depth, applied, f.sampleRate, reason)
+        return "USB DAC negotiated: ${f.sampleRate} Hz, ${f.bitResolution}-bit$slot, ${f.channels} ch$clock$dither"
     }
 
     /**

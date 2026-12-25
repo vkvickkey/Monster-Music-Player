@@ -1,5 +1,7 @@
 package com.madmax.player.engine.output
 
+import com.madmax.player.core.output.OutputDither
+
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
@@ -26,6 +28,21 @@ object PcmQuantizer {
 
     fun toInt32(sample: Float): Int =
         (sample.toDouble() * SCALE_32).roundToLong().coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt()
+
+    /**
+     * The undithered value written into one USB slot of [subslotBytes] bytes for a DAC of
+     * [bitResolution] bits, as `UsbIsoStream::convertAndPack` does: a 24-bit DAC in 4-byte slots
+     * reads the top 3 bytes, so the sample is rounded at 24 bits and shifted up (it used to be
+     * rounded at 32 bits and then cut at 24 by the DAC).
+     */
+    fun usbSlotValue(sample: Float, subslotBytes: Int, bitResolution: Int): Int {
+        val s = sample.coerceIn(-1f, 1f)
+        return when (OutputDither.usbDepth(subslotBytes, bitResolution)) {
+            16 -> toInt16(s)
+            24 -> if (subslotBytes == 4) toInt24(s) shl 8 else toInt24(s)
+            else -> toInt32(s)
+        }
+    }
 
     /** Integer sample of [bits] (16, 24 or 32) for [sample]. */
     fun quantize(sample: Float, bits: Int): Int = when (bits) {

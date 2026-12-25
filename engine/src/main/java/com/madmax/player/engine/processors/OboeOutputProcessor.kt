@@ -96,8 +96,20 @@ class OboeOutputProcessor(
      */
     fun write(pcmBuffer: FloatArray, length: Int): Int {
         if (nativeHandle == 0L) return 0
-        val buf = if (pcmBuffer.size == length) pcmBuffer else pcmBuffer.copyOf(length)
-        return nativeOboeWrite(nativeHandle, buf)
+        return nativeOboeWrite(nativeHandle, pcmBuffer, length.coerceIn(0, pcmBuffer.size))
+    }
+
+    private var appliedDither = Int.MIN_VALUE
+
+    /**
+     * Dither for this stream's integer conversion: a core `Dither.TYPE_*`, or
+     * `OutputDither.OFF`. Applies to a 16- or 24-bit stream at its real depth; a float or
+     * 32-bit stream is never dithered. Cheap to call every block (only a change goes to native).
+     */
+    fun setDither(type: Int) {
+        if (nativeHandle == 0L || type == appliedDither) return
+        nativeOboeSetDither(nativeHandle, type)
+        appliedDither = type
     }
 
     /**
@@ -168,7 +180,8 @@ class OboeOutputProcessor(
      *         less than [pcmBuffer]'s size when the buffer is momentarily full),
      *         or -1 on error.
      */
-    private external fun nativeOboeWrite(handle: Long, pcmBuffer: FloatArray): Int
+    private external fun nativeOboeWrite(handle: Long, pcmBuffer: FloatArray, length: Int): Int
+    private external fun nativeOboeSetDither(handle: Long, type: Int)
     private external fun nativeOboeGetLatencyMs(handle: Long): Int
     private external fun nativeOboeGetBufferInfo(handle: Long): IntArray?
     private external fun nativeOboeGetPlaybackPositionUs(handle: Long, sourceEnded: Boolean): Long

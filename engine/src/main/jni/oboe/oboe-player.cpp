@@ -282,6 +282,18 @@ extern "C" {
  * @param useSafeBuffers When [JNI_TRUE], use Bluetooth-safe performance mode and buffer sizing.
  * @return Opaque pointer to [OboeContext] cast to jlong, or 0 on failure.
  */
+/**
+ * Turns dither on for this stream's integer conversion with [type] (core Dither.TYPE_*), or off
+ * with -1. Takes effect at the next write; a 32-bit or float stream is never dithered.
+ */
+JNIEXPORT void JNICALL
+Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeSetDither(
+        JNIEnv * /*env*/, jobject /*thiz*/, jlong handle, jint type) {
+    auto *ctx = reinterpret_cast<OboeContext *>(handle);
+    if (!ctx) return;
+    ctx->ditherType.store(type >= 0 ? static_cast<int32_t>(type) : -1, std::memory_order_relaxed);
+}
+
 JNIEXPORT jlong JNICALL
 Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeCreate(
         JNIEnv * /*env*/, jobject /*thiz*/,
@@ -303,7 +315,6 @@ Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeCreate(
     ctx->conversionBuffer = nullptr;
     ctx->conversionBufferBytes = 0;
     ctx->requestedBits = (pcmBits == 16 || pcmBits == 24 || pcmBits == 32) ? pcmBits : 0;
-    ctx->ditherSeed = 0x2545F491u;
     ctx->latencyMs = -1;
     ctx->running.store(false);
     ctx->errorCallback = std::make_unique<MadMaxOboeErrorCallback>(ctx);
@@ -379,7 +390,7 @@ Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeStart(
 JNIEXPORT jint JNICALL
 Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeWrite(
         JNIEnv *env, jobject /*thiz*/,
-        jlong handle, jfloatArray pcmBuffer) {
+        jlong handle, jfloatArray pcmBuffer, jint length) {
 
     auto *ctx = reinterpret_cast<OboeContext *>(handle);
     if (!ctx) return 0;
@@ -387,7 +398,10 @@ Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeWrite(
     std::unique_lock<std::timed_mutex> lock(ctx->streamMutex, kLockTimeout);
     if (!lock.owns_lock() || !ctx->stream || !ctx->running.load()) return 0;
 
-    const int totalSamples = env->GetArrayLength(pcmBuffer);
+    // Only the first [length] samples are audio (the caller's array may be larger), so no
+    // trimmed copy is needed on the Kotlin side.
+    const int arrayLen = env->GetArrayLength(pcmBuffer);
+    const int totalSamples = (length < arrayLen) ? static_cast<int>(length) : arrayLen;
     if (totalSamples <= 0) return 0;
 
     const int32_t numFrames = totalSamples / ctx->channelCount;
@@ -427,8 +441,11 @@ Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeWrite(
             return -1;
         }
 
-        madmax_pcm::convert(buf, ctx->conversionBuffer, totalSamples, bits,
-                            ctx->requestedBits == 16, ctx->ditherSeed);
+        // Dither follows the stream that really opened (16 or 24 bits), with the user's type.
+        const int32_t ditherType = ctx->ditherType.load(std::memory_order_relaxed);
+        madmax_pcm::convert(buf, ctx->conversionBuffer, totalSamples, bits, ctx->channelCount,
+                            ditherType >= 0 ? &ctx->ditherer : nullptr, ditherType,
+                            ctx->sampleRate);
 
         auto result = ctx->stream->write(
                 ctx->conversionBuffer, numFrames, kTimeoutNanos);

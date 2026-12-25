@@ -634,3 +634,19 @@ Built and unit-tested only. Nothing here has been tried on a phone.
 - [ ] 10-band EQ with +12 dB at 16 kHz on a 22.05 or 32 kHz file: no boost appears in the mids or lows.
 - [ ] Drag EQ sliders and parametric nodes fast while playing: no crackles, bursts or dropouts.
 - [ ] Change Bass Enhance cutoff, Loudness level and Spatial room size while playing: no crackles.
+
+## 47. Dither at the real output depth and Float64 EQ (2026-12-25)
+
+Built and unit-tested only. Nothing here has been tried on a phone.
+
+- [ ] AAudio, output format 16-bit, Dither on: Audio Info's stream line ends in "dither: … at 16 bits" with the chosen type.
+- [ ] AAudio, output format 24-bit (if the phone opens it): Audio Info says "at 24 bits".
+- [ ] AAudio or Oboe on a float stream: Audio Info says "dither: none by MadMax (float goes to Android …)".
+- [ ] Oboe and OpenSL ES at 16-bit: same as AAudio; a quiet fade-out sounds smooth, not gritty.
+- [ ] Dither type Shibata at 96 kHz: Audio Info says it fell back to triangular for 96 kHz.
+- [ ] USB DAC (16-bit or 24-bit): the USB line in Audio Info ends in "dither: … at 16/24 bits"; playback is clean.
+- [ ] USB DAC that is 24-bit in 32-bit slots: playback is clean (no loud noise, no level change) after the new 24-bit packing.
+- [ ] USB DoP (DSD over PCM): the DAC still shows DSD, and Audio Info says "dither: off (DoP / DSD)".
+- [ ] Bit-perfect on: Audio Info says "dither: off (bit-perfect)"; the DAC's bit-perfect indicator (if it has one) stays lit.
+- [ ] Turning Dither off: Audio Info says "dither: off" on every route.
+- [ ] Float64 equalizer on with a long parametric EQ: no click when switching it on and off while playing; "Float64 EQ" shows in the active effects; CPU use stays reasonable.

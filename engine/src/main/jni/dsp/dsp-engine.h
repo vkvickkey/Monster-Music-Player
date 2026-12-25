@@ -38,6 +38,7 @@
 #include <atomic>
 #include <pthread.h>
 #include "fft-context.h"
+#include "../output/dither.h"
 
 /** Number of ISO 10-band graphic equalizer bands. */
 static constexpr int kDspEqBandCount = 10;
@@ -218,6 +219,9 @@ struct BiquadState {
  */
 /** Most look-ahead frames the limiter holds (1.5 ms at 768 kHz is 1152). Power of two. */
 static constexpr int kLimMaxLook = 2048;
+
+/** Frames per chunk in Float64 mode (the work buffer holds one chunk). */
+static constexpr int kF64ChunkFrames = 512;
 
 /** The EQ and tone settings handed from the settings threads to the audio thread. */
 struct DspEqParams {
@@ -490,8 +494,6 @@ struct DspContext {
     /** Target bit depth for TPDF dither: 0 = off, 16 or 24. */
     int ditherBits;
 
-    /** xorshift32 random state for the dither noise generator. Never zero. */
-    unsigned int ditherSeed;
 
     /**
      * Dither type (same numbers as Kotlin `core.dsp.Dither.TYPE_*`): 0 rectangular,
@@ -500,11 +502,8 @@ struct DspContext {
      */
     int ditherType;
 
-    /** Per-channel quantization error history for noise shaping, newest first (in LSBs). */
-    float ditherHist[8][20];
-
-    /** Per-channel previous random value for high-pass triangular dither. */
-    unsigned int ditherLastRandom[8];
+    /** The shared dither engine (output/dither.h): random state and noise-shaping history. */
+    madmax_dither::Ditherer ditherer;
 
     /**
      * Signal meters for the Audio Info screen, held as maximums since the last read
@@ -625,6 +624,11 @@ struct DspContext {
     int64_t limFrame;            ///< Frames seen, for the deque's window test.
     double limBoxSum;
     float limRelGain;            ///< Gain after release smoothing, before the averaging.
+
+    /** Float64 mode: the EQ and tone cascade runs in double from end to end. */
+    bool float64Eq;
+    /** Work buffer for Float64 mode, one chunk of interleaved doubles. */
+    double f64Buf[kF64ChunkFrames * kDspMaxChannels];
 
     /** Sample rate of the current audio format in Hz. */
     int sampleRate;

@@ -3,12 +3,15 @@
  * Float → integer PCM for the AAudio and Oboe outputs (MadMax's own code).
  *
  * Same rules as core/output/OutputPcmFormat.kt, which unit-tests them: full scale is 2^15,
- * 2^23 or 2^31, values are rounded and clamped, NaN becomes silence. A 16-bit output the user
- * chose gets TPDF dither (two uniform randoms, ±1 LSB peak) so quiet fades don't turn grainy.
+ * 2^23 or 2^31, values are rounded and clamped, NaN becomes silence. A 16- or 24-bit stream is
+ * dithered with the user's dither type (output/dither.h) when a Ditherer is given, whatever
+ * format was asked for: the dither follows the stream that really opened. 32-bit is never
+ * dithered: a 32-bit integer holds every float sample exactly.
  */
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include "dither.h"
 
 namespace madmax_pcm {
 
@@ -30,14 +33,22 @@ namespace madmax_pcm {
         for (int32_t i = 0; i < n; ++i) dst[i] = toI16(clean(src[i]) * 32768.0);
     }
 
-    /** [seed] carries the random state between calls. */
-    inline void floatToI16Tpdf(const float *src, int16_t *dst, int32_t n, uint32_t &seed) {
+    /** Dithered 16-bit; [d] must be configured for 16 bits. */
+    inline void floatToI16Dither(const float *src, int16_t *dst, int32_t n, int32_t channels,
+                                 madmax_dither::Ditherer &d) {
+        const int32_t ch = channels > 0 ? channels : 1;
+        for (int32_t i = 0; i < n; ++i) dst[i] = static_cast<int16_t>(d.code(src[i], i % ch));
+    }
+
+    /** Dithered 24-bit packed; [d] must be configured for 24 bits. */
+    inline void floatToI24PackedDither(const float *src, uint8_t *dst, int32_t n, int32_t channels,
+                                       madmax_dither::Ditherer &d) {
+        const int32_t ch = channels > 0 ? channels : 1;
         for (int32_t i = 0; i < n; ++i) {
-            seed = seed * 1664525u + 1013904223u;
-            const double a = (seed >> 8) * (1.0 / 16777216.0);
-            seed = seed * 1664525u + 1013904223u;
-            const double b = (seed >> 8) * (1.0 / 16777216.0);
-            dst[i] = toI16(clean(src[i]) * 32768.0 + (a - b));
+            const auto v = static_cast<uint32_t>(d.code(src[i], i % ch));
+            dst[3 * i] = static_cast<uint8_t>(v);
+            dst[3 * i + 1] = static_cast<uint8_t>(v >> 8);
+            dst[3 * i + 2] = static_cast<uint8_t>(v >> 16);
         }
     }
 
@@ -75,18 +86,28 @@ namespace madmax_pcm {
     }
 
     /**
-     * Converts [n] samples into [dst] for an integer stream of [bits]. [dither] picks TPDF for
-     * 16-bit. Returns false for an unknown format.
+     * Converts [n] interleaved samples of [channels] channels into [dst] for an integer stream of
+     * [bits]. With [dither] (not null) a 16- or 24-bit stream is dithered at that depth with
+     * [ditherType] at [sampleRate]. Returns false for an unknown format.
      */
-    inline bool convert(const float *src, void *dst, int32_t n, int32_t bits, bool dither,
-                        uint32_t &seed) {
+    inline bool convert(const float *src, void *dst, int32_t n, int32_t bits, int32_t channels,
+                        madmax_dither::Ditherer *dither, int32_t ditherType, int32_t sampleRate) {
         switch (bits) {
             case 16:
-                if (dither) floatToI16Tpdf(src, static_cast<int16_t *>(dst), n, seed);
-                else floatToI16(src, static_cast<int16_t *>(dst), n);
+                if (dither) {
+                    dither->configure(ditherType, 16, sampleRate);
+                    floatToI16Dither(src, static_cast<int16_t *>(dst), n, channels, *dither);
+                } else {
+                    floatToI16(src, static_cast<int16_t *>(dst), n);
+                }
                 return true;
             case 24:
-                floatToI24Packed(src, static_cast<uint8_t *>(dst), n);
+                if (dither) {
+                    dither->configure(ditherType, 24, sampleRate);
+                    floatToI24PackedDither(src, static_cast<uint8_t *>(dst), n, channels, *dither);
+                } else {
+                    floatToI24Packed(src, static_cast<uint8_t *>(dst), n);
+                }
                 return true;
             case 32:
                 floatToI32(src, static_cast<int32_t *>(dst), n);

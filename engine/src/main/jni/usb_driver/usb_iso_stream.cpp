@@ -61,34 +61,51 @@ static inline int64_t quantize(double scaled, int64_t lo, int64_t hi) {
     return v < lo ? lo : (v > hi ? hi : v);
 }
 
-void UsbIsoStream::convertAndPack(const float *src, uint8_t *dst, int frames) const {
+void UsbIsoStream::convertAndPack(const float *src, uint8_t *dst, int frames) {
     const int samples = frames * channels_;
+    const int depth = outputDepth();
+    // Dither only at 16 or 24 bits, never while the stream carries DoP (it would break the DSD
+    // data); Kotlin also turns it off for DoP and bit-perfect.
+    const int type = ditherType_.load(std::memory_order_relaxed);
+    const bool dither = type >= 0 && madmax_dither::usefulAt(depth) && dopRun_ == 0;
+    if (dither) ditherer_.configure(type, depth, sampleRate_);
 
     for (int i = 0; i < samples; i++) {
         const float f = (src[i] < -1.f) ? -1.f : (src[i] > 1.f) ? 1.f
                                                                 : src[i];
+        int32_t code;
+        if (dither) {
+            code = ditherer_.code(f, i % channels_);
+        } else if (depth == 16) {
+            // 16-bit PCM: s16 = round(f * 2^15), clamped to [-32768, 32767]
+            code = static_cast<int32_t>(quantize((double) f * 32768.0, -32768, 32767));
+        } else if (depth == 24) {
+            // 24-bit PCM: s24 = round(f * 2^23), clamped
+            code = static_cast<int32_t>(quantize((double) f * 8388608.0, -8388608, 8388607));
+        } else {
+            // 32-bit PCM: s32 = round(f * 2^31), clamped. Computed in double and int64 so full
+            // scale (f = 1.0 → 2^31) clamps instead of overflowing.
+            code = static_cast<int32_t>(quantize((double) f * 2147483648.0, INT32_MIN, INT32_MAX));
+        }
 
         if (subslotSize_ == 2) {
-            // 16-bit PCM: s16 = round(f * 2^15), clamped to [-32768, 32767]
-            const int16_t s16 = static_cast<int16_t>(quantize((double) f * 32768.0, -32768, 32767));
-            dst[0] = static_cast<uint8_t>(s16 & 0xFF);
-            dst[1] = static_cast<uint8_t>((s16 >> 8) & 0xFF);
+            dst[0] = static_cast<uint8_t>(code & 0xFF);
+            dst[1] = static_cast<uint8_t>((code >> 8) & 0xFF);
             dst += 2;
         } else if (subslotSize_ == 3) {
-            // 24-bit PCM packed into 3 bytes: s24 = round(f * 2^23), clamped
-            const int32_t s24 = static_cast<int32_t>(quantize((double) f * 8388608.0, -8388608, 8388607));
-            dst[0] = static_cast<uint8_t>(s24 & 0xFF);
-            dst[1] = static_cast<uint8_t>((s24 >> 8) & 0xFF);
-            dst[2] = static_cast<uint8_t>((s24 >> 16) & 0xFF);
+            dst[0] = static_cast<uint8_t>(code & 0xFF);
+            dst[1] = static_cast<uint8_t>((code >> 8) & 0xFF);
+            dst[2] = static_cast<uint8_t>((code >> 16) & 0xFF);
             dst += 3;
         } else {
-            // 32-bit PCM (subslotSize == 4): s32 = round(f * 2^31), clamped. Computed in
-            // double and int64 so full scale (f = 1.0 → 2^31) clamps instead of overflowing.
-            const int32_t s32 = static_cast<int32_t>(quantize((double) f * 2147483648.0, INT32_MIN, INT32_MAX));
-            dst[0] = static_cast<uint8_t>(s32 & 0xFF);
-            dst[1] = static_cast<uint8_t>((s32 >> 8) & 0xFF);
-            dst[2] = static_cast<uint8_t>((s32 >> 16) & 0xFF);
-            dst[3] = static_cast<uint8_t>((s32 >> 24) & 0xFF);
+            // 4-byte slot. A 24-bit DAC reads the top 3 bytes: the sample is rounded (and
+            // dithered) at 24 bits and shifted up, instead of being cut there by the DAC.
+            const uint32_t v = (depth == 24) ? (static_cast<uint32_t>(code) << 8)
+                                             : static_cast<uint32_t>(code);
+            dst[0] = static_cast<uint8_t>(v & 0xFF);
+            dst[1] = static_cast<uint8_t>((v >> 8) & 0xFF);
+            dst[2] = static_cast<uint8_t>((v >> 16) & 0xFF);
+            dst[3] = static_cast<uint8_t>((v >> 24) & 0xFF);
             dst += 4;
         }
     }

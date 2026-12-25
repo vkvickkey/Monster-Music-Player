@@ -29,6 +29,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include "../output/dither.h"
 #include <mutex>
 
 /**
@@ -92,8 +93,13 @@ struct AaudioContext {
     /** Format MadMax asks for: 0 = float, 16/24/32 = integer (core OutputPcmFormat). */
     int32_t requestedBits;
 
-    /** Random state for the 16-bit TPDF dither. */
-    uint32_t ditherSeed;
+    /**
+     * Dither for a 16- or 24-bit integer stream (output/dither.h), used only by the write
+     * thread. [ditherType] is the user's type, or -1 when dither is off; Kotlin sets it with
+     * nativeSetDither and the write thread reads it once per block.
+     */
+    madmax_dither::Ditherer ditherer;
+    std::atomic<int32_t> ditherType{-1};
 
     /** True after [AAudioStream_requestStart] succeeds; cleared by [nativeAaudioStop]. */
     std::atomic<bool> running;

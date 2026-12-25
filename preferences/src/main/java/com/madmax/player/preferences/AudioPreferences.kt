@@ -345,6 +345,18 @@ object AudioPreferences {
         SharedPreferences.getSharedPreferences().edit { putBoolean(DSP_BYPASS, bypassed) }
     }
 
+    /**
+     * Float64 mode: the EQ bands and tone shelves run as one 64-bit cascade, rounded to 32-bit
+     * float once at the end instead of after every band. Off by default (a little more CPU).
+     */
+    const val DSP_FLOAT64 = "dsp_float64"
+
+    fun isDspFloat64(): Boolean = SharedPreferences.getSharedPreferences().getBoolean(DSP_FLOAT64, false)
+
+    fun setDspFloat64(enabled: Boolean) {
+        SharedPreferences.getSharedPreferences().edit { putBoolean(DSP_FLOAT64, enabled) }
+    }
+
     /** Swap left and right at the end of the DSP chain. */
     const val CHANNEL_SWAP = "channel_swap"
 

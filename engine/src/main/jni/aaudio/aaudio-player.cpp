@@ -288,6 +288,18 @@ extern "C" {
  * @param useSafeBuffers When [JNI_TRUE], use Bluetooth-safe performance mode and buffer sizing.
  * @return Opaque pointer to [AaudioContext] cast to jlong, or 0 on failure.
  */
+/**
+ * Turns dither on for this stream's integer conversion with [type] (core Dither.TYPE_*), or off
+ * with -1. Takes effect at the next write; a 32-bit or float stream is never dithered.
+ */
+JNIEXPORT void JNICALL
+Java_com_madmax_player_engine_processors_AAudioOutputProcessor_nativeAaudioSetDither(
+        JNIEnv * /*env*/, jobject /*thiz*/, jlong handle, jint type) {
+    auto *ctx = reinterpret_cast<AaudioContext *>(handle);
+    if (!ctx) return;
+    ctx->ditherType.store(type >= 0 ? static_cast<int32_t>(type) : -1, std::memory_order_relaxed);
+}
+
 JNIEXPORT jlong JNICALL
 Java_com_madmax_player_engine_processors_AAudioOutputProcessor_nativeAaudioCreate(
         JNIEnv * /*env*/, jobject /*thiz*/,
@@ -310,7 +322,6 @@ Java_com_madmax_player_engine_processors_AAudioOutputProcessor_nativeAaudioCreat
     ctx->conversionBuffer = nullptr;
     ctx->conversionBufferBytes = 0;
     ctx->requestedBits = (pcmBits == 16 || pcmBits == 24 || pcmBits == 32) ? pcmBits : 0;
-    ctx->ditherSeed = 0x2545F491u;
     ctx->actualFormat = AAUDIO_FORMAT_PCM_FLOAT;
 
     AAudioStream *stream = openAaudioStream(ctx, &ctx->actualFormat);
@@ -382,7 +393,7 @@ Java_com_madmax_player_engine_processors_AAudioOutputProcessor_nativeAaudioStart
 JNIEXPORT jint JNICALL
 Java_com_madmax_player_engine_processors_AAudioOutputProcessor_nativeAaudioWrite(
         JNIEnv *env, jobject /*thiz*/,
-        jlong handle, jfloatArray pcmBuffer) {
+        jlong handle, jfloatArray pcmBuffer, jint length) {
 
     auto *ctx = reinterpret_cast<AaudioContext *>(handle);
     if (!ctx) return 0;
@@ -390,7 +401,10 @@ Java_com_madmax_player_engine_processors_AAudioOutputProcessor_nativeAaudioWrite
     std::unique_lock<std::timed_mutex> lock(ctx->streamMutex, kLockTimeout);
     if (!lock.owns_lock() || !ctx->stream || !ctx->running.load()) return 0;
 
-    const int totalSamples = env->GetArrayLength(pcmBuffer);
+    // Only the first [length] samples are audio (the caller's array may be larger), so no
+    // trimmed copy is needed on the Kotlin side.
+    const int arrayLen = env->GetArrayLength(pcmBuffer);
+    const int totalSamples = (length < arrayLen) ? static_cast<int>(length) : arrayLen;
     if (totalSamples <= 0) return 0;
 
     const int32_t numFrames = totalSamples / ctx->channelCount;
@@ -420,7 +434,7 @@ Java_com_madmax_player_engine_processors_AAudioOutputProcessor_nativeAaudioWrite
         /**
          * Conversion path: the stream is 16, 24 (packed) or 32-bit integer. The scratch
          * buffer only grows when a block is bigger than before (steady state: no allocation).
-         * 16-bit gets TPDF dither only when the user chose 16-bit.
+         * 16- and 24-bit get the user's dither when it is on (32-bit never needs it).
          */
         const int32_t bits = aaudioBitsOf(ctx->actualFormat);
         const int32_t width = madmax_pcm::bytesPerSample(bits);
@@ -432,8 +446,11 @@ Java_com_madmax_player_engine_processors_AAudioOutputProcessor_nativeAaudioWrite
             return -1;
         }
 
-        madmax_pcm::convert(buf, ctx->conversionBuffer, totalSamples, bits,
-                            ctx->requestedBits == 16, ctx->ditherSeed);
+        // Dither follows the stream that really opened (16 or 24 bits), with the user's type.
+        const int32_t ditherType = ctx->ditherType.load(std::memory_order_relaxed);
+        madmax_pcm::convert(buf, ctx->conversionBuffer, totalSamples, bits, ctx->channelCount,
+                            ditherType >= 0 ? &ctx->ditherer : nullptr, ditherType,
+                            ctx->sampleRate);
 
         const aaudio_result_t written =
                 AAudioStream_write(ctx->stream, ctx->conversionBuffer, numFrames, kTimeoutNanos);

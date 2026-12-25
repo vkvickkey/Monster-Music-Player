@@ -35,6 +35,9 @@ static UsbIsoStream *g_iso_stream = nullptr;
  */
 static std::atomic<bool> g_iso_stream_ready{false};
 
+/** The user's dither type for the DAC's samples, or -1 for none (applied to each new stream). */
+static std::atomic<int> g_dither_type{-1};
+
 // The sample rate last negotiated with the DAC.  nativeStartStream() reads this to
 // tell the isochronous stream how many audio frames belong in each 125 µs USB
 // microframe.  Stored separately from the alt-setting because UacAltSetting only
@@ -458,6 +461,7 @@ Java_com_madmax_player_engine_usb_UsbDacDriver_nativeStartStream(
          chosen.bSubslotSize, chosen.bBitResolution, g_negotiated_sample_rate, speed_desc);
 
     g_iso_stream = new UsbIsoStream();
+    g_iso_stream->setDither(g_dither_type.load(std::memory_order_relaxed));
 
     const bool ok = g_iso_stream->start(
             g_usb_ctx, g_usb_handle, chosen,
@@ -493,6 +497,27 @@ Java_com_madmax_player_engine_usb_UsbDacDriver_nativeStopStream(
     delete g_iso_stream;
     g_iso_stream = nullptr;
     LOGI("Isochronous USB audio stream stopped");
+}
+
+/**
+ * Dither for the samples sent to the DAC: [type] is core Dither.TYPE_*, or -1 for off (Kotlin
+ * passes -1 for DoP and bit-perfect). Kept for the next stream too.
+ */
+JNIEXPORT void JNICALL
+Java_com_madmax_player_engine_usb_UsbDacDriver_nativeSetDither(
+        JNIEnv * /*env*/, jobject /*thiz*/, jint type) {
+    const int t = type >= 0 ? static_cast<int>(type) : -1;
+    g_dither_type.store(t, std::memory_order_relaxed);
+    // Same guard as nativePushPcm: only touch a stream that is fully running.
+    if (g_iso_stream_ready.load(std::memory_order_acquire) && g_iso_stream) g_iso_stream->setDither(t);
+}
+
+/** Bits the DAC really receives per sample (16, 24 or 32), or 0 when no stream is open. */
+JNIEXPORT jint JNICALL
+Java_com_madmax_player_engine_usb_UsbDacDriver_nativeGetOutputDepth(
+        JNIEnv * /*env*/, jobject /*thiz*/) {
+    if (!g_iso_stream_ready.load(std::memory_order_acquire) || g_iso_stream == nullptr) return 0;
+    return g_iso_stream->outputDepth();
 }
 
 JNIEXPORT jint JNICALL

@@ -739,6 +739,19 @@ internal fun BasePreferenceFragment.buildEngineSection(section: String?): List<P
             }
     )
 
+    val float64Toggle = Preference(
+            title = R.string.dsp_float64,
+            summary = R.string.dsp_float64_summary,
+            icon = R.drawable.ic_hires_12dp,
+            type = PreferenceType.SWITCH,
+            onPreferenceAction = { view, _ ->
+                AudioPreferences.setDspFloat64((view as MadMaxSwitch).isChecked)
+            },
+            valueProvider = Supplier {
+                AudioPreferences.isDspFloat64()
+            }
+    )
+
     val limiterToggle = Preference(
             title = R.string.output_limiter,
             summary = R.string.output_limiter_auto_summary,
@@ -1231,6 +1244,7 @@ internal fun BasePreferenceFragment.buildEngineSection(section: String?): List<P
     }
     addIf(AudioSubPanel.SECTION_TONE) {
         preferences.add(dspBypassToggle)
+        preferences.add(float64Toggle)
         preferences.add(limiterToggle)
         preferences.add(limiterCeilingPopup)
         preferences.add(limiterReleasePopup)

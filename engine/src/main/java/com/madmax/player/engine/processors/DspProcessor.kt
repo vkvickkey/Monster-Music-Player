@@ -394,6 +394,15 @@ class DspProcessor(
     }
 
     /**
+     * Float64 mode: the EQ bands and tone shelves run as one 64-bit cascade, rounded to 32-bit
+     * float once at the end instead of after every band.
+     */
+    fun setFloat64(enabled: Boolean) {
+        if (nativeHandle == 0L) return
+        nativeDspSetFloat64(nativeHandle, enabled)
+    }
+
+    /**
      * Bass Enhance: psychoacoustic bass harmonics plus a gentle low shelf.
      *
      * @param amount   Strength in [0, 1].
@@ -581,6 +590,8 @@ class DspProcessor(
     private external fun nativeDspProcessAudio(handle: Long, pcmBuffer: FloatArray, length: Int, stages: Int)
 
     private external fun nativeDspResetState(handle: Long)
+
+    private external fun nativeDspSetFloat64(handle: Long, enabled: Boolean)
 
     /**
      * Atomically copies the latest per-band RMS magnitudes into [outBuffer] and clears the

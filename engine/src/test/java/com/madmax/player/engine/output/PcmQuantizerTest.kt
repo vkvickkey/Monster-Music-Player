@@ -51,4 +51,20 @@ class PcmQuantizerTest {
         val wrong = (-32768..32767).count { oldWay(it / 32768f) != it }
         assertEquals(true, wrong > 30000)
     }
+
+    @Test
+    fun usbSlotsTakeTheDacsRealDepth() {
+        val x = 0.123456789f
+        assertEquals(PcmQuantizer.toInt16(x), PcmQuantizer.usbSlotValue(x, 2, 16))
+        assertEquals(PcmQuantizer.toInt24(x), PcmQuantizer.usbSlotValue(x, 3, 24))
+        // A 24-bit DAC in 4-byte slots: rounded at 24 bits, then shifted into the top 3 bytes,
+        // so the low byte the DAC ignores is zero.
+        val packed = PcmQuantizer.usbSlotValue(x, 4, 24)
+        assertEquals(PcmQuantizer.toInt24(x) shl 8, packed)
+        assertEquals(0, packed and 0xFF)
+        assertEquals(PcmQuantizer.toInt32(x), PcmQuantizer.usbSlotValue(x, 4, 32))
+        // Full scale stays in range after the shift.
+        assertEquals(8388607 shl 8, PcmQuantizer.usbSlotValue(1f, 4, 24))
+        assertEquals(-8388608 shl 8, PcmQuantizer.usbSlotValue(-1.5f, 4, 24))
+    }
 }

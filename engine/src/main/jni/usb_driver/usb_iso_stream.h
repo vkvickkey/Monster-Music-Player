@@ -7,6 +7,7 @@
 #include <pthread.h>
 #include <atomic>
 #include <cstdint>
+#include "../output/dither.h"
 
 /**
  * Manages the full isochronous USB audio output pipeline.
@@ -157,7 +158,14 @@ private:
      */
     int framesForCurrentUframe();
 
-    void convertAndPack(const float *src, uint8_t *dst, int frames) const;
+    void convertAndPack(const float *src, uint8_t *dst, int frames);
+
+    /**
+     * Dither for the integer samples sent to the DAC (USB callback thread only), at the DAC's
+     * real depth: 16 bits, or 24 bits in a 3- or 4-byte slot. [ditherType_] is the user's type,
+     * or -1 when off (also off for DoP and bit-perfect: set by Kotlin, and DoP is checked here too).
+     */
+    madmax_dither::Ditherer ditherer_;
 
     /**
      * Follows the DoP marker sequence in the frames just read ([frames] interleaved
@@ -204,6 +212,20 @@ private:
      */
     int dopLastMarker_ = 0;
     int dopRun_ = 0;
+
+public:
+    /** Dither type for the conversion (core Dither.TYPE_*), or -1 for none. Any thread. */
+    void setDither(int type) { ditherType_.store(type >= 0 ? type : -1, std::memory_order_relaxed); }
+
+    /** Bits actually carried per sample: 16, 24 (3-byte slot, or 24-bit resolution in 4) or 32. */
+    int outputDepth() const {
+        if (subslotSize_ == 2) return 16;
+        if (subslotSize_ == 3) return 24;
+        return (bitResolution_ > 0 && bitResolution_ <= 24) ? 24 : 32;
+    }
+
+private:
+    std::atomic<int> ditherType_{-1};
 
     /**
      * The sample rate negotiated with the DAC, used to calculate the exact number

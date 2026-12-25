@@ -33,6 +33,51 @@ dithers now (every route takes float; the Dither row is no longer listed as acti
 applied to a bit-perfect stream or DoP. The service's unused renderers factory still builds an old-style
 chain; no player uses it.
 
+## Batch F, dither at the real output depth and Float64 EQ (built and unit-tested 2026-12-25, not device-tested)
+
+Where MadMax turns float into integers, and what it does there now:
+
+| Route | Who converts | Dither |
+|---|---|---|
+| AAudio / Oboe / OpenSL ES, 16-bit stream | MadMax (`jni/output/pcm_convert.h`) | The user's type, at 16 bits, whatever format was asked for (a 16-bit stream the phone forced on a float request is dithered too). |
+| AAudio / Oboe / OpenSL ES, 24-bit packed stream | MadMax | The user's type, at 24 bits. Before, 24-bit had none. |
+| AAudio / Oboe / OpenSL ES, 32-bit integer or float stream | MadMax (32-bit) / Android (float) | None. 32-bit holds every float sample exactly; a float stream is converted by Android, which MadMax can't dither. Audio Info says which. |
+| AudioTrack (always float since Batch A) | Android | None by MadMax, said so in Audio Info and in the setting's summary. |
+| USB DAC driver | MadMax (`UsbIsoStream::convertAndPack`, on the USB thread) | The user's type at the DAC's real depth: 16 in 2-byte slots, 24 in 3-byte slots, 24 for a 24-bit DAC in 4-byte slots (rounded at 24 and shifted up, where it used to be rounded at 32 and cut by the DAC), none for a 32-bit DAC. Before, USB had no dither at all. |
+| USB DoP, remastered DSD, bit-perfect (any route) | - | Never. Kotlin hands the output "off" and the USB stream also checks its own DoP state. |
+
+- One dither engine (`jni/output/dither.h`, `madmax_dither::Ditherer`) serves the DSP, the AAudio/Oboe/OpenSL ES
+  converter and the USB driver: the same 9 types (rectangular, TPDF, high-pass TPDF, Lipshitz, F-weighted,
+  improved E-weighted and 3 Shibata shapes, the SoX tables keeping their LGPL attribution), per-channel error
+  history, double maths (a float can't carry ±1 LSB on top of a loud sample at 24 bits). Shaped types that have
+  no table for the rate fall back to TPDF, and Audio Info says so.
+- No double dither: the DSP's own dither only ever ran on Media3's integer chain, which no route uses for output
+  now; the output converters are the single place. The old "native 16-bit dithers instead of the DSP" rule
+  (`OutputPcmFormat.outputDithers`) is gone, replaced by `core/output/OutputDither`.
+- The settings reach the audio threads through `engine/output/OutputDitherSetting`, set by
+  `AudioProcessorManager.applyOutputStages`. The sink hands each route its type before every write; only a
+  change crosses JNI.
+- The AAudio/Oboe writers now take a sample count from Kotlin, so a part-written block no longer copies the
+  array on the audio thread.
+- Audio Info: the stream format line ends in what dither really does ("dither: Shibata noise shaping at 16
+  bits", "dither: not needed (32-bit …)", "dither: none by MadMax (float goes to Android …)", "dither: off
+  (bit-perfect)"). The USB DAC line does the same at the DAC's depth, from the driver.
+- **Float64 equalizer** (Settings › Equalizer & Tone, off by default): the EQ bands (graphic or up to 64
+  parametric) and the bass and treble shelves run as one 64-bit cascade, widened once and rounded to 32-bit
+  float once at the end, instead of after every band. NEON two-lane f64 on arm64. Same filter state as the
+  float path, so switching is seamless. Scope, said plainly: only that cascade. The rest of the chain stays
+  32-bit float (each biquad already computed its sum in double before). Shown as "Float64 EQ" in the active
+  effects when it is doing work.
+
+Tests: `OutputDitherTest` (depth, type, DoP/bit-perfect, USB depth, Audio Info wording),
+`OutputNativeContractTest` (dither type numbers against `dither.h`; every AAudio/Oboe/USB/DSP `external fun`
+has its JNI function; the writers take the count), `PcmQuantizerTest.usbSlotsTakeTheDacsRealDepth`, and the
+existing `DitherTest` on the double-maths Kotlin reference. Native code is checked by the NDK build only (no
+host compiler here).
+
+Still open: the AudioTrack route can't be dithered by MadMax (Android converts float). The Float64 option
+does not extend to the other stages. Nothing here has been heard on a phone or measured with a DAC.
+
 ## Batch E, DSP bypass, limiter and safe parameter changes (built and unit-tested 2026-12-25, not device-tested)
 
 Processing order on every route now:
@@ -86,7 +131,7 @@ C++ compiler here); they need the device checks in checklist section 46.
 
 Still open after Batch E: going to a flat EQ or tone still stops that filter at once while its
 coefficients are still gliding (a possible faint click). The bypass blend briefly mixes audio that
-differs by the limiter's 1.5 ms delay. Dither at the real output depth is Batch F.
+differs by the limiter's 1.5 ms delay. Dither at the real output depth: see Batch F above.
 
 ## Batch D, true bit-perfect and USB (built and unit-tested 2026-12-25, not device-tested)
 
@@ -265,7 +310,7 @@ Native DSP order: preamp → EQ (graphic or parametric) → bass shelf → trebl
 | **C (built 2026-12-25)** | DVC per output, auto headroom, no jump on enable, restore every device's volume. ReplayGain known before the first sample, with a ramped gapless change. Clip guard without a peak tag. | 5 |
 | **D (built 2026-12-25)** | True bit-perfect: bypass DVC, fades, headroom and software volume, or refuse with a reason. USB rate verification, async feedback, release on pause, UAC2 rate ranges. | 4 |
 | **E (built 2026-12-25)** | Global DSP bypass, all-pass filter, Nyquist guard, limiter-on default with auto headroom, atomic coefficient updates. Night Mode before the limiter; look-ahead limiter. | 9 |
-| F | Dither on every route at the real output depth (16/24/32), with no double dither. Optional Float64 processing mode. | 7, 9 |
+| **F (built 2026-12-25)** | Dither where MadMax converts to integers (AAudio/Oboe/OpenSL ES and USB) at the real output depth, never on 32-bit, DoP or bit-perfect, with no double dither. Optional Float64 EQ cascade. | 7, 9 |
 | G | Better DSD → PCM filter, native DSD where the DAC supports it. | 9 |
 | H | Audio Info: requested vs actual everywhere, real routed device, per-stage active/bypassed/unsupported with reason, refresh on settings change. Per-device profiles. "Reset audio settings". | 8, 9 |
 | I | Signal tests (sine, sweep, noise, impulse; THD+N, aliasing, bit-exact) and the device checklist on speaker, wired, Bluetooth and USB DAC. | all |

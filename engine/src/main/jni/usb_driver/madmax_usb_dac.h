@@ -84,6 +84,13 @@ JNIEXPORT void JNICALL
 Java_com_madmax_player_engine_usb_UsbDacDriver_nativeStopStream(
         JNIEnv *env, jobject thiz);
 
+/** Dither type for the DAC samples (core Dither.TYPE_*), -1 for none. */
+JNIEXPORT void JNICALL
+Java_com_madmax_player_engine_usb_UsbDacDriver_nativeSetDither(JNIEnv *env, jobject thiz, jint type);
+
+JNIEXPORT jint JNICALL
+Java_com_madmax_player_engine_usb_UsbDacDriver_nativeGetOutputDepth(JNIEnv *env, jobject thiz);
+
 /**
  * Pushes interleaved float PCM samples from the DSP thread into the ring buffer
  * that feeds the isochronous USB pipeline. Thread-safe (SPSC).

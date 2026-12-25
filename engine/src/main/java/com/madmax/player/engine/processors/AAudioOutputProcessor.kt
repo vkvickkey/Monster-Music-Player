@@ -100,7 +100,7 @@ class AAudioOutputProcessor(
      */
     fun write(pcmBuffer: FloatArray): Int {
         if (nativeHandle == 0L) return 0
-        return nativeAaudioWrite(nativeHandle, pcmBuffer)
+        return nativeAaudioWrite(nativeHandle, pcmBuffer, pcmBuffer.size)
     }
 
     /**
@@ -121,8 +121,20 @@ class AAudioOutputProcessor(
      */
     fun write(pcmBuffer: FloatArray, length: Int): Int {
         if (nativeHandle == 0L) return 0
-        val buf = if (pcmBuffer.size == length) pcmBuffer else pcmBuffer.copyOf(length)
-        return nativeAaudioWrite(nativeHandle, buf)
+        return nativeAaudioWrite(nativeHandle, pcmBuffer, length.coerceIn(0, pcmBuffer.size))
+    }
+
+    private var appliedDither = Int.MIN_VALUE
+
+    /**
+     * Dither for this stream's integer conversion: a core `Dither.TYPE_*`, or
+     * `OutputDither.OFF`. Applies to a 16- or 24-bit stream at its real depth; a float or
+     * 32-bit stream is never dithered. Cheap to call every block (only a change goes to native).
+     */
+    fun setDither(type: Int) {
+        if (nativeHandle == 0L || type == appliedDither) return
+        nativeAaudioSetDither(nativeHandle, type)
+        appliedDither = type
     }
 
     /**
@@ -228,7 +240,8 @@ class AAudioOutputProcessor(
      *         less than [pcmBuffer]'s size when the buffer is momentarily full),
      *         or -1 on error.
      */
-    private external fun nativeAaudioWrite(handle: Long, pcmBuffer: FloatArray): Int
+    private external fun nativeAaudioWrite(handle: Long, pcmBuffer: FloatArray, length: Int): Int
+    private external fun nativeAaudioSetDither(handle: Long, type: Int)
     private external fun nativeAaudioGetLatencyMs(handle: Long): Int
     private external fun nativeAaudioGetBufferInfo(handle: Long): IntArray?
     private external fun nativeAaudioGetPlaybackPositionUs(handle: Long, sourceEnded: Boolean): Long

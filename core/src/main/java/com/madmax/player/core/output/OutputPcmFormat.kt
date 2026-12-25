@@ -8,8 +8,8 @@ package com.madmax.player.core.output
  * The conversions below are the rules the native code (`jni/output/pcm_convert.h`) follows; they
  * live here too so they can be unit-tested (16-bit and the dither are only in C). 24-bit uses
  * 2^23 as full scale and clamps before rounding, so ±1.0
- * maps to the full integer range and 0.5 maps exactly. A chosen 16-bit output also gets TPDF
- * dither in native code (a 16-bit stream the phone forced on a float request does not).
+ * maps to the full integer range and 0.5 maps exactly. Dither is chosen by [OutputDither]: a
+ * 16- or 24-bit stream is dithered at its real depth, whichever format was asked for.
  */
 object OutputPcmFormat {
 
@@ -38,12 +38,6 @@ object OutputPcmFormat {
         actual == fromStored(requested) -> label(actual)
         else -> "${label(actual)} (${label(requested)} not accepted)"
     }
-
-    /**
-     * True when the native output itself dithers (a chosen 16-bit integer stream on AAudio,
-     * Oboe or OpenSL ES). MadMax's DSP then skips its own dither, so there is only one pass.
-     */
-    fun outputDithers(nativeSink: Boolean, format: Int): Boolean = nativeSink && fromStored(format) == INT16
 
     /** Rounds halves away from zero, like C's lround/llround in pcm_convert.h. */
     private fun roundLikeC(v: Double): Long =

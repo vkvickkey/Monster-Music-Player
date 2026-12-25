@@ -43,14 +43,6 @@ class OutputPcmFormatTest {
     }
 
     @Test
-    fun onlyAChosen16BitNativeStreamDithersInsteadOfTheDsp() {
-        assertEquals(true, OutputPcmFormat.outputDithers(nativeSink = true, format = 16))
-        assertEquals(false, OutputPcmFormat.outputDithers(nativeSink = false, format = 16))
-        assertEquals(false, OutputPcmFormat.outputDithers(nativeSink = true, format = 24))
-        assertEquals(false, OutputPcmFormat.outputDithers(nativeSink = true, format = 0))
-    }
-
-    @Test
     fun floatTo32BitIsClamped() {
         assertEquals(Int.MAX_VALUE, OutputPcmFormat.toInt32(1.0f))
         assertEquals(Int.MIN_VALUE, OutputPcmFormat.toInt32(-1.0f))
