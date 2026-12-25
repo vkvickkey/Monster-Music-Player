@@ -34,6 +34,7 @@ import com.madmax.player.repository.models.Audio
  */
 internal fun mimeTypeToFormatString(mimeType: String?): String = when {
     mimeType == null -> "Unknown"
+    mimeType == com.madmax.player.core.openmpt.TrackerFormats.MIME_TYPE -> "MODULE"
     // FFmpeg demuxer formats first: "wavpack" would otherwise match "wav" below.
     mimeType.contains("wavpack") -> "WAVPACK"
     mimeType.contains("musepack") -> "MPC"

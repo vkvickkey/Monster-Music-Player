@@ -9,14 +9,19 @@ import androidx.media3.extractor.Extractor
 import androidx.media3.extractor.ExtractorsFactory
 import com.madmax.player.core.ffmpeg.FfmpegFormats
 import com.madmax.player.core.ffmpeg.FfmpegSupport
+import com.madmax.player.core.openmpt.OpenMptSupport
+import com.madmax.player.core.openmpt.TrackerFormats
 import com.madmax.player.engine.extractors.AiffExtractor
 import com.madmax.player.engine.extractors.DsdExtractor
+import com.madmax.player.engine.extractors.TrackerExtractor
 
 /**
  * Media3's extractors plus MadMax's own: [AiffExtractor], and [FfmpegExtractor] for formats
  * Media3 cannot open (only when this build includes the FFmpeg demuxer). For local files
  * [DsdExtractor] goes first and plays uncompressed DSF/DSDIFF itself: as DoP when that can be
  * used, else converted to PCM by MadMax's own DSD converter. FFmpeg keeps DST-compressed DSDIFF.
+ * A local file with a tracker-module extension gets [TrackerExtractor] first (libopenmpt), when
+ * this build includes it; if libopenmpt's header check declines, the usual extractors follow.
  */
 @UnstableApi
 class AppExtractorsFactory(context: Context) : ExtractorsFactory {
@@ -34,7 +39,12 @@ class AppExtractorsFactory(context: Context) : ExtractorsFactory {
         // Sniffing is skipped when the list has one entry, so the DSD extractor is only ever
         // added in front: if it declines the file (not DSD, or DST-compressed), the usual
         // extractors take it.
-        return arrayOf<Extractor>(DsdExtractor()) + chosen
+        val front = if (OpenMptSupport.isAvailable && TrackerFormats.hasExtension(uri.lastPathSegment)) {
+            arrayOf<Extractor>(TrackerExtractor(), DsdExtractor())
+        } else {
+            arrayOf<Extractor>(DsdExtractor())
+        }
+        return front + chosen
     }
 
     private fun chooseExtractors(uri: Uri, responseHeaders: Map<String, List<String>>): Array<Extractor> {

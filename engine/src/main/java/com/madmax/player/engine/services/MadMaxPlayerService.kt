@@ -2473,7 +2473,8 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 artworkLabel = extras?.artwork.orEmpty(),
                 lyricsLabel = extras?.lyrics.orEmpty(),
                 decoderReason = AudioInfoLabels.decoderReason(
-                        AudioPreferences.getAudioDecoder(), decoderLabel, ffmpegFallbackActive, ffmpegReader),
+                        AudioPreferences.getAudioDecoder(), decoderLabel, ffmpegFallbackActive, ffmpegReader,
+                        AudioInfoLabels.isTrackerModule(inputFormat?.sampleMimeType, inputFormat?.containerMimeType)),
                 underruns = sinkStats?.underruns ?: -1,
                 bestSound = com.madmax.player.core.audioinfo.BestSoundCheck.State(
                         decoder = AudioPreferences.getAudioDecoder(),

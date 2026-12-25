@@ -1,6 +1,7 @@
 package com.madmax.player.core.audioinfo
 
 import com.madmax.player.core.ffmpeg.FfmpegFormats
+import com.madmax.player.core.openmpt.TrackerFormats
 import com.madmax.player.core.playback.DecoderPolicy
 import java.util.Locale
 import kotlin.math.abs
@@ -177,6 +178,7 @@ object AudioInfoLabels {
             c in LOSSLESS -> "Lossless"
             c in LOSSY -> "Lossy"
             c == "WAVPACK" -> "Lossless or hybrid (WavPack)"
+            c == "MODULE" -> "Rendered from the score (tracker module)"
             else -> null
         }
     }
@@ -214,9 +216,14 @@ object AudioInfoLabels {
     fun isFfmpegReader(sampleMime: String?, containerMime: String?): Boolean =
         sampleMime == RAW && containerMime != null && containerMime in FfmpegFormats.DEMUXER_MIME_TYPES
 
+    /** True for a tracker module that libopenmpt renders into PCM while reading the file. */
+    fun isTrackerModule(sampleMime: String?, containerMime: String?): Boolean =
+        sampleMime == RAW && containerMime == TrackerFormats.MIME_TYPE
+
     /** The MIME type that names the codec the file really uses (see [isFfmpegReader]). */
     fun sourceCodecMime(sampleMime: String?, containerMime: String?): String? =
-        if (isFfmpegReader(sampleMime, containerMime)) containerMime else sampleMime
+        if (isFfmpegReader(sampleMime, containerMime) || isTrackerModule(sampleMime, containerMime)) containerMime
+        else sampleMime
 
     /** Files on the phone (MediaStore, SAF, file paths), as opposed to radio streams. */
     fun isLocalFile(uri: String): Boolean =
@@ -226,7 +233,9 @@ object AudioInfoLabels {
      * Why the running decoder was picked: the user's decoder setting, what Android can open, and
      * whether MadMax switched to FFmpeg after Android's decoder failed. Blank until known.
      */
-    fun decoderReason(setting: Int, runningDecoder: String, fallbackActive: Boolean, ffmpegReader: Boolean = false): String {
+    fun decoderReason(setting: Int, runningDecoder: String, fallbackActive: Boolean, ffmpegReader: Boolean = false,
+                      trackerModule: Boolean = false): String {
+        if (trackerModule) return "Tracker module: libopenmpt plays the score and renders it to PCM"
         if (ffmpegReader) return "FFmpeg decodes this format while reading the file"
         val d = runningDecoder.trim()
         if (d.isEmpty() || d == "Unknown" || d.contains("pending", ignoreCase = true)) return ""

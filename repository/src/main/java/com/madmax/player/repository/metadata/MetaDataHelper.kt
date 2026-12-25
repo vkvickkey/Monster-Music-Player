@@ -85,6 +85,7 @@ object MetaDataHelper {
      * end up in the music library.
      */
     fun File.extractMetadata(): Audio? {
+        if (TrackerLoader.handles(name)) return TrackerLoader.loadFromFile(this)
         if (extension.equals("webm", ignoreCase = true) && hasVideoTrack(absolutePath)) {
             Log.d(TAG, "Skipping WEBM file with video track: $name")
             return null
@@ -118,6 +119,9 @@ object MetaDataHelper {
      * @return A populated [Audio] object, or null if both loaders failed.
      */
     fun DocumentFile.extractMetadata(context: Context): Audio? {
+        if (TrackerLoader.handles(name)) {
+            return TrackerLoader.loadFromUri(context, uri, name ?: uri.lastPathSegment.orEmpty(), length(), lastModified())
+        }
         val isWEBM = name?.endsWith(".WEBM", ignoreCase = true) == true
         if (isWEBM && hasVideoTrack(context, uri)) {
             Log.d(TAG, "Skipping WEBM SAF file with video track: $name")
@@ -150,6 +154,7 @@ object MetaDataHelper {
      * @return A populated [Audio] object, or null if both loaders failed.
      */
     fun SAFFile.extractMetadata(context: Context): Audio? {
+        if (TrackerLoader.handles(name)) return TrackerLoader.loadFromUri(context, uri, name, size, lastModified)
         val isWEBM = name.endsWith(".webm", ignoreCase = true)
         if (isWEBM && hasVideoTrack(context, uri)) {
             Log.d(TAG, "Skipping WEBM SAF file with video track: $name")

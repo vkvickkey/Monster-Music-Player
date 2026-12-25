@@ -27,6 +27,7 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import com.madmax.player.engine.factories.TrackerMediaSourceFactory
 import com.madmax.player.core.net.NetSettings
 import com.madmax.player.core.playback.PlayerTaps
 import com.madmax.player.engine.audio.SharedAudioMixer
@@ -277,7 +278,9 @@ class CrossfadePlayerManager(
         renderersFactory.setEnableDecoderFallback(true)
 
         val player = ExoPlayer.Builder(context, renderersFactory)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(streamDataSourceFactory(), extractorsFactory))
+            .setMediaSourceFactory(streamDataSourceFactory().let { ds ->
+                TrackerMediaSourceFactory(DefaultMediaSourceFactory(ds, extractorsFactory), ds, extractorsFactory)
+            })
             .setAudioAttributes(audioAttributes, handleAudioFocus)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)

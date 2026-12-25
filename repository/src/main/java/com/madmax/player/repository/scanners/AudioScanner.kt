@@ -2,6 +2,8 @@ package com.madmax.player.repository.scanners
 
 import com.madmax.player.core.ffmpeg.FfmpegFormats
 import com.madmax.player.core.ffmpeg.FfmpegSupport
+import com.madmax.player.core.openmpt.OpenMptSupport
+import com.madmax.player.core.openmpt.TrackerFormats
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -50,14 +52,16 @@ class AudioScanner {
 
         /**
          * True for [AUDIO_EXTENSIONS], and for the FFmpeg-only formats (APE, WMA, TAK, WavPack,
-         * Musepack, TTA, DSF, DFF) when this build includes the FFmpeg demuxer. Without it
-         * those files cannot play, so they are kept out of the library.
+         * Musepack, TTA, DSF, DFF) when this build includes the FFmpeg demuxer, and tracker
+         * modules (MOD, S3M, XM, IT, ...) when it includes libopenmpt. Without them those files
+         * cannot play, so they are kept out of the library.
          */
         private fun isAudioExtension(ext: String): Boolean {
             val lower = ext.lowercase()
             return AUDIO_EXTENSIONS.contains(lower) ||
                     (lower in VIDEO_CONTAINER_EXTENSIONS && LibraryPreferences.isScanVideoContainers()) ||
-                    (lower in FfmpegFormats.EXTENSIONS && FfmpegSupport.isAvailable)
+                    (lower in FfmpegFormats.EXTENSIONS && FfmpegSupport.isAvailable) ||
+                    (lower in TrackerFormats.EXTENSIONS && OpenMptSupport.isAvailable)
         }
 
         /** Extensions we recognize as playlist files (M3U, M3U8, PLS and WPL). */

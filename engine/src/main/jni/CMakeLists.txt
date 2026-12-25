@@ -179,3 +179,45 @@ if (EXISTS "${MADMAX_FFMPEG_DIR}/lib/libswresample.a"
 else ()
     message(STATUS "MadMax SWR resampler: not built for ${ANDROID_ABI} (FFmpeg without libswresample)")
 endif ()
+
+# ---------------------------------------------------------------------------
+# Tracker modules (optional) — libopenmpt (BSD-3-Clause) plays MOD, S3M, XM, IT, MPTM and about
+# 40 other module formats. Compiled from the source release unpacked into openmpt/libopenmpt/
+# (see openmpt/README.madmax.md), with the same source folders as libopenmpt's own Makefile.
+# Without it this target is skipped and OpenMptSupport.isAvailable is false.
+# ---------------------------------------------------------------------------
+set(MADMAX_OPENMPT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/openmpt/libopenmpt")
+if (EXISTS "${MADMAX_OPENMPT_DIR}/libopenmpt/libopenmpt_c.cpp")
+    message(STATUS "MadMax tracker modules (libopenmpt): enabled for ${ANDROID_ABI}")
+    file(GLOB MADMAX_OPENMPT_SOURCES
+            "${MADMAX_OPENMPT_DIR}/common/*.cpp"
+            "${MADMAX_OPENMPT_DIR}/soundbase/*.cpp"
+            "${MADMAX_OPENMPT_DIR}/sounddsp/*.cpp"
+            "${MADMAX_OPENMPT_DIR}/soundlib/*.cpp"
+            "${MADMAX_OPENMPT_DIR}/soundlib/plugins/*.cpp"
+            "${MADMAX_OPENMPT_DIR}/soundlib/plugins/dmo/*.cpp")
+    list(SORT MADMAX_OPENMPT_SOURCES)
+    list(APPEND MADMAX_OPENMPT_SOURCES
+            "${MADMAX_OPENMPT_DIR}/libopenmpt/libopenmpt_c.cpp"
+            "${MADMAX_OPENMPT_DIR}/libopenmpt/libopenmpt_cxx.cpp"
+            "${MADMAX_OPENMPT_DIR}/libopenmpt/libopenmpt_impl.cpp"
+            "${MADMAX_OPENMPT_DIR}/libopenmpt/libopenmpt_ext_impl.cpp")
+    add_library(madmax_libopenmpt STATIC ${MADMAX_OPENMPT_SOURCES})
+    target_include_directories(madmax_libopenmpt PUBLIC
+            "${MADMAX_OPENMPT_DIR}"
+            "${MADMAX_OPENMPT_DIR}/src"
+            "${MADMAX_OPENMPT_DIR}/common"
+            "${MADMAX_OPENMPT_DIR}/build/svn_version")
+    target_compile_definitions(madmax_libopenmpt PRIVATE LIBOPENMPT_BUILD)
+    target_compile_features(madmax_libopenmpt PRIVATE cxx_std_17)
+    target_compile_options(madmax_libopenmpt PRIVATE -O2 -fPIC -fexceptions -frtti -w)
+    set_target_properties(madmax_libopenmpt PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+    add_library(madmax_openmpt SHARED openmpt/openmpt_jni.cpp)
+    target_compile_options(madmax_openmpt PRIVATE -Werror=date-time)
+    target_link_libraries(madmax_openmpt madmax_libopenmpt ${log-lib})
+    # Keep only the JNI functions visible; libopenmpt's own symbols stay inside.
+    target_link_options(madmax_openmpt PRIVATE "-Wl,--exclude-libs,ALL")
+else ()
+    message(STATUS "MadMax tracker modules: not built for ${ANDROID_ABI} (no libopenmpt source in openmpt/libopenmpt)")
+endif ()

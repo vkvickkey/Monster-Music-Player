@@ -772,3 +772,14 @@ Built and unit-tested only. Nothing here has been tried on a phone.
 - [ ] Remove a drive that holds a song that is not playing: nothing happens to playback.
 - [ ] USB DAC with a software volume: log shows "volume range … asked, … sent"; the DAC plays at full level, not stuck low.
 - [ ] USB DAC with a hardware knob only: log shows the range was not answered; playback is unchanged.
+
+## 55. Tracker modules (2026-12-25, code only; needs the libopenmpt source in the build)
+
+- [ ] Build log says "MadMax tracker modules (libopenmpt): enabled".
+- [ ] A folder with .mod, .s3m, .xm and .it files: after a scan each shows with its title (or file name), artist when the file has one, the right length, and the format as genre.
+- [ ] A camcorder .MOD video in the same folder is not added.
+- [ ] Each plays start to end and stops at its real end (no endless loop).
+- [ ] Seeking to the middle and near the end lands at the right time.
+- [ ] Audio Info: compression "Rendered from the score (tracker module)", decoder reason names libopenmpt, input 48 kHz.
+- [ ] EQ, DVC, effects and crossfade work on modules like on any song.
+- [ ] Memory: play a 10-minute module; the app's memory stays near what a FLAC uses (no jump of 100+ MB).

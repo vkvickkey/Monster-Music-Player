@@ -37,4 +37,14 @@ are taken from SoX's dither effect (src/dither.c, https://sox.sourceforge.net),
 Copyright (c) 2008-9 robs@users.sourceforge.net, licensed under the GNU Lesser
 General Public License version 2.1 or later.
 
+--------------------------------------------------------------------------------
+libopenmpt (tracker modules)
+--------------------------------------------------------------------------------
+MadMax plays tracker modules (MOD, S3M, XM, IT, MPTM and others) with libopenmpt,
+copyright the OpenMPT Project Developers and Contributors and Olivier Lapicque
+(exact years in the LICENSE file of the source used). BSD 3-Clause licence:
+https://lib.openmpt.org/libopenmpt/license/
+Only builds made with the libopenmpt source in engine/src/main/jni/openmpt/libopenmpt
+include it; MadMax uses its public C API from engine/src/main/jni/openmpt/openmpt_jni.cpp.
+The licence text ships with that source (LICENSE) and must be kept with it.
 
