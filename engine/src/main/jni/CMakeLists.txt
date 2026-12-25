@@ -191,11 +191,11 @@ if (EXISTS "${MADMAX_OPENMPT_DIR}/libopenmpt/libopenmpt_c.cpp")
     message(STATUS "MadMax tracker modules (libopenmpt): enabled for ${ANDROID_ABI}")
     file(GLOB MADMAX_OPENMPT_SOURCES
             "${MADMAX_OPENMPT_DIR}/common/*.cpp"
-            "${MADMAX_OPENMPT_DIR}/soundbase/*.cpp"
             "${MADMAX_OPENMPT_DIR}/sounddsp/*.cpp"
             "${MADMAX_OPENMPT_DIR}/soundlib/*.cpp"
             "${MADMAX_OPENMPT_DIR}/soundlib/plugins/*.cpp"
             "${MADMAX_OPENMPT_DIR}/soundlib/plugins/dmo/*.cpp")
+    # Same 149 files as libopenmpt 0.8.11's own build/android_ndk/Android.mk (checked 2026-12-25).
     list(SORT MADMAX_OPENMPT_SOURCES)
     list(APPEND MADMAX_OPENMPT_SOURCES
             "${MADMAX_OPENMPT_DIR}/libopenmpt/libopenmpt_c.cpp"
@@ -208,14 +208,15 @@ if (EXISTS "${MADMAX_OPENMPT_DIR}/libopenmpt/libopenmpt_c.cpp")
             "${MADMAX_OPENMPT_DIR}/src"
             "${MADMAX_OPENMPT_DIR}/common"
             "${MADMAX_OPENMPT_DIR}/build/svn_version")
-    target_compile_definitions(madmax_libopenmpt PRIVATE LIBOPENMPT_BUILD)
+    # zlib as in libopenmpt's own Android build; the NDK ships it (libz.so on every device).
+    target_compile_definitions(madmax_libopenmpt PRIVATE LIBOPENMPT_BUILD MPT_WITH_ZLIB)
     target_compile_features(madmax_libopenmpt PRIVATE cxx_std_17)
     target_compile_options(madmax_libopenmpt PRIVATE -O2 -fPIC -fexceptions -frtti -w)
     set_target_properties(madmax_libopenmpt PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
     add_library(madmax_openmpt SHARED openmpt/openmpt_jni.cpp)
     target_compile_options(madmax_openmpt PRIVATE -Werror=date-time)
-    target_link_libraries(madmax_openmpt madmax_libopenmpt ${log-lib})
+    target_link_libraries(madmax_openmpt madmax_libopenmpt z ${log-lib})
     # Keep only the JNI functions visible; libopenmpt's own symbols stay inside.
     target_link_options(madmax_openmpt PRIVATE "-Wl,--exclude-libs,ALL")
 else ()

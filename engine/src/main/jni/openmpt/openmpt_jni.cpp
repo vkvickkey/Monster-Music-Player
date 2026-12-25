@@ -153,10 +153,15 @@ Java_com_madmax_player_core_openmpt_OpenMptNative_nativeProbe(
     if (bytes == nullptr) return 0;
     int error = 0;
     const char *message = nullptr;
-    const int r = openmpt_probe_file_header(
-            OPENMPT_PROBE_FILE_HEADER_FLAGS_DEFAULT, bytes, static_cast<size_t>(size),
-            fileSize > 0 ? static_cast<uint64_t>(fileSize) : static_cast<uint64_t>(size),
-            openmpt_log_func_silent, nullptr, nullptr, nullptr, &error, &message);
+    // libopenmpt.h: with the size unknown, use the _without_filesize variant (never guess it).
+    const int r = fileSize > 0
+            ? openmpt_probe_file_header(
+                    OPENMPT_PROBE_FILE_HEADER_FLAGS_DEFAULT, bytes, static_cast<size_t>(size),
+                    static_cast<uint64_t>(fileSize),
+                    openmpt_log_func_silent, nullptr, nullptr, nullptr, &error, &message)
+            : openmpt_probe_file_header_without_filesize(
+                    OPENMPT_PROBE_FILE_HEADER_FLAGS_DEFAULT, bytes, static_cast<size_t>(size),
+                    openmpt_log_func_silent, nullptr, nullptr, nullptr, &error, &message);
     env->ReleaseByteArrayElements(header, bytes, JNI_ABORT);
     if (message) openmpt_free_string(message);
     if (r == OPENMPT_PROBE_FILE_HEADER_RESULT_SUCCESS) return 1;
