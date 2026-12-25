@@ -323,8 +323,26 @@ object AudioPreferences {
         SharedPreferences.getSharedPreferences().edit { putBoolean(OUTPUT_LIMITER, enabled) }
     }
 
+    /**
+     * On by default. The limiter only acts when something in the chain can push peaks past the
+     * ceiling (EQ, preamp, effects, Night Mode), so with nothing switched on audio is untouched.
+     */
     fun isOutputLimiterEnabled(): Boolean {
-        return SharedPreferences.getSharedPreferences().getBoolean(OUTPUT_LIMITER, false)
+        return SharedPreferences.getSharedPreferences().getBoolean(OUTPUT_LIMITER, DEFAULT_OUTPUT_LIMITER)
+    }
+
+    const val DEFAULT_OUTPUT_LIMITER = true
+
+    /**
+     * Global DSP bypass: preamp, EQ, tone, every effect, Night Mode, karaoke and the limiter
+     * stop at once (a 20 ms blend). Volume, fades, ReplayGain, resampling and speed still work.
+     */
+    const val DSP_BYPASS = "dsp_bypass"
+
+    fun isDspBypassed(): Boolean = SharedPreferences.getSharedPreferences().getBoolean(DSP_BYPASS, false)
+
+    fun setDspBypassed(bypassed: Boolean) {
+        SharedPreferences.getSharedPreferences().edit { putBoolean(DSP_BYPASS, bypassed) }
     }
 
     /** Swap left and right at the end of the DSP chain. */

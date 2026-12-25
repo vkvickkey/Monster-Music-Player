@@ -236,13 +236,16 @@ class AudioProcessorManager {
                 Dynamics.tenthsDb(AudioPreferences.getLimiterCeilingTenthsDb()),
                 AudioPreferences.getLimiterReleaseMs().toFloat())
         nativeDspProcessor.setChannelSwap(AudioPreferences.isChannelSwapEnabled())
-        // Night mode runs after the native DSP and re-quantizes the audio, which would throw
-        // the dither away, so dither only runs while night mode is off.
+        nativeDspProcessor.externalStagesActive =
+                EqualizerPreferences.isNightModeEnabled() || EqualizerPreferences.isKaraokeModeEnabled()
+        nativeDspProcessor.isGlobalBypass = AudioPreferences.isDspBypassed()
+        // Night Mode now runs between the DSP's main stage and its limiter, so it comes before
+        // the dither and no longer cancels it.
         // A chosen 16-bit AAudio/Oboe/OpenSL ES stream dithers itself (pcm_convert.h), so the
         // DSP's own dither would be a second pass of noise.
         val nativeSink = usesNativeStream()
         nativeDspProcessor.setDitherEnabled(
-                AudioPreferences.isDitherEnabled() && !EqualizerPreferences.isNightModeEnabled() &&
+                AudioPreferences.isDitherEnabled() &&
                         !OutputPcmFormat.outputDithers(nativeSink, AudioPreferences.getOutputPcmFormat())
         )
         nativeDspProcessor.setDitherType(AudioPreferences.getDitherType())

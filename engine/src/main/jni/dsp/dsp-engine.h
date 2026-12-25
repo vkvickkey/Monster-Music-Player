@@ -34,6 +34,9 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
+#include <atomic>
+#include <pthread.h>
 #include "fft-context.h"
 
 /** Number of ISO 10-band graphic equalizer bands. */
@@ -56,6 +59,8 @@ static constexpr int kPeqTypeLowPass = 3;
 static constexpr int kPeqTypeHighPass = 4;
 static constexpr int kPeqTypeBandPass = 5;
 static constexpr int kPeqTypeNotch = 6;
+/** Flat magnitude, phase turning through 180 degrees at the frequency (RBJ all-pass). */
+static constexpr int kPeqTypeAllPass = 7;
 static constexpr int kPeqTypeMask = 0xFF;
 static constexpr int kPeqChannelShift = 8;
 static constexpr int kPeqChannelBoth = 0;
@@ -211,6 +216,30 @@ struct BiquadState {
  *
  * @author Hamza417
  */
+/** Most look-ahead frames the limiter holds (1.5 ms at 768 kHz is 1152). Power of two. */
+static constexpr int kLimMaxLook = 2048;
+
+/** The EQ and tone settings handed from the settings threads to the audio thread. */
+struct DspEqParams {
+    BiquadCoeffs target[kDspMaxEqBands];
+    int channel[kDspMaxEqBands];
+    int activeBands;
+    bool flat;
+    BiquadCoeffs bassTarget;
+    BiquadCoeffs trebleTarget;
+    bool bassFlat;
+    bool trebleFlat;
+};
+
+/** Stages of one processing call: everything before the limiter, and the limiter onwards. */
+static constexpr int kDspStageMain = 1;
+static constexpr int kDspStageFinish = 2;
+static constexpr int kDspStageAll = kDspStageMain | kDspStageFinish;
+
+static constexpr uint32_t kEffectDirtyBass = 1u;
+static constexpr uint32_t kEffectDirtyLoudness = 2u;
+static constexpr uint32_t kEffectDirtySpatial = 4u;
+
 struct DspContext {
 
     /**
@@ -563,6 +592,39 @@ struct DspContext {
     float levelerReleaseCoeff;  ///< Per-block coefficient for gain going up (~2.5 s).
     float levelerGainDb;        ///< Current applied gain in dB.
     float levelerGainLin;       ///< Current applied gain, linear.
+
+    /* ---- Parameter hand-over (settings threads -> audio thread) ----
+     * The EQ and tone settings are written into [eqPending] under [eqWriteLock] with [eqSeq]
+     * odd while writing (a seqlock). The audio thread copies them at the start of a block only
+     * when [eqSeq] is even and unchanged across the copy, so it never runs a filter built from
+     * half of one setting and half of another (which can be unstable). It never waits. */
+    DspEqParams eqPending;
+    DspEqParams eqScratch;      ///< Audio thread's copy, checked before it is used.
+    std::atomic<uint32_t> eqSeq;
+    uint32_t eqSeqApplied;      ///< Audio thread only.
+    pthread_mutex_t eqWriteLock;
+    bool eqRunning;             ///< Audio thread: the EQ ran in the last block.
+    bool bassRunning;           ///< Audio thread: the bass shelf ran in the last block.
+    bool trebleRunning;         ///< Audio thread: the treble shelf ran in the last block.
+
+    /** Effects whose filters must be rebuilt on the audio thread (kEffectDirty* bits). */
+    std::atomic<uint32_t> effectsDirty;
+
+    /* ---- Look-ahead limiter ----
+     * Every block passes through a [limLook] - 1 frame delay. The gain for a delayed sample is
+     * the average, over the look-ahead window, of the minimum gain any sample in that window
+     * needs, so the gain is already down when the peak arrives and moves smoothly. */
+    float limDelay[kLimMaxLook * kDspMaxChannels];
+    float limBox[kLimMaxLook];   ///< Last [limLook] released gains.
+    float limMinVal[kLimMaxLook];///< Monotonic deque for the sliding minimum (ring).
+    int64_t limMinIdx[kLimMaxLook];
+    int limMinHead;
+    int limMinTail;
+    int limPos;                  ///< Ring position, 0 .. limLook - 1.
+    int limLook;                 ///< Look-ahead in frames (1.5 ms).
+    int64_t limFrame;            ///< Frames seen, for the deque's window test.
+    double limBoxSum;
+    float limRelGain;            ///< Gain after release smoothing, before the averaging.
 
     /** Sample rate of the current audio format in Hz. */
     int sampleRate;

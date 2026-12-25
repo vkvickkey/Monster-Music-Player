@@ -104,9 +104,12 @@ object AudioAutoConfigurator {
 
     /**
      * True when an equalizer setting or an effect would change the sound. A switched-on but flat
-     * graphic EQ does not count; a parametric EQ always does.
+     * graphic EQ does not count; a parametric EQ always does. The limiter alone doesn't count
+     * (it only acts when something else can raise peaks), and nothing counts while the global
+     * DSP bypass is on.
      */
     private fun isDspInUse(): Boolean {
+        if (AudioPreferences.isDspBypassed()) return false
         val eqActive = EqualizerPreferences.isEqEnabled() && (
                 EqualizerPreferences.getEqMode() == EqualizerPreferences.EQ_MODE_PARAMETRIC ||
                         EqualizerPreferences.getAllBandGains().any { it != 0f } ||
@@ -117,7 +120,6 @@ object AudioAutoConfigurator {
                 AudioPreferences.isCrossfeedEnabled() ||
                 AudioPreferences.isMonoOutputEnabled() ||
                 AudioPreferences.isChannelSwapEnabled() ||
-                AudioPreferences.isOutputLimiterEnabled() ||
                 EqualizerPreferences.isKaraokeModeEnabled() ||
                 EqualizerPreferences.isNightModeEnabled() ||
                 EffectsPreferences.isSpatialEnabled() ||

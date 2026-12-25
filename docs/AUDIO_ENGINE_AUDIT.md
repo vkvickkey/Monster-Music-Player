@@ -33,6 +33,61 @@ dithers now (every route takes float; the Dither row is no longer listed as acti
 applied to a bit-perfect stream or DoP. The service's unused renderers factory still builds an old-style
 chain; no player uses it.
 
+## Batch E, DSP bypass, limiter and safe parameter changes (built and unit-tested 2026-12-25, not device-tested)
+
+Processing order on every route now:
+
+```
+DVC / fades / ducking → [ karaoke → DSP up to the limiter → Night Mode → limiter → dither ] → peak guard
+                         └──────────── skipped by the global DSP bypass (20 ms blend) ────────────┘
+```
+
+- **Global DSP bypass** (Settings › Audio › Equalizer & Tone, "Bypass all DSP"). Turns off the
+  preamp, EQ, tone, every effect, Night Mode, karaoke and the limiter. Volume, fades, ReplayGain,
+  resampling, speed and the final peak guard keep working. Switching it blends processed and
+  unprocessed audio over 20 ms (`DspBypassFade`). When processing comes back after a full bypass, every
+  filter, effect, reverb and limiter memory is cleared first (`nativeDspResetState`), so no stale
+  audio plays. While bypassed, Audio Info lists no effects, and auto setup counts the DSP as not in use.
+- **Night Mode before the limiter.** The native chain is split into a main stage and a finish stage
+  (limiter, dither, output meter, visualizer feed). The sink runs main → Night Mode → finish, so
+  Night Mode's makeup gain can no longer push past the limiter's ceiling. Dither no longer has to be
+  switched off for Night Mode.
+- **Look-ahead limiter.** 1.5 ms look-ahead: the gain for each sample is the average, over the
+  look-ahead window, of the smallest gain any sample in that window needs, then released by the
+  chosen release time. The gain is already down when a peak arrives and moves smoothly (the old
+  limiter dropped in one sample). The 1.5 ms delay is always there, on or off, so switching it
+  never jumps. A layout with more than 2 channels uses the old instant limiter.
+- **Limiter on by default, auto.** The switch now defaults to on. The limiter only acts when
+  something in the chain can raise peaks (preamp boost, EQ or tone, width, balance, saturation,
+  reverb, crossfeed, mono, an effect, Night Mode or karaoke). With nothing on, audio is left exactly
+  as it is, so a master peaking at 0 dBFS is not touched. Audio Info's meters and stage list follow
+  the real state. Auto headroom itself was already in Batch C (no-DVC headroom Auto and DVC "Smooth
+  EQ at high volume").
+- **All-pass filter** (parametric EQ type 7, RBJ). Flat level, phase turns through 180° at the
+  frequency. In the band editor, and read from AutoEQ / Equalizer APO files ("AP").
+- **Nyquist guard.** A band at or above 0.49 × sample rate is left flat: before, a 16 kHz graphic
+  band at 22.05 or 32 kHz was built above Nyquist and boosted a folded-down frequency, and a
+  parametric peak was moved to just under Nyquist. High-pass, band-pass and low shelf are built at
+  the guard frequency instead, since they act on everything below.
+- **Safe parameter changes.** EQ and tone settings are handed to the audio thread with a seqlock:
+  the settings thread writes a whole new set under its own lock; the audio thread takes it only
+  when it is complete and never waits. A filter can no longer run with half of one setting and half
+  of another (which can be unstable). Bass Enhance, Loudness and Spatial room changes are rebuilt on
+  the audio thread instead of under it. EQ, bass and treble filter memory is cleared when a stage
+  starts again after being skipped.
+- **Real-time.** The DSP now works on the caller's array with its length (no per-block copy when
+  the scratch array is larger), pinned with `GetPrimitiveArrayCritical`. The EQ setters copy their
+  arrays with `Get…ArrayRegion`.
+
+Tests: `DspBypassFadeTest` (5), `DspNativeContractTest` (4: filter types and stages match
+`dsp-engine.h`). Full check: build successful, 507 unit tests, 0 failures. The first fade test
+run found a real rounding defect (the blend stopped a hair short of its end); fixed. The native limiter, all-pass and Nyquist guard have no host-side test (no host
+C++ compiler here); they need the device checks in checklist section 46.
+
+Still open after Batch E: going to a flat EQ or tone still stops that filter at once while its
+coefficients are still gliding (a possible faint click). The bypass blend briefly mixes audio that
+differs by the limiter's 1.5 ms delay. Dither at the real output depth is Batch F.
+
 ## Batch D, true bit-perfect and USB (built and unit-tested 2026-12-25, not device-tested)
 
 Bit-perfect:
@@ -209,7 +264,7 @@ Native DSP order: preamp → EQ (graphic or parametric) → bass shelf → trebl
 | **B (built 2026-12-25)** | Resampler fallback reported truthfully. Distinct SoX quality steps plus a phase setting. Keep the filter tail on rate change. Flush at end of stream. Build coefficient tables off the audio thread. Offer only rates the device supports. Read back the real stream rate. | 7, 8 |
 | **C (built 2026-12-25)** | DVC per output, auto headroom, no jump on enable, restore every device's volume. ReplayGain known before the first sample, with a ramped gapless change. Clip guard without a peak tag. | 5 |
 | **D (built 2026-12-25)** | True bit-perfect: bypass DVC, fades, headroom and software volume, or refuse with a reason. USB rate verification, async feedback, release on pause, UAC2 rate ranges. | 4 |
-| E | Global DSP bypass, all-pass filter, Nyquist guard, limiter-on default with auto headroom, atomic coefficient updates. | 9 |
+| **E (built 2026-12-25)** | Global DSP bypass, all-pass filter, Nyquist guard, limiter-on default with auto headroom, atomic coefficient updates. Night Mode before the limiter; look-ahead limiter. | 9 |
 | F | Dither on every route at the real output depth (16/24/32), with no double dither. Optional Float64 processing mode. | 7, 9 |
 | G | Better DSD → PCM filter, native DSD where the DAC supports it. | 9 |
 | H | Audio Info: requested vs actual everywhere, real routed device, per-stage active/bypassed/unsupported with reason, refresh on settings change. Per-device profiles. "Reset audio settings". | 8, 9 |

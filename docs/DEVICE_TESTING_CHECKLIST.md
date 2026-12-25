@@ -617,3 +617,20 @@ Built and unit-tested only. Nothing here has been tried on a phone.
 - [ ] Long playback (30 min+) on an async DAC: no clicks or dropouts building up over time.
 - [ ] Pause for longer than "Release DAC when paused", then play: playback resumes correctly at the right rate (a short delay is expected).
 - [ ] "Release DAC when paused" = Never: a long pause, then play, resumes at once.
+
+## 46. DSP bypass, limiter and safe EQ changes (2026-12-25)
+
+Built and unit-tested only. Nothing here has been tried on a phone.
+
+- [ ] Settings › Audio › Equalizer & Tone › "Bypass all DSP" while a boosted EQ plays: the EQ stops within a moment, with no click; switching back brings it back with no click or burst.
+- [ ] With the bypass on: volume, fades, ReplayGain and speed still work; Audio Info lists no effects.
+- [ ] Bypass on for a while, then off: the first moment after switching back has no stale reverb or echo.
+- [ ] Fresh install (or limiter never touched): the limiter switch shows on.
+- [ ] Limiter on, EQ flat and no effects: a loud 0 dBFS master plays unchanged (Audio Info shows no Limiter row and no limiter gain).
+- [ ] Limiter on, +12 dB bass boost on a loud track: no audible clipping or pumping; Audio Info shows limiter gain below 0 dB.
+- [ ] Night Mode on with high makeup gain and the limiter on: peaks stay under the ceiling (Audio Info peak out).
+- [ ] Parametric EQ: add an All-pass band; the level does not change; it saves and reloads.
+- [ ] Import an AutoEQ / Equalizer APO file with an "AP" filter line: the band is imported as All-pass.
+- [ ] 10-band EQ with +12 dB at 16 kHz on a 22.05 or 32 kHz file: no boost appears in the mids or lows.
+- [ ] Drag EQ sliders and parametric nodes fast while playing: no crackles, bursts or dropouts.
+- [ ] Change Bass Enhance cutoff, Loudness level and Spatial room size while playing: no crackles.

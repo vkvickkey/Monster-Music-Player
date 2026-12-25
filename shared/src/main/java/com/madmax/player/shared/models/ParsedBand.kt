@@ -22,6 +22,12 @@ data class ParsedBand(
         const val TYPE_BAND_PASS = 5
         const val TYPE_NOTCH = 6
 
+        /** Flat level, phase turning through 180 degrees at the frequency (RBJ all-pass). */
+        const val TYPE_ALL_PASS = 7
+
+        /** True for shapes with no gain of their own: low/high/band-pass, notch, all-pass. */
+        fun isGainless(shape: Int): Boolean = shape in TYPE_LOW_PASS..TYPE_ALL_PASS
+
         // Channel, stored in bits 8-9 of [type]. Must match kPeqChannel* in dsp-engine.h.
         const val CHANNEL_BOTH = 0
         const val CHANNEL_LEFT = 1

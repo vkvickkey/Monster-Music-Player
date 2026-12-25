@@ -26,6 +26,7 @@ import com.madmax.player.engine.managers.PlaybackVolumeManager
 import com.madmax.player.engine.dsd.DopRoute
 import com.madmax.player.engine.dsd.DsdRemaster
 import com.madmax.player.engine.processors.AAudioOutputProcessor
+import com.madmax.player.engine.processors.DspProcessor
 import com.madmax.player.engine.processors.NativeDspAudioProcessor
 import com.madmax.player.engine.processors.KaraokeProcessor
 import com.madmax.player.engine.processors.NightModeProcessor
@@ -1513,7 +1514,6 @@ class MadMaxAudioSink(
     private fun runChain(n: Int, channels: Int, rate: Int, out: ProcessedBlock, ptsUs: Long, isDop: Boolean): Int {
         val a = chainInput
         val bitPerfect = nativeDsp.isBypassedForBitPerfect
-        if (!isDop && !bitPerfect) karaoke?.processFloatInPlace(a, n, channels)
         // Bit-perfect and DoP audio leaves untouched: no DVC, fade, duck or headroom gain. Fades
         // still complete (at once) so pause and track changes do not wait for them. If DVC came
         // on during a bit-perfect stream (the output policy then reopens it without bit-perfect),
@@ -1523,11 +1523,17 @@ class MadMaxAudioSink(
         } else {
             PlaybackVolumeManager.processor.processInPlace(a, n, channels, rate)
         }
-        nativeDsp.processInPlace(a, n, channels)
-        if (!isDop && !bitPerfect) {
+        // The user's processing: karaoke, then the DSP up to the limiter, then Night Mode, then
+        // the DSP's limiter, so Night Mode's makeup gain can never push past the ceiling. The
+        // global DSP bypass skips all of it, blending over 20 ms when switched; DoP and
+        // bit-perfect audio never enter it.
+        if (!isDop && nativeDsp.startBlock(a, n, channels)) {
+            karaoke?.processFloatInPlace(a, n, channels)
+            nativeDsp.processInPlace(a, n, channels, DspProcessor.STAGE_MAIN, rate)
             compressor?.processFloatInPlace(a, n, channels, rate)
-            PeakGuard.process(a, n)
+            nativeDsp.processInPlace(a, n, channels, DspProcessor.STAGE_FINISH, rate)
         }
+        if (!isDop && !bitPerfect) PeakGuard.process(a, n)
         visualizer.feedFloat(a, n, channels)
         val stretched = if (isDop || bitPerfect) SpeedStage.PASSTHROUGH else speedStage.process(a, n, channels, rate)
         if (stretched == SpeedStage.PASSTHROUGH) out.load(a, n, ptsUs) else out.load(speedStage.output, stretched, ptsUs)

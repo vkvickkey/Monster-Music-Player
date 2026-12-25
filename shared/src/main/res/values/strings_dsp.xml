@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dsp_bypass">Bypass all DSP</string>
+    <string name="dsp_bypass_summary">Turns off the preamp, equalizer, tone, every effect, Night Mode, karaoke and the limiter at once, to compare with the untouched sound. Volume, fades, ReplayGain, resampling and speed keep working. Switching blends over 20 ms, so it never clicks.</string>
+    <string name="output_limiter_auto_summary">Keeps peaks under the ceiling with a 1.5 ms look-ahead, so EQ, preamp and effect boosts never clip. It only acts when something in the chain can raise peaks: with nothing switched on, audio is left exactly as it is.</string>
+    <string name="eq_filter_all_pass">All-pass</string>
+</resources>

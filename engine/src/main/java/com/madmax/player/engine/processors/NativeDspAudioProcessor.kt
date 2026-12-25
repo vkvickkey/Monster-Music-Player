@@ -7,6 +7,7 @@ import androidx.media3.common.util.UnstableApi
 import com.madmax.player.core.audioinfo.LiveLevels
 import com.madmax.player.core.dsp.Dither
 import com.madmax.player.core.dsp.Dynamics
+import com.madmax.player.engine.audio.DspBypassFade
 import com.madmax.player.engine.utils.PcmUtils
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -90,6 +91,21 @@ class NativeDspAudioProcessor(
      */
     @Volatile
     var isBypassedForBitPerfect: Boolean = false
+
+    /**
+     * The user's global DSP bypass: preamp, EQ, tone, every effect, Night Mode, karaoke and the
+     * limiter all stop, with a 20 ms blend either way. Volume, fades, ReplayGain, resampling,
+     * speed and the final clip guard keep working. Unlike [isBypassedForBitPerfect] this does
+     * not ask for a bit-perfect stream.
+     */
+    @Volatile
+    var isGlobalBypass: Boolean = false
+
+    private val bypassFade = DspBypassFade()
+    private var dryBuf = FloatArray(MIN_DRY_SAMPLES)
+    private var blockActive = false
+    private var blockBegun = false
+    private var blockBlends = false
 
     @Volatile
     var eqEnabled: Boolean = true
@@ -407,7 +423,8 @@ class NativeDspAudioProcessor(
          * so [DefaultAudioSink]'s chain doesn't process (and waste CPU on) the same
          * audio that the intercept branch already processed.
          */
-        if (!active || isBypassedForDirectOutput || isBypassedForBitPerfect) {
+        if (!active || isBypassedForDirectOutput || isBypassedForBitPerfect ||
+                (isGlobalBypass && bypassFade.wet <= 0f)) {
             outputBuffer = inputBuffer
             return
         }
@@ -446,7 +463,7 @@ class NativeDspAudioProcessor(
          * The `preamp == 1f` check is exact because [preampLinearGain] is set to
          * `10f.pow(0f / 20f)` = `1.0f` exactly under IEEE 754 when the dB value is 0.
          */
-        if (encoding == C.ENCODING_PCM_FLOAT && preamp == 1f) {
+        if (encoding == C.ENCODING_PCM_FLOAT) {
             inputBuffer.asFloatBuffer().get(workBuf)
             inputBuffer.position(inputBuffer.limit())
         } else {
@@ -456,8 +473,13 @@ class NativeDspAudioProcessor(
              * any arithmetic — it is never stored back as an integer.
              */
             for (i in 0 until numSamples) {
-                workBuf[i] = PcmUtils.readFloat(inputBuffer, encoding) * preamp
+                workBuf[i] = PcmUtils.readFloat(inputBuffer, encoding)
             }
+        }
+        // Global DSP bypass: decide the block and keep a dry copy if it is fading.
+        val processBlock = beginBlock(dsp, workBuf, numSamples)
+        if (processBlock && preamp != 1f) {
+            for (i in 0 until numSamples) workBuf[i] *= preamp
         }
 
         /**
@@ -471,7 +493,15 @@ class NativeDspAudioProcessor(
             appliedDitherType = ditherType
         }
         applyDitherBits(dsp, if (ditherEnabled) ditherBitsFor(encoding) else 0)
-        dsp.processAudio(workBuf)
+        if (processBlock) {
+            dsp.processAudio(workBuf, numSamples, DspProcessor.STAGE_ALL)
+            if (blockBlends) {
+                bypassFade.blend(dryBuf, workBuf, numSamples, inputFormat.channelCount.coerceAtLeast(1),
+                        if (inputFormat.sampleRate > 0) inputFormat.sampleRate else DEFAULT_RATE)
+            }
+            blockActive = false
+        }
+        blockBegun = false
         publishLevels(workBuf, inputFormat.channelCount, workBuf.size)
 
         /**
@@ -567,46 +597,100 @@ class NativeDspAudioProcessor(
     }
 
     /**
-     * Same as [processInPlace] but only treats the first [length] elements of [samples]
-     * as valid audio. When [samples] is exactly [length] elements the array is processed
-     * directly with zero allocation — this is the steady-state fast path.
-     *
-     * When [samples] is larger than [length] (the reusable scratch buffer was grown for a
-     * bigger previous frame), we trim to a copy, run the DSP, then write the results back
-     * into [samples[0..[length])] so the caller sees fully processed data. Without the
-     * copy-back step the caller would push the original unprocessed bytes to hardware and
-     * EQ / preamp / bass / treble would appear to have no effect at all.
+     * Same as [processInPlace] but only treats the first [length] elements of [samples] as audio.
+     * The native engine works on the caller's array directly (no copy, no allocation), whatever
+     * its size. [stages] is [DspProcessor.STAGE_ALL], or [DspProcessor.STAGE_MAIN] and then
+     * [DspProcessor.STAGE_FINISH] with the Night Mode compressor in between, so the compressor
+     * runs before the limiter. While the global DSP bypass is on nothing is processed; switching
+     * it blends between the two over 20 ms (see [DspBypassFade]).
      *
      * @param samples  Buffer that holds the audio data (may be larger than [length]).
      * @param length   Number of valid samples at the start of [samples].
      */
-    fun processInPlace(samples: FloatArray, length: Int, channels: Int = inputFormat.channelCount) {
-        if (isBypassedForBitPerfect) return
-        val dsp = dspProcessor ?: return
-        val preamp = preampLinearGain
-        syncOutputStages(dsp, force = false)
-
-        // Every output route takes float samples (the AudioTrack one included), so dither at a
-        // fixed 16 or 24 bits would only add noise here.
-        applyDitherBits(dsp, 0)
-
-        if (samples.size == length) {
-            if (preamp != 1f) {
-                for (i in 0 until length) samples[i] *= preamp
+    fun processInPlace(
+            samples: FloatArray,
+            length: Int,
+            channels: Int = inputFormat.channelCount,
+            stages: Int = DspProcessor.STAGE_ALL,
+            sampleRate: Int = inputFormat.sampleRate
+    ) {
+        if (stages and DspProcessor.STAGE_MAIN != 0) {
+            if (!blockBegun && !startBlock(samples, length, channels)) return
+            val dsp = dspProcessor
+            if (dsp != null) {
+                val preamp = preampLinearGain
+                syncOutputStages(dsp, force = false)
+                // Every output route takes float samples (the AudioTrack one included), so dither
+                // at a fixed 16 or 24 bits would only add noise here.
+                applyDitherBits(dsp, 0)
+                if (preamp != 1f) {
+                    for (i in 0 until length) samples[i] *= preamp
+                }
+                dsp.processAudio(samples, length, DspProcessor.STAGE_MAIN)
             }
-            dsp.processAudio(samples)
-            publishLevels(samples, channels, length)
-        } else {
-            // Work on a correctly-sized copy so the native engine only sees valid frames,
-            // then write the processed values back so the caller's push uses correct data.
-            val slice = samples.copyOf(length)
-            if (preamp != 1f) {
-                for (i in 0 until length) slice[i] *= preamp
-            }
-            dsp.processAudio(slice)
-            publishLevels(slice, channels, length)
-            slice.copyInto(samples, endIndex = length)
         }
+        if (stages and DspProcessor.STAGE_FINISH != 0) {
+            if (!blockActive) {
+                blockBegun = false
+                return
+            }
+            dspProcessor?.processAudio(samples, length, DspProcessor.STAGE_FINISH)
+            if (blockBlends) {
+                bypassFade.blend(dryBuf, samples, length, channels.coerceAtLeast(1),
+                        if (sampleRate > 0) sampleRate else DEFAULT_RATE)
+            }
+            publishLevels(samples, channels, length)
+            blockActive = false
+            blockBegun = false
+        }
+    }
+
+    /**
+     * Starts a block on the direct outputs: decides whether the user's processing applies to it
+     * (false while bit-perfect, or once the global DSP bypass has fully taken over) and, while
+     * the bypass is fading, keeps the dry copy the fade blends with. The sink calls it before
+     * karaoke, so karaoke and Night Mode fade with the DSP. [processInPlace] calls it itself
+     * when the sink didn't.
+     */
+    fun startBlock(samples: FloatArray, length: Int, channels: Int = inputFormat.channelCount): Boolean {
+        blockBegun = false
+        blockActive = false
+        if (isBypassedForBitPerfect || length <= 0) return false
+        if (!beginBlock(dspProcessor, samples, length)) {
+            // Bypassed: the live meter still shows what goes out.
+            publishLevels(samples, channels, length)
+            return false
+        }
+        blockBegun = true
+        return true
+    }
+
+    /** Decides the block's bypass state; keeps a dry copy while fading. False: skip the DSP. */
+    private fun beginBlock(dsp: DspProcessor?, samples: FloatArray, length: Int): Boolean {
+        when (bypassFade.begin(isGlobalBypass)) {
+            DspBypassFade.Block.SKIP -> {
+                blockActive = false
+                return false
+            }
+            DspBypassFade.Block.PROCESS -> blockBlends = false
+            DspBypassFade.Block.START -> {
+                dsp?.resetState()
+                keepDry(samples, length)
+                blockBlends = true
+            }
+            DspBypassFade.Block.FADE -> {
+                keepDry(samples, length)
+                blockBlends = true
+            }
+        }
+        blockActive = true
+        return true
+    }
+
+    private fun keepDry(samples: FloatArray, length: Int) {
+        // Grows only when a bigger block than any before arrives; steady state allocates nothing.
+        if (dryBuf.size < length) dryBuf = FloatArray(maxOf(length, MIN_DRY_SAMPLES))
+        System.arraycopy(samples, 0, dryBuf, 0, length)
     }
 
     /**
@@ -846,6 +930,36 @@ class NativeDspAudioProcessor(
         limiterReleaseMs = releaseMs.coerceIn(5f, 2000f)
     }
 
+    /**
+     * Night Mode or karaoke is on. They run outside this class (between the DSP's stages), and
+     * Night Mode's makeup gain can raise peaks, so they count for the limiter's auto mode.
+     */
+    @Volatile
+    var externalStagesActive: Boolean = false
+
+    /**
+     * Whether the limiter really runs: it is switched on and something in the chain can push
+     * peaks up (preamp boost, EQ or tone, width, saturation, reverb, crossfeed, mono sum, an
+     * effect, Night Mode or karaoke). With nothing in the chain, untouched audio is never
+     * limited, so a master that peaks at 0 dBFS plays exactly as it is. No allocation: it runs
+     * every block.
+     */
+    fun isLimiterEngaged(): Boolean = limiterEnabled && chainCanRaisePeaks()
+
+    private fun chainCanRaisePeaks(): Boolean {
+        if (externalStagesActive || preampLinearGain > 1f) return true
+        if (eqEnabled) {
+            val g = bandGains
+            for (i in g.indices) if (g[i] != 0f) return true
+            val p = peqGains
+            if (p.isNotEmpty()) return true
+        }
+        return bassDb != 0f || trebleDb != 0f || stereoWidth != 1f || pan != 0f ||
+                saturationDrive > 0f || reverbMix > 0f || crossfeedEnabled || monoOutput ||
+                bassEnhanceEnabled || loudnessEnabled || clarityEnabled || spatialEnabled ||
+                levelerEnabled
+    }
+
     /** Swaps left and right (headphones worn the other way round). */
     fun setChannelSwap(enabled: Boolean) {
         channelSwap = enabled
@@ -949,7 +1063,7 @@ class NativeDspAudioProcessor(
             dsp.setMonoOutput(mono)
             appliedMonoOutput = mono
         }
-        val limOn = limiterEnabled
+        val limOn = isLimiterEngaged()
         val limDb = limiterCeilingDb
         if (force || limOn != appliedLimiterEnabled || limDb != appliedLimiterCeilingDb) {
             dsp.setLimiter(limOn, limDb)
@@ -1048,12 +1162,12 @@ class NativeDspAudioProcessor(
 
     /**
      * Names of the processing stages that currently change the signal, for Audio Info's chain
-     * view and the scores. Empty only while bypassed for bit-perfect: on the direct outputs
+     * view and the scores. Empty while bypassed for bit-perfect or by the global DSP bypass: on the direct outputs
      * (USB DAC, AAudio, Oboe/OpenSL) the same chain runs through [processInPlace]. Mirrors
      * the native engine: the band EQ follows [eqEnabled]; tone and effects run independently.
      */
     fun activeEffectNames(): List<String> {
-        if (isBypassedForBitPerfect) return emptyList()
+        if (isBypassedForBitPerfect || isGlobalBypass) return emptyList()
         return buildList {
             if (preampLinearGain != 1f) add("Preamp")
             if (eqEnabled && (bandGains.any { it != 0f } || peqGains.any { it != 0f })) add("EQ")
@@ -1070,7 +1184,7 @@ class NativeDspAudioProcessor(
             if (levelerEnabled) add("Leveler")
             if (channelSwap) add("L/R swapped")
             if (monoOutput) add("Mono")
-            if (limiterEnabled) add("Limiter")
+            if (isLimiterEngaged()) add("Limiter")
             // Not listed: every route now runs processInPlace, which turns dither off because
             // every route takes float. Dither at the real output depth is a later step.
         }
@@ -1079,6 +1193,11 @@ class NativeDspAudioProcessor(
     companion object {
         /** Number of ISO 10-band EQ bands managed by this processor. */
         const val BAND_COUNT = 10
+
+        /** First size of the dry copy kept while the bypass fades (grows if a block is bigger). */
+        private const val MIN_DRY_SAMPLES = 16384
+
+        private const val DEFAULT_RATE = 48000
     }
 }
 

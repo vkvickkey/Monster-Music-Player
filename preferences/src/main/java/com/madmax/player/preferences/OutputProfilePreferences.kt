@@ -216,7 +216,7 @@ object OutputProfilePreferences {
                 putInt(AudioPreferences.DITHER_TYPE, json.optInt(JSON_OUT_DITHER_TYPE, 1).coerceIn(0, 8))
             }
             if (json.has(JSON_OUT_LIMITER)) {
-                putBoolean(AudioPreferences.OUTPUT_LIMITER, json.optBoolean(JSON_OUT_LIMITER, false))
+                putBoolean(AudioPreferences.OUTPUT_LIMITER, json.optBoolean(JSON_OUT_LIMITER, AudioPreferences.DEFAULT_OUTPUT_LIMITER))
             }
             // Profiles saved before these existed keep the current values.
             if (json.has(JSON_OUT_LIMITER_CEILING)) {

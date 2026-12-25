@@ -337,7 +337,7 @@ object PEQFileParser {
         // The filter type keyword should be next. Reject unsupported shapes outright.
         val type = tokens.getOrNull(i)?.uppercase() ?: return null
         // Type codes match kPeqType* in dsp-engine.h: 0 peak, 1 low shelf, 2 high shelf,
-        // 3 low-pass, 4 high-pass, 5 band-pass, 6 notch. AP and MODAL filters are skipped.
+        // 3 low-pass, 4 high-pass, 5 band-pass, 6 notch, 7 all-pass. MODAL filters are skipped.
         val filterType = when {
             type.startsWith("PK") || type.startsWith("PEQ") -> ParsedBand.TYPE_PEAKING
             type.startsWith("LS") -> ParsedBand.TYPE_LOW_SHELF
@@ -346,9 +346,10 @@ object PEQFileParser {
             type.startsWith("HP") -> ParsedBand.TYPE_HIGH_PASS
             type.startsWith("BP") -> ParsedBand.TYPE_BAND_PASS
             type == "NO" || type.startsWith("NOTCH") -> ParsedBand.TYPE_NOTCH
+            type == "AP" || type.startsWith("ALLPASS") -> ParsedBand.TYPE_ALL_PASS
             else -> return null
         }
-        val isGainless = filterType >= ParsedBand.TYPE_LOW_PASS
+        val isGainless = ParsedBand.isGainless(filterType)
 
         var freq: Float? = null
         var gain: Float? = null

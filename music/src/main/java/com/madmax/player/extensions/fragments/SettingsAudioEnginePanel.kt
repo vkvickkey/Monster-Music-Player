@@ -726,9 +726,22 @@ internal fun BasePreferenceFragment.buildEngineSection(section: String?): List<P
             },
             AudioPreferences::getDitherType, AudioPreferences::setDitherType)
 
+    val dspBypassToggle = Preference(
+            title = R.string.dsp_bypass,
+            summary = R.string.dsp_bypass_summary,
+            icon = R.drawable.ic_skip,
+            type = PreferenceType.SWITCH,
+            onPreferenceAction = { view, _ ->
+                AudioPreferences.setDspBypassed((view as MadMaxSwitch).isChecked)
+            },
+            valueProvider = Supplier {
+                AudioPreferences.isDspBypassed()
+            }
+    )
+
     val limiterToggle = Preference(
             title = R.string.output_limiter,
-            summary = R.string.output_limiter_summary,
+            summary = R.string.output_limiter_auto_summary,
             icon = R.drawable.ic_volume_up,
             type = PreferenceType.SWITCH,
             onPreferenceAction = { view, _ ->
@@ -1217,6 +1230,7 @@ internal fun BasePreferenceFragment.buildEngineSection(section: String?): List<P
         preferences.add(ditherTypePopup)
     }
     addIf(AudioSubPanel.SECTION_TONE) {
+        preferences.add(dspBypassToggle)
         preferences.add(limiterToggle)
         preferences.add(limiterCeilingPopup)
         preferences.add(limiterReleasePopup)

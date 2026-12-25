@@ -141,7 +141,8 @@ class EqualizerBandInputDialog : ScopedDialogFragment() {
                 ParsedBand.TYPE_LOW_PASS,
                 ParsedBand.TYPE_HIGH_PASS,
                 ParsedBand.TYPE_BAND_PASS,
-                ParsedBand.TYPE_NOTCH
+                ParsedBand.TYPE_NOTCH,
+                ParsedBand.TYPE_ALL_PASS
         )
 
         private val FILTER_SHAPE_LABELS = intArrayOf(
@@ -151,7 +152,8 @@ class EqualizerBandInputDialog : ScopedDialogFragment() {
                 R.string.eq_filter_low_pass,
                 R.string.eq_filter_high_pass,
                 R.string.eq_filter_band_pass,
-                R.string.eq_filter_notch
+                R.string.eq_filter_notch,
+                R.string.eq_filter_all_pass
         )
 
         /** Channels offered in the editor, in chip order. */

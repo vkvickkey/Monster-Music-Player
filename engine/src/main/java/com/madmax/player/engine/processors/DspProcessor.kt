@@ -226,8 +226,27 @@ class DspProcessor(
      * @param pcmBuffer Interleaved PCM float array; modified in-place by the native engine.
      */
     fun processAudio(pcmBuffer: FloatArray) {
+        processAudio(pcmBuffer, pcmBuffer.size, STAGE_ALL)
+    }
+
+    /**
+     * Processes the first [length] samples of [pcmBuffer] in place, with no copy. [stages] is
+     * [STAGE_MAIN] (everything before the limiter), [STAGE_FINISH] (limiter, dither, output
+     * meter, visualizer) or [STAGE_ALL]; running MAIN, then the player's own Night Mode
+     * compressor, then FINISH puts the compressor ahead of the limiter.
+     */
+    fun processAudio(pcmBuffer: FloatArray, length: Int, stages: Int) {
+        if (nativeHandle == 0L || length <= 0) return
+        nativeDspProcessAudio(nativeHandle, pcmBuffer, length.coerceAtMost(pcmBuffer.size), stages)
+    }
+
+    /**
+     * Clears every filter, effect and limiter memory. Call on the audio thread, between blocks,
+     * when processing starts again after the global DSP bypass, so stale memory never plays.
+     */
+    fun resetState() {
         if (nativeHandle == 0L) return
-        nativeDspProcessAudio(nativeHandle, pcmBuffer)
+        nativeDspResetState(nativeHandle)
     }
 
     /**
@@ -559,7 +578,9 @@ class DspProcessor(
      * @param handle    Opaque pointer from [nativeDspCreate].
      * @param pcmBuffer Interleaved float PCM; modified in-place.
      */
-    private external fun nativeDspProcessAudio(handle: Long, pcmBuffer: FloatArray)
+    private external fun nativeDspProcessAudio(handle: Long, pcmBuffer: FloatArray, length: Int, stages: Int)
+
+    private external fun nativeDspResetState(handle: Long)
 
     /**
      * Atomically copies the latest per-band RMS magnitudes into [outBuffer] and clears the
@@ -628,6 +649,11 @@ class DspProcessor(
     companion object {
 
         private const val TAG = "DspProcessor"
+
+        /** Stages for [processAudio]; must match kDspStage* in dsp-engine.h. */
+        const val STAGE_MAIN = 1
+        const val STAGE_FINISH = 2
+        const val STAGE_ALL = STAGE_MAIN or STAGE_FINISH
 
         /**
          * Gain values (in dB) whose absolute value is below this threshold are treated as

@@ -1609,6 +1609,7 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
             AudioPreferences.MONO_OUTPUT,
             AudioPreferences.CROSSFEED,
             AudioPreferences.OUTPUT_LIMITER,
+            AudioPreferences.DSP_BYPASS,
             AudioPreferences.DITHER,
             AudioPreferences.CHANNEL_SWAP,
             AudioPreferences.LIMITER_CEILING,
@@ -1691,6 +1692,8 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 val enabled = EqualizerPreferences.isKaraokeModeEnabled()
                 Log.d(TAG, "Karaoke mode preference changed to: $enabled")
                 applyKaraokeModeToProcessor(enabled)
+                // Karaoke counts for the limiter's auto mode.
+                audioProcessorManager.applyOutputStages()
             }
             AudioPreferences.COMP_THRESHOLD,
             AudioPreferences.COMP_RATIO,
@@ -2170,7 +2173,7 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
         val bassDb = EqualizerPreferences.getBassDb()
         val trebleDb = EqualizerPreferences.getTrebleDb()
         val preampDb = EqualizerPreferences.getPreampDb()
-        val limiterOn = AudioPreferences.isOutputLimiterEnabled() && !bitPerfectNow
+        val limiterOn = audioProcessorManager.nativeDspProcessor.isLimiterEngaged() && !bitPerfectNow
         // Only the AudioTrack output carries MadMax's effects session; AAudio, Oboe and the USB
         // driver bypass it, so system effects can't reach them.
         val audioTrackRoute = !isDirectUsbPath && !MadMaxAudioSink.isAAudioStreamActive
@@ -2447,7 +2450,7 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 "Headroom $headroom dB",
                 "Clipped ${m[3].toLong()}"
         )
-        if (AudioPreferences.isOutputLimiterEnabled()) {
+        if (audioProcessorManager.nativeDspProcessor.isLimiterEngaged()) {
             parts.add("Limiter ${db(m[4])} dB")
         }
         return parts.joinToString(" · ")

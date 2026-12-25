@@ -94,8 +94,18 @@ static inline BiquadCoeffs identityBiquad() {
  * @param sampleHz Sample rate in Hz.
  * @return Normalized BiquadCoeffs for the requested band.
  */
+/**
+ * Highest centre frequency a filter is built at, as a fraction of the sample rate. A peak or
+ * cut centred above it would fold back below Nyquist (a 16 kHz band at 22.05 kHz would boost
+ * 6 kHz), so such a band is left flat: the frequencies it would change aren't in the signal.
+ */
+static constexpr float kNyquistGuard = 0.49f;
+
 static BiquadCoeffs computePeakingEq(float f0, float gainDb, int sampleHz) {
     if (fabsf(gainDb) < kDspFlatThresholdDb) {
+        return identityBiquad();
+    }
+    if (sampleHz <= 0 || f0 >= kNyquistGuard * static_cast<float>(sampleHz)) {
         return identityBiquad();
     }
     const double A = pow(10.0, static_cast<double>(gainDb) / 40.0);
@@ -127,14 +137,29 @@ static BiquadCoeffs computePeakingEq(float f0, float gainDb, int sampleHz) {
  */
 static BiquadCoeffs
 computePeakingEqWithQ(float f0, float gainDb, float q, int sampleHz, int filterType) {
-    const bool gainless = filterType >= kPeqTypeLowPass && filterType <= kPeqTypeNotch;
+    const bool gainless = filterType >= kPeqTypeLowPass && filterType <= kPeqTypeAllPass;
     if (!gainless && fabsf(gainDb) < kDspFlatThresholdDb) {
         return identityBiquad();
     }
+    if (sampleHz <= 0) return identityBiquad();
 
-    // Prevent instability/NaN near or above Nyquist frequency.
-    const float maxFreq = static_cast<float>(sampleHz) * 0.49f;
-    f0 = (f0 > maxFreq) ? maxFreq : ((f0 < 1.0f) ? 1.0f : f0);
+    // Above the guard a band's frequency isn't in the signal. Filters that leave everything
+    // below their frequency alone (peak, high shelf, low-pass, notch, all-pass) are then flat.
+    // The others (high-pass, band-pass, low shelf) act on everything below, so they are built
+    // at the guard frequency instead, which keeps them stable and close to what was asked.
+    const float maxFreq = static_cast<float>(sampleHz) * kNyquistGuard;
+    if (f0 >= maxFreq) {
+        switch (filterType) {
+            case kPeqTypeHighPass:
+            case kPeqTypeBandPass:
+            case kPeqTypeLowShelf:
+                f0 = maxFreq;
+                break;
+            default:
+                return identityBiquad();
+        }
+    }
+    if (f0 < 1.0f) f0 = 1.0f;
 
     if (gainless) {
         /*
@@ -163,6 +188,11 @@ computePeakingEqWithQ(float f0, float gainDb, float q, int sampleHz, int filterT
                 c.b0 = alpha * a0_inv;
                 c.b1 = 0.0;
                 c.b2 = -alpha * a0_inv;
+                break;
+            case kPeqTypeAllPass:
+                c.b0 = (1.0 - alpha) * a0_inv;
+                c.b1 = -2.0 * cosOmega * a0_inv;
+                c.b2 = 1.0; // (1 + alpha) / (1 + alpha)
                 break;
             default: // kPeqTypeNotch
                 c.b0 = a0_inv;
@@ -1072,39 +1102,149 @@ static void applyChannelSwap(float *__restrict buf, int numFrames, DspContext *c
  * Peak limiter with instant attack and smooth release. Both channels share one gain so the
  * stereo image does not shift. A final clamp guarantees no sample ever exceeds the ceiling.
  */
+/** Look-ahead of the limiter. Short enough that no one hears the delay, long for a smooth attack. */
+static constexpr double kLimiterLookSec = 0.0015;
+
+/** Empties the limiter's delay line and window, for a new format or a fresh start. */
+static void limiterReset(DspContext *ctx) {
+    int look = static_cast<int>(kLimiterLookSec * static_cast<double>(ctx->sampleRate) + 0.5);
+    if (look < 1) look = 1;
+    if (look > kLimMaxLook - 1) look = kLimMaxLook - 1;
+    ctx->limLook = look;
+    memset(ctx->limDelay, 0, sizeof(ctx->limDelay));
+    for (int i = 0; i < kLimMaxLook; ++i) ctx->limBox[i] = 1.f;
+    ctx->limBoxSum = static_cast<double>(look);
+    ctx->limMinHead = 0;
+    ctx->limMinTail = 0;
+    ctx->limPos = 0;
+    ctx->limFrame = 0;
+    ctx->limRelGain = 1.f;
+    ctx->limiterGain = 1.f;
+    ctx->limiterReleasing = false;
+}
+
+/**
+ * Look-ahead peak limiter. Every frame goes through a (look - 1) frame delay, so the stage
+ * always adds the same small latency whether the limiter is on or off and switching it makes
+ * no jump. When on (or releasing after being turned off), each incoming frame asks for the gain
+ * that keeps it under the ceiling; the sliding minimum of that over the window, released by a
+ * one-pole, then averaged over the window, is applied to the delayed frame. Every value in the
+ * average belongs to a window that contains the delayed frame, so the gain at a peak is never
+ * above what that peak needs, and the gain glides down over the look-ahead instead of jumping.
+ */
 static void applyLimiter(float *__restrict buf, int numFrames, int ch, DspContext *ctx) {
-    if (!ctx->limiterEnabled) {
-        /* Turned off while reducing gain: glide the gain back to 1 over 20 ms, then stop. */
-        const float step = stageRampStep(ctx);
+    if (ch > kDspMaxChannels) {
+        // Wider than the delay line holds: limit without look-ahead (instant attack).
+        if (!ctx->limiterEnabled) { ctx->limiterReleasing = false; ctx->limiterGain = 1.f; return; }
+        const float ceiling = ctx->limiterCeiling;
+        const float rel = ctx->limiterReleaseCoeff;
         float g = ctx->limiterGain;
         for (int i = 0; i < numFrames; ++i) {
-            g = stageRampAdvance(g, 1.f, step);
+            float peak = 0.f;
+            for (int c = 0; c < ch; ++c) peak = fmaxf(peak, fabsf(buf[i * ch + c]));
+            const float target = (peak > ceiling) ? ceiling / peak : 1.f;
+            g = (target < g) ? target : g + (target - g) * rel;
             for (int c = 0; c < ch; ++c) buf[i * ch + c] *= g;
         }
         ctx->limiterGain = g;
-        if (g >= 1.f) ctx->limiterReleasing = false;
         return;
     }
-    const float ceiling = ctx->limiterCeiling;
+    const int look = ctx->limLook > 0 ? ctx->limLook : 1;
+    const bool active = ctx->limiterEnabled || ctx->limiterReleasing;
+    const float ceiling = ctx->limiterEnabled ? ctx->limiterCeiling : 1e30f;
     const float rel = ctx->limiterReleaseCoeff;
-    float g = ctx->limiterGain;
+    const int chans = ch < kDspMaxChannels ? ch : kDspMaxChannels;
+    const int mask = kLimMaxLook - 1;
+    if (!active && (ctx->limMinHead != ctx->limMinTail || ctx->limRelGain != 1.f ||
+                    ctx->limBoxSum != static_cast<double>(look))) {
+        // Off: make sure the window is clean (unity gains, empty minimum) for the next start.
+        for (int k = 0; k < kLimMaxLook; ++k) ctx->limBox[k] = 1.f;
+        ctx->limBoxSum = static_cast<double>(look);
+        ctx->limMinHead = ctx->limMinTail = 0;
+        ctx->limRelGain = 1.f;
+        ctx->limiterGain = 1.f;
+    }
+    float relGain = ctx->limRelGain;
+    float applied = ctx->limiterGain;
+
     for (int i = 0; i < numFrames; ++i) {
-        float peak = fabsf(buf[i * ch]);
-        if (ch == 2) peak = fmaxf(peak, fabsf(buf[i * ch + 1]));
-        const float target = (peak > ceiling) ? ceiling / peak : 1.f;
-        if (target < g) {
-            g = target;
-        } else {
-            g += (target - g) * rel;
+        float *frame = buf + i * ch;
+        const int pos = ctx->limPos;
+        const int readPos = (pos + 1 == look) ? 0 : pos + 1;
+        float *slot = ctx->limDelay + pos * kDspMaxChannels;
+
+        if (!active) {
+            // Pass through the delay only.
+            for (int c = 0; c < chans; ++c) {
+                const float in = frame[c];
+                slot[c] = in;
+                frame[c] = ctx->limDelay[readPos * kDspMaxChannels + c];
+            }
+            ctx->limPos = readPos;
+            continue;
         }
-        for (int c = 0; c < ch; ++c) {
-            float v = buf[i * ch + c] * g;
+
+        float peak = 0.f;
+        for (int c = 0; c < chans; ++c) {
+            const float a = fabsf(frame[c]);
+            if (a > peak) peak = a;
+            slot[c] = frame[c];
+        }
+        const float need = (peak > ceiling) ? ceiling / peak : 1.f;
+
+        // Sliding minimum of [need] over the last [look] frames (monotonic deque).
+        const int64_t now = ctx->limFrame++;
+        while (ctx->limMinTail != ctx->limMinHead &&
+               ctx->limMinVal[(ctx->limMinTail - 1) & mask] >= need) {
+            ctx->limMinTail = (ctx->limMinTail - 1) & mask;
+        }
+        ctx->limMinVal[ctx->limMinTail] = need;
+        ctx->limMinIdx[ctx->limMinTail] = now;
+        ctx->limMinTail = (ctx->limMinTail + 1) & mask;
+        while (ctx->limMinIdx[ctx->limMinHead] <= now - look) {
+            ctx->limMinHead = (ctx->limMinHead + 1) & mask;
+        }
+        const float windowMin = ctx->limMinVal[ctx->limMinHead];
+
+        // Release: down at once, up by the release time.
+        relGain = (windowMin < relGain) ? windowMin : relGain + (windowMin - relGain) * rel;
+
+        // Average over the window (box filter over the last [look] released gains).
+        ctx->limBoxSum += static_cast<double>(relGain) - static_cast<double>(ctx->limBox[pos]);
+        ctx->limBox[pos] = relGain;
+        float g = static_cast<float>(ctx->limBoxSum / static_cast<double>(look));
+        if (g > 1.f) g = 1.f;
+        applied = g;
+
+        const float *delayed = ctx->limDelay + readPos * kDspMaxChannels;
+        for (int c = 0; c < chans; ++c) {
+            float v = delayed[c] * g;
+            // Float rounding in the average can leave a hair over the ceiling.
             if (v > ceiling) v = ceiling;
             else if (v < -ceiling) v = -ceiling;
-            buf[i * ch + c] = v;
+            frame[c] = v;
         }
+        ctx->limPos = readPos;
     }
-    ctx->limiterGain = g;
+
+    // Re-sum the window now and then so rounding in the running sum can't build up.
+    if ((ctx->limFrame & 0xFFFF) < numFrames) {
+        double sum = 0.0;
+        for (int k = 0; k < look; ++k) sum += ctx->limBox[k];
+        ctx->limBoxSum = sum;
+    }
+
+    ctx->limRelGain = relGain;
+    ctx->limiterGain = applied;
+    if (!ctx->limiterEnabled && ctx->limiterReleasing && relGain >= 0.9999f && applied >= 0.9999f) {
+        ctx->limiterReleasing = false;
+        // Back to plain delay: the window restarts full of unity gains.
+        for (int k = 0; k < kLimMaxLook; ++k) ctx->limBox[k] = 1.f;
+        ctx->limBoxSum = static_cast<double>(look);
+        ctx->limMinHead = ctx->limMinTail = 0;
+        ctx->limRelGain = 1.f;
+        ctx->limiterGain = 1.f;
+    }
 }
 
 /** xorshift32: fast, good-enough uniform random numbers for dither noise. */
@@ -1826,6 +1966,33 @@ static void applyLeveler(float *__restrict buf, int numFrames, int ch, DspContex
     ctx->levelerGainLin = gLin;
 }
 
+/** Starts publishing EQ / tone settings: other writers wait, the audio thread skips the set. */
+static void eqWriteBegin(DspContext *ctx) {
+    pthread_mutex_lock(&ctx->eqWriteLock);
+    ctx->eqSeq.store(ctx->eqSeq.load(std::memory_order_relaxed) + 1u, std::memory_order_relaxed);
+    std::atomic_thread_fence(std::memory_order_release);
+}
+
+/** Finishes publishing: the audio thread takes the whole set at its next block. */
+static void eqWriteEnd(DspContext *ctx) {
+    ctx->eqSeq.store(ctx->eqSeq.load(std::memory_order_relaxed) + 1u, std::memory_order_release);
+    pthread_mutex_unlock(&ctx->eqWriteLock);
+}
+
+/** A flat set: every band identity, both shelves flat. */
+static void eqParamsFlat(DspEqParams &p) {
+    for (int b = 0; b < kDspMaxEqBands; ++b) {
+        p.target[b] = identityBiquad();
+        p.channel[b] = kPeqChannelBoth;
+    }
+    p.activeBands = kDspEqBandCount;
+    p.flat = true;
+    p.bassTarget = identityBiquad();
+    p.trebleTarget = identityBiquad();
+    p.bassFlat = true;
+    p.trebleFlat = true;
+}
+
 extern "C" {
 
 
@@ -1909,6 +2076,13 @@ Java_com_madmax_player_engine_processors_DspProcessor_nativeDspCreate(
     ctx->eqFlat = true;
     ctx->eqActiveBands = kDspEqBandCount;
     ctx->eqProcessBands = kDspEqBandCount;
+    for (int b = 0; b < kDspMaxEqBands; ++b) ctx->eqChannel[b] = kPeqChannelBoth;
+    new (&ctx->eqSeq) std::atomic<uint32_t>(0u);
+    new (&ctx->effectsDirty) std::atomic<uint32_t>(0u);
+    ctx->eqSeqApplied = 0u;
+    pthread_mutex_init(&ctx->eqWriteLock, nullptr);
+    eqParamsFlat(ctx->eqPending);
+    ctx->eqRunning = ctx->bassRunning = ctx->trebleRunning = false;
 
     /** Crossfeed starts off at a moderate level. */
     ctx->crossfeedEnabled = false;
@@ -1935,6 +2109,7 @@ Java_com_madmax_player_engine_processors_DspProcessor_nativeDspCreate(
     ctx->limiterCeiling = kDspLimiterDefaultCeiling;
     ctx->limiterGain = 1.0f;
     updateLimiterRelease(ctx);
+    limiterReset(ctx);
     ctx->ditherBits = 0;
     ctx->ditherSeed = 0x9E3779B9u;
     ctx->ditherType = kDitherTriangular;
@@ -2056,8 +2231,12 @@ Java_com_madmax_player_engine_processors_DspProcessor_nativeDspConfigure(
         ctx->eqCoeffs[b] = identityBiquad();
         ctx->eqTargetCoeffs[b] = identityBiquad();
     }
-    ctx->limiterGain = 1.0f;
-    ctx->limiterReleasing = false;
+    // Settings built for the old rate must not be taken; the player pushes them again.
+    eqWriteBegin(ctx);
+    eqParamsFlat(ctx->eqPending);
+    eqWriteEnd(ctx);
+    limiterReset(ctx);
+    ctx->eqRunning = ctx->bassRunning = ctx->trebleRunning = false;
     ctx->crossfeedMix = crossfeedTarget(ctx);
     ctx->monoMix = ctx->monoOutput ? 1.f : 0.f;
     ctx->swapMix = ctx->swapChannels ? 1.f : 0.f;
@@ -2069,6 +2248,8 @@ Java_com_madmax_player_engine_processors_DspProcessor_nativeDspConfigure(
     const BiquadCoeffs treble = computeHighShelf(trebleShelfHzFor(ctx), 0.f, ctx->sampleRate);
     ctx->trebleCoeffs = treble;
     ctx->trebleTargetCoeffs = treble;
+    ctx->eqFlat = ctx->bassFlat = ctx->trebleFlat = true;
+    ctx->eqActiveBands = kDspEqBandCount;
 
     clearAllBiquadState(ctx);
     ctx->vizBufPos = 0;
@@ -2128,34 +2309,36 @@ Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetEqBands(
     auto *ctx = reinterpret_cast<DspContext *>(handle);
     if (!ctx) return;
 
-    jfloat *gains = env->GetFloatArrayElements(bandGains, nullptr);
+    if (env->GetArrayLength(bandGains) < kDspEqBandCount) return;
+    float gains[kDspEqBandCount];
+    env->GetFloatArrayRegion(bandGains, 0, kDspEqBandCount, gains);
+
+    eqWriteBegin(ctx);
+    DspEqParams &p = ctx->eqPending;
     bool anyActive = false;
     for (int b = 0; b < kDspEqBandCount; ++b) {
         const float db = gains[b];
-        ctx->eqTargetCoeffs[b] = computePeakingEq(kDspEqCenterHz[b], db, ctx->sampleRate);
-        if (fabsf(db) >= kDspFlatThresholdDb) anyActive = true;
+        p.target[b] = computePeakingEq(kDspEqCenterHz[b], db, ctx->sampleRate);
+        if (fabsf(db) >= kDspFlatThresholdDb && !isNearIdentity(p.target[b])) anyActive = true;
     }
-    env->ReleaseFloatArrayElements(bandGains, gains, JNI_ABORT);
-
     /* Flatten any extra parametric bands left over from a previous setPeqBands call. */
     for (int b = kDspEqBandCount; b < kDspMaxEqBands; ++b) {
-        ctx->eqTargetCoeffs[b] = identityBiquad();
+        p.target[b] = identityBiquad();
     }
     /* Graphic bands always filter both channels. */
     for (int b = 0; b < kDspMaxEqBands; ++b) {
-        ctx->eqChannel[b] = kPeqChannelBoth;
+        p.channel[b] = kPeqChannelBoth;
     }
-    ctx->eqActiveBands = kDspEqBandCount;
+    p.activeBands = kDspEqBandCount;
+    p.flat = !anyActive;
 
-    ctx->eqFlat = !anyActive;
-
-    ctx->bassTargetCoeffs = computeLowShelf(bassShelfHzFor(ctx), static_cast<float>(bassDb),
-                                            ctx->sampleRate, ctx->bassShelfQ);
-    ctx->bassFlat = fabsf(static_cast<float>(bassDb)) < kDspFlatThresholdDb;
-
-    ctx->trebleTargetCoeffs = computeHighShelf(trebleShelfHzFor(ctx), static_cast<float>(trebleDb),
-                                               ctx->sampleRate, ctx->trebleShelfQ);
-    ctx->trebleFlat = fabsf(static_cast<float>(trebleDb)) < kDspFlatThresholdDb;
+    p.bassTarget = computeLowShelf(bassShelfHzFor(ctx), static_cast<float>(bassDb),
+                                   ctx->sampleRate, ctx->bassShelfQ);
+    p.bassFlat = fabsf(static_cast<float>(bassDb)) < kDspFlatThresholdDb;
+    p.trebleTarget = computeHighShelf(trebleShelfHzFor(ctx), static_cast<float>(trebleDb),
+                                      ctx->sampleRate, ctx->trebleShelfQ);
+    p.trebleFlat = fabsf(static_cast<float>(trebleDb)) < kDspFlatThresholdDb;
+    eqWriteEnd(ctx);
 }
 
 /**
@@ -2201,13 +2384,15 @@ Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetBassAndTreble(
     auto *ctx = reinterpret_cast<DspContext *>(handle);
     if (!ctx) return;
 
-    ctx->bassTargetCoeffs = computeLowShelf(bassShelfHzFor(ctx), static_cast<float>(bassDb),
-                                            ctx->sampleRate, ctx->bassShelfQ);
-    ctx->bassFlat = fabsf(static_cast<float>(bassDb)) < kDspFlatThresholdDb;
-
-    ctx->trebleTargetCoeffs = computeHighShelf(trebleShelfHzFor(ctx), static_cast<float>(trebleDb),
-                                               ctx->sampleRate, ctx->trebleShelfQ);
-    ctx->trebleFlat = fabsf(static_cast<float>(trebleDb)) < kDspFlatThresholdDb;
+    eqWriteBegin(ctx);
+    DspEqParams &p = ctx->eqPending;
+    p.bassTarget = computeLowShelf(bassShelfHzFor(ctx), static_cast<float>(bassDb),
+                                   ctx->sampleRate, ctx->bassShelfQ);
+    p.bassFlat = fabsf(static_cast<float>(bassDb)) < kDspFlatThresholdDb;
+    p.trebleTarget = computeHighShelf(trebleShelfHzFor(ctx), static_cast<float>(trebleDb),
+                                      ctx->sampleRate, ctx->trebleShelfQ);
+    p.trebleFlat = fabsf(static_cast<float>(trebleDb)) < kDspFlatThresholdDb;
+    eqWriteEnd(ctx);
 }
 
 /**
@@ -2270,38 +2455,40 @@ Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetPeqBands(
     auto *ctx = reinterpret_cast<DspContext *>(handle);
     if (!ctx) return;
 
-    const int bandCount = (count < kDspMaxEqBands) ? count : kDspMaxEqBands;
+    int bandCount = (count < kDspMaxEqBands) ? count : kDspMaxEqBands;
+    if (bandCount < 0) bandCount = 0;
+    if (env->GetArrayLength(gains) < bandCount || env->GetArrayLength(freqs) < bandCount ||
+        env->GetArrayLength(qValues) < bandCount || env->GetArrayLength(types) < bandCount) {
+        return;
+    }
+    float gBuf[kDspMaxEqBands], fBuf[kDspMaxEqBands], qBuf[kDspMaxEqBands];
+    jint tBuf[kDspMaxEqBands];
+    env->GetFloatArrayRegion(gains, 0, bandCount, gBuf);
+    env->GetFloatArrayRegion(freqs, 0, bandCount, fBuf);
+    env->GetFloatArrayRegion(qValues, 0, bandCount, qBuf);
+    env->GetIntArrayRegion(types, 0, bandCount, tBuf);
 
-    jfloat *gPtr = env->GetFloatArrayElements(gains, nullptr);
-    jfloat *fPtr = env->GetFloatArrayElements(freqs, nullptr);
-    jfloat *qPtr = env->GetFloatArrayElements(qValues, nullptr);
-    jint *tPtr = env->GetIntArrayElements(types, nullptr);
-
+    eqWriteBegin(ctx);
+    DspEqParams &p = ctx->eqPending;
     bool anyActive = false;
     for (int b = 0; b < bandCount; ++b) {
-        const float db = gPtr[b];
-        const float freq = fPtr[b];
-        const float q = qPtr[b];
-        const int packed = tPtr[b];
+        const int packed = tBuf[b];
         const int type = packed & kPeqTypeMask;
         const int channel = (packed >> kPeqChannelShift) & 0x3;
-        ctx->eqTargetCoeffs[b] = computePeakingEqWithQ(freq, db, q, ctx->sampleRate, type);
-        ctx->eqChannel[b] = (channel <= kPeqChannelRight) ? channel : kPeqChannelBoth;
-        const bool gainless = type >= kPeqTypeLowPass && type <= kPeqTypeNotch;
-        if (gainless || fabsf(db) >= kDspFlatThresholdDb) anyActive = true;
+        p.target[b] = computePeakingEqWithQ(fBuf[b], gBuf[b], qBuf[b], ctx->sampleRate, type);
+        p.channel[b] = (channel <= kPeqChannelRight) ? channel : kPeqChannelBoth;
+        // A band the Nyquist guard left flat does nothing, so it doesn't count as active.
+        if (!isNearIdentity(p.target[b])) anyActive = true;
     }
     /* Silence any bands beyond the supplied count so stale graphic-EQ coefficients
        from a previous setEqBands call don't bleed through. */
     for (int b = bandCount; b < kDspMaxEqBands; ++b) {
-        ctx->eqTargetCoeffs[b] = identityBiquad();
+        p.target[b] = identityBiquad();
+        p.channel[b] = kPeqChannelBoth;
     }
-    ctx->eqActiveBands = bandCount;
-    ctx->eqFlat = !anyActive;
-
-    env->ReleaseFloatArrayElements(gains, gPtr, JNI_ABORT);
-    env->ReleaseFloatArrayElements(freqs, fPtr, JNI_ABORT);
-    env->ReleaseFloatArrayElements(qValues, qPtr, JNI_ABORT);
-    env->ReleaseIntArrayElements(types, tPtr, JNI_ABORT);
+    p.activeBands = bandCount;
+    p.flat = !anyActive;
+    eqWriteEnd(ctx);
 }
 
 /**
@@ -2383,35 +2570,41 @@ Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetSaturation(
 }
 
 /**
- * The unified, zero-allocation audio processing hot path.
- *
- * Pins the JVM array with [GetFloatArrayElements], applies the full DSP chain in
- * the order [10-band EQ (if enabled)] -> [bass shelf] -> [treble shelf] ->
- * [stereo widening] -> [balance] -> [tape saturation], then feeds the processed
- * audio into the visualizer ring buffer. Bass and treble are always applied
- * regardless of the EQ enable state. The modified array is committed back to the
- * JVM heap via [ReleaseFloatArrayElements] with mode 0. No heap allocations occur
- * inside this function.
- *
- * @param env       JNI environment pointer.
- * @param thiz      Calling Java/Kotlin object (unused).
- * @param handle    Opaque pointer returned by [nativeDspCreate].
- * @param pcmBuffer Interleaved float PCM array from the decoder; modified in-place.
+ * Copies the EQ and tone settings the settings threads published into the live targets, if
+ * a complete new set is there. Never waits: a set being written right now is taken next block.
  */
-JNIEXPORT void JNICALL
-Java_com_madmax_player_engine_processors_DspProcessor_nativeDspProcessAudio(
-        JNIEnv *env, jobject /*thiz*/,
-        jlong handle, jfloatArray pcmBuffer) {
+static void takeEqParams(DspContext *ctx) {
+    const uint32_t seq = ctx->eqSeq.load(std::memory_order_acquire);
+    if (seq == ctx->eqSeqApplied || (seq & 1u) != 0u) return;
+    memcpy(&ctx->eqScratch, &ctx->eqPending, sizeof(DspEqParams));
+    std::atomic_thread_fence(std::memory_order_acquire);
+    if (ctx->eqSeq.load(std::memory_order_relaxed) != seq) return;
+    const DspEqParams &p = ctx->eqScratch;
+    for (int b = 0; b < kDspMaxEqBands; ++b) {
+        ctx->eqTargetCoeffs[b] = p.target[b];
+        ctx->eqChannel[b] = p.channel[b];
+    }
+    ctx->eqActiveBands = p.activeBands;
+    ctx->eqFlat = p.flat;
+    ctx->bassTargetCoeffs = p.bassTarget;
+    ctx->trebleTargetCoeffs = p.trebleTarget;
+    ctx->bassFlat = p.bassFlat;
+    ctx->trebleFlat = p.trebleFlat;
+    ctx->eqSeqApplied = seq;
+}
 
-    auto *ctx = reinterpret_cast<DspContext *>(handle);
-    if (!ctx) return;
+/** Rebuilds effect filters whose settings changed, on the audio thread (see effectsDirty). */
+static void takeEffectChanges(DspContext *ctx) {
+    const uint32_t dirty = ctx->effectsDirty.exchange(0u, std::memory_order_acq_rel);
+    if (dirty == 0u) return;
+    if (dirty & kEffectDirtyBass) updateBassEnhance(ctx);
+    if (dirty & kEffectDirtyLoudness) updateLoudness(ctx);
+    if (dirty & kEffectDirtySpatial) updateSpatial(ctx);
+}
 
-    const int totalSamples = env->GetArrayLength(pcmBuffer);
-    if (totalSamples <= 0) return;
-
-    /** Pin the JVM array — no copy requested (nullptr flag = don't allocate a copy). */
-    jfloat *buf = env->GetFloatArrayElements(pcmBuffer, nullptr);
-
+/** Everything before the limiter: EQ, tone, stereo stages, effects, reverb, crossfeed, mono. */
+static void processMain(DspContext *ctx, float *buf, int totalSamples) {
+    takeEffectChanges(ctx);
     const int ch = ctx->channelCount;
     const int numFrames = totalSamples / ch;
 
@@ -2419,6 +2612,7 @@ Java_com_madmax_player_engine_processors_DspProcessor_nativeDspProcessAudio(
      * Snapshot volatile parameters once at the top of the callback to ensure a
      * consistent view across all processing stages without repeated barrier reads.
      */
+    takeEqParams(ctx);
     const bool eqEn = ctx->eqEnabled;
     const bool eqFlat = ctx->eqFlat;
     const bool bassFlat = ctx->bassFlat;
@@ -2503,7 +2697,14 @@ Java_com_madmax_player_engine_processors_DspProcessor_nativeDspProcessAudio(
     }
     ctx->eqProcessBands = eqBands;
 
-    if (eqEn && !eqFlat) {
+    const bool eqRun = eqEn && !eqFlat;
+    if (eqRun && !ctx->eqRunning) {
+        // Starting again after being skipped: old filter memory would play as a burst.
+        for (int c = 0; c < kDspMaxChannels; ++c)
+            for (int b = 0; b < kDspMaxEqBands; ++b) ctx->eqState[c][b] = BiquadState{};
+    }
+    ctx->eqRunning = eqRun;
+    if (eqRun) {
         if (ch == 2) {
             for (int b = 0; b < eqBands; ++b) {
                 const int bandChannel = ctx->eqChannel[b];
@@ -2536,6 +2737,14 @@ Java_com_madmax_player_engine_processors_DspProcessor_nativeDspProcessAudio(
      * These stages are always active and are independent from the [eqEnabled] toggle.
      * Each shelf is skipped individually when its gain is within [kDspFlatThresholdDb] of 0 dB.
      */
+    if (!bassFlat && !ctx->bassRunning) {
+        for (int c = 0; c < kDspMaxChannels; ++c) ctx->bassState[c] = BiquadState{};
+    }
+    ctx->bassRunning = !bassFlat;
+    if (!trebleFlat && !ctx->trebleRunning) {
+        for (int c = 0; c < kDspMaxChannels; ++c) ctx->trebleState[c] = BiquadState{};
+    }
+    ctx->trebleRunning = !trebleFlat;
     if (!bassFlat) {
         if (ch == 2) {
             applyBiquadStereo(buf, numFrames,
@@ -2660,10 +2869,16 @@ Java_com_madmax_player_engine_processors_DspProcessor_nativeDspProcessAudio(
         if (pre > 1.0f) ctx->meterClipped += static_cast<float>(countOverFullScale(buf, totalSamples));
     }
 
-    /** Stage 8: Output peak limiter, so preamp and EQ boosts can be used without clipping. */
-    if (ctx->limiterEnabled || ctx->limiterReleasing) {
-        applyLimiter(buf, numFrames, ch, ctx);
-        if (ctx->limiterGain < ctx->meterLimiterMin) ctx->meterLimiterMin = ctx->limiterGain;
+}
+
+/** The limiter onwards: limiter, dither, output meter and the visualizer feed. */
+static void processFinish(DspContext *ctx, float *buf, int totalSamples) {
+    const int ch = ctx->channelCount;
+    const int numFrames = totalSamples / ch;
+    /* Stage 8: look-ahead peak limiter. It always runs, so its short delay never comes and goes. */
+    applyLimiter(buf, numFrames, ch, ctx);
+    if ((ctx->limiterEnabled || ctx->limiterReleasing) && ctx->limiterGain < ctx->meterLimiterMin) {
+        ctx->meterLimiterMin = ctx->limiterGain;
     }
 
     /** Stage 9: dither and quantize, only when the output will be 16- or 24-bit integers. */
@@ -2686,11 +2901,56 @@ Java_com_madmax_player_engine_processors_DspProcessor_nativeDspProcessAudio(
         feedVisualizer(ctx, buf, numFrames);
     }
 
-    /**
-     * Commit the in-place modified buffer back to the JVM heap.
-     * Mode 0 = copy native buffer back and release the pinned reference.
-     */
-    env->ReleaseFloatArrayElements(pcmBuffer, buf, 0);
+}
+
+/**
+ * Processes the first [length] samples of [pcmBuffer] in place. [stages] picks the part of the
+ * chain: kDspStageMain (up to the limiter), kDspStageFinish (limiter onwards) or both, so the
+ * player can run its own Night Mode compressor between them, before the limiter.
+ *
+ * The array is pinned with GetPrimitiveArrayCritical (no copy on ART); nothing inside the
+ * critical region calls back into the JVM or waits on a lock.
+ */
+JNIEXPORT void JNICALL
+Java_com_madmax_player_engine_processors_DspProcessor_nativeDspProcessAudio(
+        JNIEnv *env, jobject /*thiz*/,
+        jlong handle, jfloatArray pcmBuffer, jint length, jint stages) {
+
+    auto *ctx = reinterpret_cast<DspContext *>(handle);
+    if (!ctx || ctx->channelCount <= 0) return;
+
+    const int arrayLen = env->GetArrayLength(pcmBuffer);
+    int totalSamples = (length < arrayLen) ? static_cast<int>(length) : arrayLen;
+    totalSamples -= totalSamples % ctx->channelCount;
+    if (totalSamples <= 0) return;
+
+    auto *buf = static_cast<jfloat *>(env->GetPrimitiveArrayCritical(pcmBuffer, nullptr));
+    if (!buf) return;
+    if (stages & kDspStageMain) processMain(ctx, buf, totalSamples);
+    if (stages & kDspStageFinish) processFinish(ctx, buf, totalSamples);
+    env->ReleasePrimitiveArrayCritical(pcmBuffer, buf, 0);
+}
+
+/**
+ * Clears every filter, effect and limiter memory, for when processing starts again after the
+ * global DSP bypass. Must be called on the audio thread, between blocks.
+ */
+JNIEXPORT void JNICALL
+Java_com_madmax_player_engine_processors_DspProcessor_nativeDspResetState(
+        JNIEnv * /*env*/, jobject /*thiz*/, jlong handle) {
+    auto *ctx = reinterpret_cast<DspContext *>(handle);
+    if (!ctx) return;
+    takeEqParams(ctx);
+    for (int b = 0; b < kDspMaxEqBands; ++b) ctx->eqCoeffs[b] = ctx->eqTargetCoeffs[b];
+    ctx->bassCoeffs = ctx->bassTargetCoeffs;
+    ctx->trebleCoeffs = ctx->trebleTargetCoeffs;
+    clearAllBiquadState(ctx);
+    takeEffectChanges(ctx);
+    resetEffectsState(ctx);
+    initReverb(ctx);
+    limiterReset(ctx);
+    resetDitherHistory(ctx);
+    ctx->eqRunning = ctx->bassRunning = ctx->trebleRunning = false;
 }
 
 /**
@@ -2763,6 +3023,7 @@ Java_com_madmax_player_engine_processors_DspProcessor_nativeDspDestroy(
     free(ctx->spatialSurL);
     free(ctx->spatialSurR);
 
+    pthread_mutex_destroy(&ctx->eqWriteLock);
     free(ctx);
 
     DSP_LOGI("DspContext destroyed");
@@ -3044,7 +3305,7 @@ Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetBassEnhance(
     ctx->bassEnhAmount = fmaxf(0.f, fminf(1.f, static_cast<float>(amount)));
     ctx->bassEnhCutoffHz = fmaxf(kBassEnhMinHz, fminf(kBassEnhMaxHz, static_cast<float>(cutoffHz)));
     ctx->bassEnhEnabled = (enabled == JNI_TRUE);
-    updateBassEnhance(ctx);
+    ctx->effectsDirty.fetch_or(kEffectDirtyBass, std::memory_order_release);
 }
 
 /**
@@ -3063,7 +3324,7 @@ Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetLoudness(
     if (!ctx) return;
     ctx->loudnessLevel = fmaxf(0.f, fminf(100.f, static_cast<float>(level)));
     ctx->loudnessEnabled = (enabled == JNI_TRUE);
-    updateLoudness(ctx);
+    ctx->effectsDirty.fetch_or(kEffectDirtyLoudness, std::memory_order_release);
 }
 
 /**
@@ -3102,7 +3363,7 @@ Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetSpatial(
     ctx->spatialEnabled = (enabled == JNI_TRUE);
     if (fabsf(room - ctx->spatialRoomParam) > 0.001f) {
         ctx->spatialRoomParam = room;
-        updateSpatial(ctx);
+        ctx->effectsDirty.fetch_or(kEffectDirtySpatial, std::memory_order_release);
     }
 }
 
