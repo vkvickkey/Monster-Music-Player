@@ -55,6 +55,8 @@ class BalanceLawTest {
         val cpp = listOf(
                 File("../engine/src/main/jni/dsp/dsp-engine.cpp"),
                 File("engine/src/main/jni/dsp/dsp-engine.cpp")).first { it.isFile }.readText()
+                // A Windows checkout (core.autocrlf) has CRLF; the end-of-function match needs \n.
+                .replace("\r\n", "\n")
         val setter = cpp.substringAfter("DspProcessor_nativeDspSetBalance(").substringBefore("\n}\n")
         assertFalse("constant-power pan is back", setter.contains("cos(") || setter.contains("sin("))
         assertTrue(setter.contains("p > 0.f ? 1.f - p : 1.f"))
