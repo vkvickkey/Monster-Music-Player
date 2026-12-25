@@ -42,7 +42,22 @@ object AudioInfoStages {
     private const val NOT_REPORTED = AudioInfoLabels.NOT_REPORTED
 
     fun build(s: AudioPipelineSnapshot): List<Stage> = listOfNotNull(
-            file(s), library(s), track(s), decoder(s), resampler(s), dsp(s), output(s), device(s), best(s))
+            file(s), library(s), track(s), decoder(s), resampler(s), dsp(s), stages(s), output(s), device(s), best(s))
+
+    /** Each processing stage: active, bypassed, off or not possible, and why. */
+    private fun stages(s: AudioPipelineSnapshot): Stage? {
+        if (s.stageStatus.isEmpty()) return null
+        val lines = s.stageStatus.map {
+            Line(it.label(), when (it.stage) {
+                "ReplayGain" -> Target.RG
+                "Resampler", "Dither" -> Target.RESAMPLER
+                "Tone", "Limiter" -> Target.TONE
+                "Digital volume" -> Target.DVC
+                else -> Target.EQUALIZER
+            })
+        }
+        return Stage(StageIcon.DSP, "Processing stages", Target.NONE, listOf(Group(null, lines)))
+    }
 
     /** Settings against MadMax's best-sound profile; the last line applies it. */
     private fun best(s: AudioPipelineSnapshot): Stage? {
@@ -170,7 +185,8 @@ object AudioInfoStages {
                 group("Latency",
                         Line(if (s.outputLatencyMs > 0) ms(s.outputLatencyMs) else NOT_REPORTED),
                         Line("Visualization/lyrics delay: ${s.vizDelayMs} ms", Target.VISUALIZER)),
-                group("Underruns", Line(AudioInfoLabels.underruns(s.underruns))))
+                group("Underruns", Line(AudioInfoLabels.underruns(s.underruns))),
+                group("Requested vs actual", *s.requestedVsActual.map { Line(it.label(), Target.OUTPUT) }.toTypedArray()))
         return Stage(StageIcon.OUTPUT, "Output", Target.OUTPUT, groups)
     }
 
@@ -183,6 +199,8 @@ object AudioInfoStages {
         }
         val groups = listOfNotNull(
                 group(null, Line(s.deviceName, Target.OUTPUT), Line(s.bitsChain), Line(s.rateChain)),
+                // How MadMax knows this is the device: read from the stream, Android, or a guess.
+                group("Route", if (s.deviceSource.isNotBlank()) Line(s.deviceSource) else null),
                 group("Preset", Line(s.presetLabel, Target.OUTPUT)),
                 group("Connection", *s.outputConnection.lines().map { Line(it.trim()) }.toTypedArray()))
         return Stage(icon, "Output Device", Target.OUTPUT, groups)

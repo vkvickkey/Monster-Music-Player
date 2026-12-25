@@ -25,6 +25,7 @@ import com.madmax.player.engine.output.AudioCapabilityProbe
 import com.madmax.player.engine.output.SampleRatePolicy
 import com.madmax.player.engine.audio.NativeResampler
 import com.madmax.player.preferences.AudioPreferences
+import com.madmax.player.preferences.AudioSettingsReset
 import com.madmax.player.preferences.EqualizerPreferences
 import com.madmax.player.preferences.OutputProfilePreferences
 import com.madmax.player.preferences.PlaybackPreferences
@@ -887,6 +888,48 @@ internal fun BasePreferenceFragment.buildEngineSection(section: String?): List<P
                 }
             })
 
+    val perDeviceProfilesToggle = toggleRow(R.string.per_device_profiles, R.string.per_device_profiles_summary,
+            OutputProfilePreferences::isPerDeviceProfilesEnabled, OutputProfilePreferences::setPerDeviceProfilesEnabled)
+
+    // 0 lists the devices with their own settings; 1..n forget one; n + 1 forgets them all.
+    val savedDevices = OutputProfilePreferences.savedDevices()
+    val perDeviceForgetPopup = choicePopup(
+            R.string.per_device_saved, R.string.per_device_saved_summary,
+            IntArray(if (savedDevices.isEmpty()) 1 else savedDevices.size + 2) { it },
+            {
+                when (it) {
+                    0 -> if (savedDevices.isEmpty()) getString(R.string.per_output_none)
+                         else savedDevices.joinToString(", ") { d -> d.second }
+                    savedDevices.size + 1 -> getString(R.string.per_device_forget_all)
+                    else -> getString(R.string.per_output_forget_one, savedDevices[it - 1].second)
+                }
+            },
+            { 0 },
+            {
+                when (it) {
+                    0 -> Unit
+                    savedDevices.size + 1 -> savedDevices.forEach { d -> OutputProfilePreferences.forgetProfile(d.first) }
+                    else -> OutputProfilePreferences.forgetProfile(savedDevices[it - 1].first)
+                }
+                if (it != 0) panelRefreshPreferences()
+            })
+
+    val resetAudioSettings = Preference(
+            title = R.string.reset_audio_settings,
+            summary = R.string.reset_audio_settings_summary,
+            icon = -1,
+            type = PreferenceType.NORMAL,
+            onPreferenceAction = { _, _ ->
+                panelSureDialog {
+                    if (it) {
+                        val changed = AudioSettingsReset.reset()
+                        showWarning(getString(R.string.reset_audio_settings_done, changed))
+                        panelRefreshPreferences()
+                    }
+                }
+            }
+    )
+
     val playbackHeader = Preference(type = PreferenceType.SUB_HEADER, title = R.string.playback)
 
     val resumeOnHeadsetToggle = Preference(
@@ -1236,6 +1279,9 @@ internal fun BasePreferenceFragment.buildEngineSection(section: String?): List<P
         preferences.add(bitPerfectToggle)
         preferences.add(perOutputProfilesToggle)
         preferences.add(perOutputForgetPopup)
+        preferences.add(perDeviceProfilesToggle)
+        preferences.add(perDeviceForgetPopup)
+        preferences.add(resetAudioSettings)
     }
     addIf(AudioSubPanel.SECTION_RESAMPLER) {
         if (section == null) preferences.add(audioQualityHeader)

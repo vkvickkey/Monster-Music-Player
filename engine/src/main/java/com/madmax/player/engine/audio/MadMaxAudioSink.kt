@@ -922,6 +922,15 @@ class MadMaxAudioSink(
 
         override fun onAudioTrackInitialized(audioTrackConfig: AudioSink.AudioTrackConfig) {
             defaultUnderruns = 0
+            // What the AudioTrack was really created with, for Audio Info's requested vs actual.
+            audioTrackBits = when (audioTrackConfig.encoding) {
+                C.ENCODING_PCM_FLOAT -> 0
+                C.ENCODING_PCM_16BIT -> 16
+                C.ENCODING_PCM_24BIT -> 24
+                C.ENCODING_PCM_32BIT -> 32
+                else -> -1
+            }
+            audioTrackRate = audioTrackConfig.sampleRate
             audioSinkListener?.onAudioTrackInitialized(audioTrackConfig)
         }
 
@@ -1342,6 +1351,16 @@ class MadMaxAudioSink(
     var latestStats: SinkStats? = null
         private set
 
+    /** Sample format of the AudioTrack as created: 0 float, 16/24/32 integer, -1 unknown. */
+    @Volatile
+    var audioTrackBits: Int = -1
+        private set
+
+    /** Sample rate of the AudioTrack as created, or 0 before one exists. */
+    @Volatile
+    var audioTrackRate: Int = 0
+        private set
+
     private var lastStatsReadMs = 0L
 
     private fun refreshStatsIfDue() {
@@ -1366,10 +1385,10 @@ class MadMaxAudioSink(
             if (us > 0 && rate > 0) SinkStats(1, (us * rate / 1_000_000L).toInt(), rate, -1, defaultUnderruns) else null
         }
         SinkType.AAUDIO -> (activeSink as? AaudioNativeSink)?.stream?.let { s ->
-            statsFrom(s.getBufferInfo(), s.getLatencyMs())
+            statsFrom(s.getBufferInfo(), s.getLatencyMs())?.copy(deviceId = s.getDeviceId())
         }
         SinkType.OBOE -> (activeSink as? OboeNativeSink)?.stream?.let { s ->
-            statsFrom(s.getBufferInfo(), s.getLatencyMs())
+            statsFrom(s.getBufferInfo(), s.getLatencyMs())?.copy(deviceId = s.getDeviceId())
         }
         SinkType.USB -> null
     }

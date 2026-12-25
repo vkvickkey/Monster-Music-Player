@@ -667,3 +667,20 @@ Built and unit-tested only. Nothing here has been tried on a phone or a DAC.
 - [ ] Native DSD on a DAC without a native mode: Audio Info says it was sent as DoP.
 - [ ] Native DSD, then a PCM track after a DSD track (gapless): the PCM plays normally, no noise burst.
 - [ ] 32-bit PCM on a DSD DAC that has a native DSD mode: plays as PCM (never noise).
+
+## 49. Audio Info truth, per-device profiles, reset (2026-12-25)
+
+Built and unit-tested only. Nothing here has been tried on a phone.
+
+- [ ] Speaker, AAudio: Output Device › Route says "reported by the output stream" and names the speaker.
+- [ ] Bluetooth headset connected but media on the speaker (if the phone allows it): Audio Info names the speaker, not the headset.
+- [ ] AudioTrack on Android 13+: Route says "Android's media route"; on Android 12 or older it says "guessed".
+- [ ] USB DAC on MadMax's driver: Route says "opened by MadMax's USB driver".
+- [ ] Output › Requested vs actual: output format 24-bit on a phone that refuses it shows "set 24-bit integer, running 32-bit float".
+- [ ] Requested vs actual: sample rate and buffer rows match what was set on AAudio; AudioTrack shows its real format.
+- [ ] Processing stages: with Bypass all DSP on, EQ/tone/effects/limiter say bypassed, volume and ReplayGain stay active.
+- [ ] Processing stages: bit-perfect and DoP give the right states; tapping a line opens its setting.
+- [ ] Change the output format with Audio Info open: it updates within about 2 seconds.
+- [ ] Per-device on: two different headphones each keep their own EQ; a new headset starts from the Wired/Bluetooth settings.
+- [ ] Saved device settings: lists the devices by name; forgetting one works.
+- [ ] Reset audio settings: asks first; afterwards EQ is on and flat, bit-perfect off, defaults everywhere, the 60 RS effects on; profiles, presets and USB fixes are still there.

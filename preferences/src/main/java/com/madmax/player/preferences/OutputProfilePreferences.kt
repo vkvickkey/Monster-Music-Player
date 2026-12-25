@@ -7,6 +7,7 @@ import com.madmax.player.core.output.OutputPcmFormat
 import com.madmax.player.manager.SharedPreferences
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.zip.CRC32
 
 /**
  * Per-output profiles (speaker, wired, Bluetooth, USB DAC): equalizer state plus the output
@@ -15,7 +16,12 @@ import org.json.JSONObject
  *
  * When [PER_OUTPUT_PROFILES] is on, the engine saves the current state into the profile of the
  * output that is being left and loads the profile of the output that became active. Each profile
- * is one JSON string stored under [PROFILE_KEY_PREFIX] + category.
+ * is one JSON string stored under [PROFILE_KEY_PREFIX] + profile id.
+ *
+ * A profile id is a category ("WIRED"), or with [PER_DEVICE_PROFILES] on, a category and one
+ * device ("WIRED:3fa2c1d0"): each pair of headphones, Bluetooth headset or DAC keeps its own
+ * settings, and a device seen for the first time starts from its category's profile. The device
+ * part is a checksum of its type, name and address; the address itself is never stored.
  */
 object OutputProfilePreferences {
 
@@ -25,6 +31,12 @@ object OutputProfilePreferences {
     const val LAST_OUTPUT_CATEGORY = "output_profile_last_category"
 
     const val PROFILE_KEY_PREFIX = "output_profile_"
+
+    /** Profiles per device (each headphone, headset, DAC) inside each category. */
+    const val PER_DEVICE_PROFILES = "per_device_profiles"
+
+    /** Display name of a per-device profile, under this prefix + profile id. */
+    const val DEVICE_NAME_PREFIX = "output_profile_name_"
 
     const val CATEGORY_SPEAKER = "SPEAKER"
     const val CATEGORY_WIRED = "WIRED"
@@ -67,20 +79,89 @@ object OutputProfilePreferences {
     private const val JSON_NO_DVC_HEADROOM_BYPASS = "no_dvc_headroom_bypass"
     private const val JSON_PAUSE_ON_DUCK = "pause_on_duck"
     private const val JSON_VIZ_DELAY_MS = "viz_delay_ms"
+    // More of the sound per output (resampler, allowed rates, ReplayGain, stereo, effects...),
+    // stored with their type so any of them restores exactly.
+    private const val JSON_EXTRA = "extra"
+
+    /** Settings stored per output on top of the named ones above. */
+    val EXTRA_KEYS: List<String> = listOf(
+            AudioPreferences.RESAMPLER_TYPE, AudioPreferences.RESAMPLER_QUALITY, AudioPreferences.RESAMPLER_PHASE,
+            AudioPreferences.RESAMPLER_CUTOFF, AudioPreferences.ALLOWED_SAMPLE_RATES, AudioPreferences.CROSSFEED,
+            AudioPreferences.MONO_OUTPUT, AudioPreferences.DSP_BYPASS, AudioPreferences.DSP_FLOAT64,
+            AudioPreferences.DSD_OUTPUT_MODE, AudioPreferences.DSD_PCM_RATE,
+            EqualizerPreferences.STEREO_WIDTH, EqualizerPreferences.BALANCE,
+            EqualizerPreferences.TAPE_SATURATION_DRIVE, EqualizerPreferences.REVERB_MIX,
+            EqualizerPreferences.REVERB_DECAY, EqualizerPreferences.REVERB_DAMP, EqualizerPreferences.REVERB_SIZE,
+            EqualizerPreferences.BASS_FREQ_HZ, EqualizerPreferences.TREBLE_FREQ_HZ,
+            EqualizerPreferences.BASS_Q_X100, EqualizerPreferences.TREBLE_Q_X100,
+            EqualizerPreferences.GRAPHIC_BAND_COUNT, EqualizerPreferences.AUTO_REPLAY_GAIN_ENABLED,
+            EqualizerPreferences.REPLAY_GAIN_MODE, EqualizerPreferences.REPLAY_GAIN_PREAMP,
+            EqualizerPreferences.REPLAY_GAIN_UNTAGGED, EqualizerPreferences.REPLAY_GAIN_PEAK_PROTECTION)
+
+    /** Every stored key with one of these prefixes goes into the profile too. */
+    val EXTRA_PREFIXES: List<String> = listOf(EqualizerPreferences.GRAPHIC_GAINS_KEY_PREFIX, "effects_")
+
+    /** The category part of a profile id ("WIRED:3fa2c1d0" → "WIRED"). */
+    fun categoryOf(profileId: String): String = profileId.substringBefore(':')
+
+    /** True for a per-device profile id. */
+    fun isDeviceProfile(profileId: String): Boolean = ':' in profileId
+
+    /**
+     * The profile id of one device: its [category] plus a checksum of its [type], [name] and
+     * [address]. The same device always gets the same id; the address never leaves this function.
+     */
+    fun deviceProfileId(category: String, type: Int, name: String, address: String): String {
+        val crc = CRC32()
+        crc.update("$type|$name|$address".toByteArray(Charsets.UTF_8))
+        return category + ":" + String.format(java.util.Locale.US, "%08x", crc.value)
+    }
+
+    fun isPerDeviceProfilesEnabled(): Boolean =
+        SharedPreferences.getSharedPreferences().getBoolean(PER_DEVICE_PROFILES, false)
+
+    fun setPerDeviceProfilesEnabled(enabled: Boolean) {
+        SharedPreferences.getSharedPreferences().edit { putBoolean(PER_DEVICE_PROFILES, enabled) }
+    }
+
+    /** Saved per-device profiles: id → name, in name order. */
+    fun savedDevices(): List<Pair<String, String>> {
+        val all = SharedPreferences.getSharedPreferences().all
+        return all.keys.filter { it.startsWith(PROFILE_KEY_PREFIX) && !it.startsWith(DEVICE_NAME_PREFIX) }
+            .map { it.removePrefix(PROFILE_KEY_PREFIX) }
+            .filter { isDeviceProfile(it) }
+            .map { id -> id to ((all[DEVICE_NAME_PREFIX + id] as? String) ?: id) }
+            .sortedBy { it.second.lowercase() }
+    }
+
+    fun setDeviceName(profileId: String, name: String) {
+        SharedPreferences.getSharedPreferences().edit { putString(DEVICE_NAME_PREFIX + profileId, name) }
+    }
+
+    fun getDeviceName(profileId: String): String? =
+        SharedPreferences.getSharedPreferences().getString(DEVICE_NAME_PREFIX + profileId, null)
 
     val CATEGORIES = listOf(CATEGORY_SPEAKER, CATEGORY_WIRED, CATEGORY_BLUETOOTH, CATEGORY_USB_DAC)
 
     /** Categories that have saved settings. */
     fun savedCategories(): List<String> = CATEGORIES.filter { getProfile(it) != null }
 
-    /** Forgets [category]'s saved settings; the output starts from the current ones next time. */
-    fun forgetProfile(category: String) {
-        SharedPreferences.getSharedPreferences().edit { remove(PROFILE_KEY_PREFIX + category) }
+    /** Forgets [profileId]'s saved settings; the output starts from the current ones next time. */
+    fun forgetProfile(profileId: String) {
+        SharedPreferences.getSharedPreferences().edit {
+            remove(PROFILE_KEY_PREFIX + profileId)
+            remove(DEVICE_NAME_PREFIX + profileId)
+        }
     }
 
+    /** Forgets every category and device profile. */
     fun forgetAllProfiles() {
+        val devices = savedDevices().map { it.first }
         SharedPreferences.getSharedPreferences().edit {
-            CATEGORIES.forEach { remove(PROFILE_KEY_PREFIX + it) }
+            (CATEGORIES + devices).forEach {
+                remove(PROFILE_KEY_PREFIX + it)
+                remove(DEVICE_NAME_PREFIX + it)
+            }
         }
     }
 
@@ -115,7 +196,8 @@ object OutputProfilePreferences {
     /**
      * Saves the current equalizer state from [EqualizerPreferences] into [category]'s profile.
      */
-    fun saveCurrentInto(category: String) {
+    fun saveCurrentInto(profileId: String) {
+        val category = categoryOf(profileId)
         val json = JSONObject()
         json.put(JSON_ENABLED, EqualizerPreferences.isEqEnabled())
         json.put(JSON_MODE, EqualizerPreferences.getEqMode())
@@ -149,7 +231,8 @@ object OutputProfilePreferences {
         json.put(JSON_NO_DVC_HEADROOM_BYPASS, PlaybackPreferences.isNoDvcHeadroomBypassFor(category))
         json.put(JSON_PAUSE_ON_DUCK, PlaybackPreferences.isPauseOnDuckEnabled())
         json.put(JSON_VIZ_DELAY_MS, VisualizerPreferences.getLatencyOffsetMs())
-        setProfile(category, json.toString())
+        json.put(JSON_EXTRA, extrasJson())
+        setProfile(profileId, json.toString())
     }
 
     /**
@@ -160,8 +243,9 @@ object OutputProfilePreferences {
      *
      * @return false when [category] has no saved profile yet (the current values are kept).
      */
-    fun restoreInto(category: String): Boolean {
-        val raw = getProfile(category) ?: return false
+    fun restoreInto(profileId: String): Boolean {
+        val category = categoryOf(profileId)
+        val raw = getProfile(profileId) ?: return false
         val json = runCatching { JSONObject(raw) }.getOrNull() ?: return false
 
         SharedPreferences.getSharedPreferences().edit {
@@ -277,7 +361,45 @@ object OutputProfilePreferences {
             if (json.has(JSON_DVC)) {
                 putBoolean(PlaybackPreferences.DVC_ENABLED, json.optBoolean(JSON_DVC, false))
             }
+            // Profiles saved before these existed keep the current values.
+            json.optJSONObject(JSON_EXTRA)?.let { restoreExtras(it, this) }
         }
         return true
+    }
+
+    private fun isExtra(key: String) = key in EXTRA_KEYS || EXTRA_PREFIXES.any { key.startsWith(it) }
+
+    /** The extra settings that are stored now, each as {"t": type, "v": value}. */
+    private fun extrasJson(): JSONObject {
+        val out = JSONObject()
+        for ((key, value) in SharedPreferences.getSharedPreferences().all) {
+            if (!isExtra(key) || value == null) continue
+            val type = when (value) {
+                is Boolean -> "b"
+                is Int -> "i"
+                is Long -> "l"
+                is Float -> "f"
+                is String -> "s"
+                else -> continue
+            }
+            out.put(key, JSONObject().put("t", type).put("v", value))
+        }
+        return out
+    }
+
+    private fun restoreExtras(extra: JSONObject, editor: android.content.SharedPreferences.Editor) {
+        val keys = extra.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            if (!isExtra(key)) continue
+            val entry = extra.optJSONObject(key) ?: continue
+            when (entry.optString("t")) {
+                "b" -> editor.putBoolean(key, entry.optBoolean("v"))
+                "i" -> editor.putInt(key, entry.optInt("v"))
+                "l" -> editor.putLong(key, entry.optLong("v"))
+                "f" -> editor.putFloat(key, entry.optDouble("v").toFloat())
+                "s" -> editor.putString(key, entry.optString("v"))
+            }
+        }
     }
 }

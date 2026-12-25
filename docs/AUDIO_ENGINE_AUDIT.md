@@ -33,6 +33,69 @@ dithers now (every route takes float; the Dither row is no longer listed as acti
 applied to a bit-perfect stream or DoP. The service's unused renderers factory still builds an old-style
 chain; no player uses it.
 
+## Batch H, Audio Info truth, per-device profiles, reset (built and unit-tested 2026-12-25, not device-tested)
+
+**The real output device.** Audio Info used to name the highest-priority connected device (USB, then
+Bluetooth, then wired, then speaker), which is wrong whenever Android routes media elsewhere. Now, in
+order of trust (`core/audioinfo/RoutedDevice`):
+
+1. MadMax's USB driver: the DAC it opened itself.
+2. The device the open AAudio or Oboe/OpenSL ES stream reports (`AAudioStream_getDeviceId`,
+   `oboe::AudioStream::getDeviceId`, new JNI calls, read on the mixer thread with the other stream stats).
+3. Android's media route (`AudioManager.getAudioDevicesForAttributes`, Android 13+), also used for the
+   AudioTrack route and for switching per-output profiles.
+4. Only then the old priority guess, and Audio Info says it is a guess.
+
+The Output Device stage has a "Route" line saying which of these it was.
+
+**Requested vs actual** (Output stage, `core/audioinfo/RequestedActual`): output engine (setting against the
+route that really runs), sample rate (what MadMax asked for against the rate the stream, the AudioTrack or
+the USB DAC really opened at), sample format (the output format setting against the stream's real format;
+for AudioTrack, float against what the AudioTrack was created with; for USB, the bit-depth setting against
+what the DAC negotiated, or native DSD), buffer (the setting against the measured buffer, native routes),
+resampler (chosen engine against the one running), bit-perfect (set against engaged) and, for a DSD file,
+the DSD output mode against PCM/DoP/native DSD. A row says "as set", "set X, running Y" or "not reported
+back"; an unknown value is never shown as a match.
+
+**Every stage's state** (new "Processing stages" stage, `core/audioinfo/StageStatus`): ReplayGain,
+resampler, preamp, equalizer, tone, effects, digital volume, limiter and dither, each active, bypassed,
+off, not possible or not reported, with the reason: off in settings; bit-perfect output; "Bypass all DSP
+is on" (preamp, EQ, tone, effects, limiter; volume and ReplayGain keep working, as in the engine);
+"DoP must reach the DAC bit for bit"; track already at the output rate; every EQ band at 0 dB; nothing in
+the chain can raise peaks (limiter idle); float output, Android converts it, or 32-bit (dither not
+needed). Tapping a line opens that setting.
+
+**Refresh on settings change.** A change to any audio setting (the reset list, kept audio keys, profile
+keys) rebuilds Audio Info at once and again 1.5 s later, after the output has reopened with it.
+
+**Per-device profiles** (new switch "Separate settings per device", needs "Separate settings per
+output"). Inside each category, every wired headphone, Bluetooth headset and USB DAC gets its own profile;
+the phone speaker stays one. The profile id is the category plus a CRC-32 of the device's type, name and
+address (`OutputProfilePreferences.deviceProfileId`); the address itself is never stored. A device seen
+for the first time starts from its category's profile. "Saved device settings" lists them and forgets one
+or all. Audio Info's Preset line names the device's own profile.
+
+Profiles now also carry, stored with their type: resampler engine, quality, phase and cutoff; allowed
+sample rates; crossfeed, mono, DSP bypass, Float64; DSD output mode and DSD to PCM rate; width, balance,
+saturation, reverb; tone frequencies and Q; graphic EQ band count and every band layout's gains; ReplayGain
+on/off, mode, preamp, untagged gain and peak protection; and every effect setting. Older profiles without
+them leave the current values alone.
+
+**Reset audio settings** (Settings, Output, last row, asks first). Removes every sound and output setting
+(`preferences/AudioSettingsReset`, 100+ keys and the EQ band and effect key families), so each falls back
+to its default and the engine follows through its listeners, then gives back MadMax's starting sound (the
+"60 RS" effects a fresh install gets). Kept on purpose: saved output and device profiles and their
+switches, EQ presets, the USB driver switch and its DAC fixes (volume mode, warm-up, full speed, volume
+reset, idle release), and playback behaviour (resume, headset buttons, queue). `AudioSettingsResetTest`
+reads every key in the audio preference files and fails if one is neither reset nor kept on purpose.
+
+Tests: `RoutedDeviceTest`, `StageStatusTest`, `RequestedActualTest` (core), `AudioSettingsResetTest`,
+`OutputProfileIdTest` (preferences), `AudioInfoStagesTest` (new stage, rows and route line), and
+`OutputNativeContractTest` covers the two new JNI calls.
+
+Still open: whether every phone's AAudio reports the device id (0 falls through to Android's route);
+Android 12 and older still guess for AudioTrack.
+
 ## Batch G, DSD to PCM filter and native DSD (built and unit-tested 2026-12-25, not device-tested)
 
 **DSD to PCM, before:** FFmpeg's DSD decoder (a short 8:1 filter to DSD rate / 8), then MadMax's second
@@ -362,7 +425,7 @@ Native DSP order: preamp → EQ (graphic or parametric) → bass shelf → trebl
 | **E (built 2026-12-25)** | Global DSP bypass, all-pass filter, Nyquist guard, limiter-on default with auto headroom, atomic coefficient updates. Night Mode before the limiter; look-ahead limiter. | 9 |
 | **F (built 2026-12-25)** | Dither where MadMax converts to integers (AAudio/Oboe/OpenSL ES and USB) at the real output depth, never on 32-bit, DoP or bit-perfect, with no double dither. Optional Float64 EQ cascade. | 7, 9 |
 | **G (built 2026-12-25)** | MadMax's own DSD → PCM converter (120 dB, alias-free), no FFmpeg for uncompressed DSD. Native DSD (UAC2 raw data, DSD_U32_BE) where the DAC offers it, opt-in. PCM never sent to a raw DSD alt-setting. | 9 |
-| H | Audio Info: requested vs actual everywhere, real routed device, per-stage active/bypassed/unsupported with reason, refresh on settings change. Per-device profiles. "Reset audio settings". | 8, 9 |
+| **H (built 2026-12-25)** | Audio Info: requested vs actual, the real routed device (stream id, Android 13 media route, else a labelled guess), every stage active/bypassed/off/not possible with the reason, refresh on settings change. Per-device profiles with more settings stored. "Reset audio settings". | 8, 9 |
 | I | Signal tests (sine, sweep, noise, impulse; THD+N, aliasing, bit-exact) and the device checklist on speaker, wired, Bluetooth and USB DAC. | all |
 
 Each batch: compile, unit tests, release build, and an entry in `DEVICE_TESTING_CHECKLIST.md`.

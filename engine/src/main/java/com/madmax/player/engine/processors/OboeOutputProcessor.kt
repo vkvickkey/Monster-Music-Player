@@ -130,6 +130,12 @@ class OboeOutputProcessor(
         return nativeOboeGetLatencyMs(nativeHandle)
     }
 
+    /** The output device the stream plays on (AudioDeviceInfo id), or 0 when unknown. */
+    fun getDeviceId(): Int {
+        if (nativeHandle == 0L) return 0
+        return nativeOboeGetDeviceId(nativeHandle)
+    }
+
     /**
      * Returns the estimated playback position in microseconds using Oboe's
      * hardware timestamp API. Returns -1 when the stream is not running
@@ -183,6 +189,7 @@ class OboeOutputProcessor(
     private external fun nativeOboeWrite(handle: Long, pcmBuffer: FloatArray, length: Int): Int
     private external fun nativeOboeSetDither(handle: Long, type: Int)
     private external fun nativeOboeGetLatencyMs(handle: Long): Int
+    private external fun nativeOboeGetDeviceId(handle: Long): Int
     private external fun nativeOboeGetBufferInfo(handle: Long): IntArray?
     private external fun nativeOboeGetPlaybackPositionUs(handle: Long, sourceEnded: Boolean): Long
     private external fun nativeOboeGetApiName(handle: Long): String

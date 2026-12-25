@@ -81,11 +81,14 @@ import com.madmax.player.manager.SharedPreferences.initRegisterSharedPreferenceC
 import com.madmax.player.manager.SharedPreferences.unregisterSharedPreferenceChangeListener
 import com.madmax.player.preferences.AppearancePreferences
 import com.madmax.player.preferences.AudioPreferences
+import com.madmax.player.preferences.AudioSettingsReset
 import com.madmax.player.preferences.EffectsPreferences
 import com.madmax.player.preferences.EqualizerPreferences
 import com.madmax.player.core.audioinfo.AudioInfoLabels
 import com.madmax.player.core.audioinfo.DspScore
 import com.madmax.player.core.audioinfo.OutputFlags
+import com.madmax.player.core.audioinfo.RequestedActual
+import com.madmax.player.core.audioinfo.StageStatus
 import com.madmax.player.shared.models.GraphicEqLayout
 import kotlin.math.abs
 import com.madmax.player.engine.audio.NativeResampler
@@ -1601,7 +1604,8 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 setSilenceState()
                 Log.d(TAG, "Skip silence preference changed to: ${AudioPreferences.isSkipSilenceEnabled()} (Note: Skip silence is currently disabled for all modes)")
             }
-            OutputProfilePreferences.PER_OUTPUT_PROFILES -> {
+            OutputProfilePreferences.PER_OUTPUT_PROFILES,
+            OutputProfilePreferences.PER_DEVICE_PROFILES -> {
                 Log.d(TAG, "Per-output profiles changed to: ${OutputProfilePreferences.isPerOutputProfilesEnabled()}")
                 OutputProfileManager.onFeatureToggled(currentOutputDevice ?: detectActiveOutputDevice())
             }
@@ -1784,6 +1788,20 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 }
             }
         }
+        // Audio Info follows a setting at once, then again once the output has reopened with it.
+        if (AudioSettingsReset.isAudioKey(key)) refreshAudioInfoAfterSettingChange()
+    }
+
+    private var settingRefreshJob: Job? = null
+
+    private fun refreshAudioInfoAfterSettingChange() {
+        if (!isPlayerInitialized) return
+        buildAndPushSnapshot()
+        settingRefreshJob?.cancel()
+        settingRefreshJob = serviceScope.launch(Dispatchers.Main) {
+            delay(SETTING_REOPEN_REFRESH_MS.milliseconds)
+            buildAndPushSnapshot()
+        }
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
@@ -1965,7 +1983,11 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
         val inputFormat = currentAudioInputFormat
         val dspInputFormat = audioProcessorManager.nativeDspProcessor.currentInputFormat
 
-        val outputDevice = currentOutputDevice ?: detectActiveOutputDevice().also {
+        // The device the audio really goes to: the USB driver's DAC, the device the open stream
+        // reports, Android's media route, and only then a guess (said so in Audio Info).
+        val (routedDevice, routeSource) = routedOutputDevice(
+                playerManager.sharedMixer.hardwareSink.latestStats?.deviceId ?: 0, UsbDacManager.isActive)
+        val outputDevice = routedDevice ?: currentOutputDevice ?: detectActiveOutputDevice().also {
             currentOutputDevice = it
         }
 
@@ -2062,7 +2084,8 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
         val halNativeSampleRate = audioManager.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)?.toIntOrNull() ?: 0
 
         // Hardware output device info
-        val deviceName = outputDevice?.productName?.toString() ?: "Unknown"
+        val deviceName = outputDevice?.productName?.toString()?.takeIf { it.isNotBlank() }
+                ?: if (UsbDacManager.isActive) "USB DAC" else "Unknown"
         val deviceBitDepthOut = getDeviceBitDepth(outputDevice, deviceBitDepthIn)
 
         // Determine the true physical output sample rate of the device.
@@ -2194,10 +2217,17 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
         // Android's reported mixer rate only describes AudioTrack on the speaker or wired output.
         val mixerRateUnknown = !audioTrackRoute || bitPerfectNow || bluetoothOut
         val presetLabel = if (OutputProfilePreferences.isPerOutputProfilesEnabled()) {
-            OutputProfilePreferences.getLastCategory()?.let { cat ->
+            OutputProfilePreferences.getLastCategory()?.let { id ->
+                val cat = OutputProfilePreferences.categoryOf(id)
                 val name = cat.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }
                     .replace("Usb dac", "USB DAC")
-                if (cat == OutputProfilePreferences.CATEGORY_SPEAKER) name else "$name · $deviceName"
+                when {
+                    // Its own profile for this one device.
+                    OutputProfilePreferences.isDeviceProfile(id) ->
+                        "${OutputProfilePreferences.getDeviceName(id) ?: deviceName} (own profile)"
+                    cat == OutputProfilePreferences.CATEGORY_SPEAKER -> name
+                    else -> "$name · $deviceName"
+                }
             }.orEmpty()
         } else ""
         val queueTotal = player.mediaItemCount
@@ -2215,6 +2245,94 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 dvcActive = dvcActive,
                 systemEffects = systemFx,
                 effects = audioProcessorManager.nativeDspProcessor.activeEffectNames()))
+
+        // ---- Requested vs actual, and what each stage really does ----
+        val usbFormat = if (isDirectUsbPath) {
+            try {
+                UsbDacDriver.getInstance(this).activeFormat()
+            } catch (e: Throwable) {
+                null
+            }
+        } else null
+        val nativeRoute = !isDirectUsbPath && !audioTrackRoute
+        val hwSink = playerManager.sharedMixer.hardwareSink
+        val isDopNow = inputFormat?.codecs == DsdExtractor.CODECS_DOP
+        val engineName: (Int) -> String = { type ->
+            when (type) {
+                AudioInfoLabels.RESAMPLER_SOX -> "SoX (libsoxr)"
+                AudioInfoLabels.RESAMPLER_SWR -> "FFmpeg SWR"
+                else -> "MadMax Native Sinc"
+            }
+        }
+        val requestedVsActual = RequestedActual.rows(
+                RequestedActual.Row("Output", if (isDirectUsbPath) "USB DAC (Direct)" else when (AudioPreferences.getOutputSink()) {
+                    AudioPreferences.SINK_AAUDIO -> "AAudio"
+                    AudioPreferences.SINK_OBOE -> "Oboe"
+                    AudioPreferences.SINK_OPENSL -> "OpenSL ES (Oboe)"
+                    else -> "AudioTrack"
+                }, audioOutputMode),
+                RequestedActual.Row("Sample rate", RequestedActual.rate(outputSampleRate), RequestedActual.rate(when {
+                    isDirectUsbPath -> usbFormat?.pipelineRate ?: 0
+                    nativeRoute -> sinkStats?.sampleRate ?: 0
+                    else -> hwSink.audioTrackRate
+                })),
+                when {
+                    isDirectUsbPath -> RequestedActual.Row("Sample format",
+                            AudioPreferences.getUsbBitDepth().takeIf { it > 0 }?.let { RequestedActual.bits(it) }.orEmpty(),
+                            usbFormat?.let { if (it.nativeDsd) "native DSD (32-bit words)" else RequestedActual.bits(it.bitResolution) }.orEmpty())
+                    nativeRoute -> RequestedActual.Row("Sample format",
+                            RequestedActual.bits(AudioPreferences.getOutputPcmFormat()),
+                            RequestedActual.bits(sinkStats?.streamBits ?: -1))
+                    else -> RequestedActual.Row("Sample format",
+                            if (untouchedOutput) "" else RequestedActual.bits(0), RequestedActual.bits(hwSink.audioTrackBits))
+                },
+                if (nativeRoute) RequestedActual.Row("Buffer", RequestedActual.ms(AudioPreferences.getOutputBufferMs()),
+                        RequestedActual.ms(sinkStats?.totalBufferMs ?: 0)) else null,
+                if (swResampling) RequestedActual.Row("Resampler", engineName(NativeResampler.effectiveType(chosenResampler)),
+                        engineName(resamplerEngine)) else null,
+                if (AudioPreferences.isBitPerfectEnabled()) RequestedActual.Row("Bit-perfect", "on",
+                        if (bitPerfectNow) "on" else "off") else null,
+                if (inputFormat?.codecs == DsdExtractor.CODECS_DOP || inputFormat?.codecs == DsdExtractor.CODECS_DSD_PCM) {
+                    RequestedActual.Row("DSD", when (AudioPreferences.getDsdOutputMode()) {
+                        AudioPreferences.DSD_OUTPUT_DOP -> "DoP"
+                        AudioPreferences.DSD_OUTPUT_NATIVE -> "native DSD"
+                        else -> "PCM"
+                    }, when {
+                        inputFormat?.codecs == DsdExtractor.CODECS_DSD_PCM -> "PCM"
+                        usbFormat?.nativeDsd == true -> "native DSD"
+                        else -> "DoP"
+                    })
+                } else null)
+        val dspNames = audioProcessorManager.nativeDspProcessor.activeEffectNames()
+        val stageStatus = StageStatus.items(StageStatus.Input(
+                dop = isDopNow,
+                bitPerfect = bitPerfectNow,
+                dspBypass = AudioPreferences.isDspBypassed(),
+                replayGainMode = if (EqualizerPreferences.isAutoReplayGainEnabled()) EqualizerPreferences.getReplayGainMode() else "",
+                replayGainDb = appliedRgDb,
+                preampDb = preampDb,
+                eqEnabled = EqualizerPreferences.isEqEnabled(),
+                eqDetail = when {
+                    parametric && "EQ" in dspNames -> "parametric"
+                    !parametric && eqMaxDb >= 0.05f -> "$graphicCount bands, up to ${String.format(java.util.Locale.US, "%.1f", eqMaxDb)} dB"
+                    else -> ""
+                },
+                toneMaxAbsDb = maxOf(abs(bassDb), abs(trebleDb)),
+                effects = dspNames.filterNot { it in setOf("Preamp", "EQ", "Tone", "Float64 EQ", "Limiter") },
+                resampleFrom = inputSampleRate,
+                resampleTo = outputSampleRate,
+                resamplerName = if (swResampling) swName else "",
+                dvcEnabled = PlaybackPreferences.isDvcEnabled(),
+                dvcActive = dvcActive,
+                limiterEnabled = AudioPreferences.isOutputLimiterEnabled(),
+                limiterEngaged = audioProcessorManager.nativeDspProcessor.isLimiterEngaged(),
+                ditherEnabled = AudioPreferences.isDitherEnabled(),
+                outputBits = when {
+                    isDirectUsbPath -> usbFormat?.let { OutputDither.usbDepth(it.subslotBytes, it.bitResolution) } ?: -1
+                    nativeRoute -> sinkStats?.streamBits ?: -1
+                    else -> hwSink.audioTrackBits
+                },
+                ditherName = OutputDither.typeName(AudioPreferences.getDitherType())))
 
         val snapshot = AudioPipelineSnapshot(
                 trackFormat = trackFormat,
@@ -2362,6 +2480,9 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                         resamplerQuality = AudioPreferences.getResamplerQuality(),
                         dither = AudioPreferences.isDitherEnabled(),
                         limiter = AudioPreferences.isOutputLimiterEnabled()),
+                deviceSource = routeSource.label,
+                stageStatus = stageStatus,
+                requestedVsActual = requestedVsActual,
                 streamFormatLabel = sinkStats?.let {
                     val format = OutputPcmFormat.streamLabel(it.streamBits, AudioPreferences.getOutputPcmFormat())
                     if (format.isEmpty()) "" else {
@@ -2938,6 +3059,9 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
          * produces a snapshot, reducing duplicate pipeline updates from 6 to 1.
          */
         private const val SNAPSHOT_DEBOUNCE_MS = 200L
+
+        /** A changed output setting reopens the stream; Audio Info is read again after this. */
+        private const val SETTING_REOPEN_REFRESH_MS = 1500L
 
         /** Custom session command sent when the user taps the repeat button in the notification. */
         const val COMMAND_TOGGLE_REPEAT = "com.madmax.player.TOGGLE_REPEAT"

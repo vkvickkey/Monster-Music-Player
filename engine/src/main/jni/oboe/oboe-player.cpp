@@ -745,5 +745,21 @@ Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeDestroy(
     OBOE_LOGI("OboeContext destroyed");
 }
 
+/**
+ * The output device the open stream really plays on (oboe::AudioStream::getDeviceId, the same id
+ * as Android's AudioDeviceInfo.getId()), for Audio Info. 0 when unknown or no stream is open.
+ */
+JNIEXPORT jint JNICALL
+Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeGetDeviceId(
+        JNIEnv * /*env*/, jobject /*thiz*/, jlong handle) {
+
+    auto *ctx = reinterpret_cast<OboeContext *>(handle);
+    if (!ctx) return 0;
+
+    std::unique_lock<std::timed_mutex> lock(ctx->streamMutex, kLockTimeout);
+    if (!lock.owns_lock() || !ctx->stream) return 0;
+    return static_cast<jint>(ctx->stream->getDeviceId());
+}
+
 } // extern "C"
 

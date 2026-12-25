@@ -759,5 +759,21 @@ Java_com_madmax_player_engine_processors_AAudioOutputProcessor_nativeAaudioDestr
     AAUDIO_LOGI("AaudioContext destroyed");
 }
 
+/**
+ * The output device the open stream really plays on (AAudioStream_getDeviceId, the same id as
+ * Android's AudioDeviceInfo.getId()), for Audio Info. 0 when unknown or no stream is open.
+ */
+JNIEXPORT jint JNICALL
+Java_com_madmax_player_engine_processors_AAudioOutputProcessor_nativeAaudioGetDeviceId(
+        JNIEnv * /*env*/, jobject /*thiz*/, jlong handle) {
+
+    auto *ctx = reinterpret_cast<AaudioContext *>(handle);
+    if (!ctx) return 0;
+
+    std::unique_lock<std::timed_mutex> lock(ctx->streamMutex, kLockTimeout);
+    if (!lock.owns_lock() || !ctx->stream) return 0;
+    return static_cast<jint>(AAudioStream_getDeviceId(ctx->stream));
+}
+
 } // extern "C"
 

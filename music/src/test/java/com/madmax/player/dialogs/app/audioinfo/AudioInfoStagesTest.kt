@@ -264,4 +264,24 @@ class AudioInfoStagesTest {
         assertEquals(listOf("Bluetooth", "LDAC 990 kbps"), dev.groups.first { it.heading == "Connection" }.lines.map { it.text })
         assertTrue(dev.groups[0].lines[0].target == Target.OUTPUT)
     }
+
+    @Test
+    fun stageStatusRequestedVsActualAndRouteAreShownWhenKnown() {
+        val items = com.madmax.player.core.audioinfo.StageStatus.items(
+                com.madmax.player.core.audioinfo.StageStatus.Input(dspBypass = true, eqEnabled = true))
+        val rows = listOf(com.madmax.player.core.audioinfo.RequestedActual.Row("Sample format", "24-bit integer", "32-bit float"))
+        val s = AudioInfoStages.build(snapshot().copy(stageStatus = items, requestedVsActual = rows,
+                deviceSource = "reported by the output stream"))
+        assertEquals(listOf("Library", "Track", "Decoder", "Resampler", "DSP", "Processing stages", "Output", "Output Device"),
+                s.map { it.title })
+        val eq = stage(s, "Processing stages").groups[0].lines.first { it.text.startsWith("Equalizer") }
+        assertEquals("Equalizer: bypassed · Bypass all DSP is on", eq.text)
+        assertEquals(Target.EQUALIZER, eq.target)
+        val output = stage(s, "Output")
+        assertTrue(headings(output).contains("Requested vs actual"))
+        assertTrue(output.groups.last().lines[0].text == "Sample format: set 24-bit integer, running 32-bit float")
+        val device = stage(s, "Output Device")
+        assertEquals("reported by the output stream", device.groups.first { it.heading == "Route" }.lines[0].text)
+        assertTrue(AudioInfoStages.toText(s).contains("Processing stages"))
+    }
 }

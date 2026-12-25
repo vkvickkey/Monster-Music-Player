@@ -142,7 +142,13 @@ data class AudioPipelineSnapshot(
          */
         val streamFormatLabel: String = "",
         /** Current settings against the best-sound profile; null when not read. */
-        val bestSound: com.madmax.player.core.audioinfo.BestSoundCheck.State? = null
+        val bestSound: com.madmax.player.core.audioinfo.BestSoundCheck.State? = null,
+        /** How the output device is known (stream, Android's media route, USB driver, or a guess). */
+        val deviceSource: String = "",
+        /** Every processing stage with its state and why (active, bypassed, off, not possible). */
+        val stageStatus: List<com.madmax.player.core.audioinfo.StageStatus.Item> = emptyList(),
+        /** What the settings ask for against what the output really runs. */
+        val requestedVsActual: List<com.madmax.player.core.audioinfo.RequestedActual.Row> = emptyList()
 ) {
     override fun toString(): String {
         return "AudioPipelineSnapshot(trackFormat='$trackFormat'," +

@@ -11,6 +11,7 @@ import androidx.media3.common.Format
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import com.madmax.player.core.audioinfo.RoutedDevice
 import com.madmax.player.engine.managers.OutputProfileManager
 import com.madmax.player.engine.output.SampleRatePolicy
 import com.madmax.player.engine.utils.BluetoothCodecReader
@@ -150,17 +151,54 @@ internal fun Context.describeOutputConnection(device: AudioDeviceInfo?, outputSa
 }
 
 /**
- * Selects the highest-priority active audio output device from the system device list.
+ * The output device media plays on: Android's media route on Android 13+, otherwise the
+ * highest-priority connected device (USB → Bluetooth → wired → speaker), which is a guess.
  *
- * Priority order: USB headset / USB device → Bluetooth A2DP → Bluetooth SCO →
- * wired headset → wired headphones → built-in earpiece → built-in speaker → other.
- *
- * @return The best-matching [AudioDeviceInfo], or `null` if no output devices are found.
+ * @return The device, or `null` if no output devices are found.
  */
-internal fun Context.detectActiveOutputDevice(): AudioDeviceInfo? {
+internal fun Context.detectActiveOutputDevice(): AudioDeviceInfo? = routedOutputDevice(0, false).first
+
+/** Media audio attributes, for asking Android where media is routed. */
+private val MEDIA_ATTRIBUTES: android.media.AudioAttributes = android.media.AudioAttributes.Builder()
+        .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+        .build()
+
+/** What Android routes media to (Android 13+), or an empty list when it can't say. */
+private fun AudioManager.mediaRoute(): List<AudioDeviceInfo> {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return emptyList()
+    return try {
+        getAudioDevicesForAttributes(MEDIA_ATTRIBUTES)
+    } catch (e: RuntimeException) {
+        emptyList()
+    }
+}
+
+private fun AudioDeviceInfo.asRouted() = RoutedDevice.Device(id, type, productName?.toString().orEmpty())
+
+/**
+ * The device the audio really goes to and how that is known ([RoutedDevice]):
+ * [usbDirect] when MadMax's USB driver plays (the DAC's Android entry is used, any USB
+ * type), [streamDeviceId] from the open AAudio/Oboe stream (0 when none), then Android's media
+ * route, then the priority guess.
+ */
+internal fun Context.routedOutputDevice(streamDeviceId: Int, usbDirect: Boolean): Pair<AudioDeviceInfo?, RoutedDevice.Source> {
     val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
     val devices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-    return devices.maxByOrNull { outputDevicePriority(it.type) }
+    val usb = if (usbDirect) devices.firstOrNull {
+        it.type == AudioDeviceInfo.TYPE_USB_DEVICE || it.type == AudioDeviceInfo.TYPE_USB_HEADSET
+                || it.type == AudioDeviceInfo.TYPE_USB_ACCESSORY
+    } else null
+    // The USB driver plays even when Android lists no USB output: no Android device to name.
+    if (usbDirect && usb == null) return null to RoutedDevice.Source.USB_DRIVER
+    val choice = RoutedDevice.choose(
+            usbDirect = usb?.asRouted(),
+            streamDeviceId = streamDeviceId,
+            mediaRoute = audioManager.mediaRoute().map { it.asRouted() },
+            connected = devices.map { it.asRouted() },
+            priority = ::outputDevicePriority)
+    val device = choice.device?.let { d -> devices.firstOrNull { it.id == d.id } }
+    return device to choice.source
 }
 
 /**

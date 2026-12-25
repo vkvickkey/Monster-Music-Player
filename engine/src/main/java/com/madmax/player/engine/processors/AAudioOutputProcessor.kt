@@ -166,6 +166,12 @@ class AAudioOutputProcessor(
         return nativeAaudioGetLatencyMs(nativeHandle)
     }
 
+    /** The output device the stream plays on (AudioDeviceInfo id), or 0 when unknown. */
+    fun getDeviceId(): Int {
+        if (nativeHandle == 0L) return 0
+        return nativeAaudioGetDeviceId(nativeHandle)
+    }
+
     /**
      * Returns the PCM format the HAL actually negotiated after the stream was opened.
      *
@@ -243,6 +249,7 @@ class AAudioOutputProcessor(
     private external fun nativeAaudioWrite(handle: Long, pcmBuffer: FloatArray, length: Int): Int
     private external fun nativeAaudioSetDither(handle: Long, type: Int)
     private external fun nativeAaudioGetLatencyMs(handle: Long): Int
+    private external fun nativeAaudioGetDeviceId(handle: Long): Int
     private external fun nativeAaudioGetBufferInfo(handle: Long): IntArray?
     private external fun nativeAaudioGetPlaybackPositionUs(handle: Long, sourceEnded: Boolean): Long
 

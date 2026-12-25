@@ -1,6 +1,7 @@
 package com.madmax.player.engine.managers
 
 import android.media.AudioDeviceInfo
+import android.os.Build
 import android.util.Log
 import com.madmax.player.preferences.OutputProfilePreferences
 
@@ -35,26 +36,45 @@ object OutputProfileManager {
     }
 
     /**
-     * Called whenever the active output device may have changed. If the category differs from
-     * the one the live EQ belongs to, the live EQ is saved into the old category and the new
-     * category's profile (if any) is loaded.
+     * The profile [device] uses: its category, or with per-device profiles on, that one device
+     * (the phone speaker is always just "Speaker").
+     */
+    fun profileIdOf(device: AudioDeviceInfo?): String {
+        val category = categoryOf(device)
+        if (device == null || category == OutputProfilePreferences.CATEGORY_SPEAKER
+                || !OutputProfilePreferences.isPerDeviceProfilesEnabled()) return category
+        val address = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) device.address.orEmpty() else ""
+        return OutputProfilePreferences.deviceProfileId(category, device.type, nameOf(device), address)
+    }
+
+    private fun nameOf(device: AudioDeviceInfo): String = device.productName?.toString().orEmpty()
+
+    /**
+     * Called whenever the active output device may have changed. If its profile differs from
+     * the one the live settings belong to, the live settings are saved into the old profile and
+     * the new one is loaded. A device seen for the first time starts from its category's profile.
      */
     fun onOutputDeviceChanged(device: AudioDeviceInfo?) {
         if (!OutputProfilePreferences.isPerOutputProfilesEnabled()) return
 
-        val newCategory = categoryOf(device)
-        val oldCategory = OutputProfilePreferences.getLastCategory()
-        if (oldCategory == newCategory) return
+        val newId = profileIdOf(device)
+        val oldId = OutputProfilePreferences.getLastCategory()
+        if (oldId == newId) return
 
         // Record the new owner first so any re-entrant call sees no change and returns early.
-        OutputProfilePreferences.setLastCategory(newCategory)
-
-        if (oldCategory != null) {
-            OutputProfilePreferences.saveCurrentInto(oldCategory)
+        OutputProfilePreferences.setLastCategory(newId)
+        if (device != null && OutputProfilePreferences.isDeviceProfile(newId)) {
+            OutputProfilePreferences.setDeviceName(newId, nameOf(device))
         }
 
-        val restored = OutputProfilePreferences.restoreInto(newCategory)
-        Log.i(TAG, "Output changed $oldCategory -> $newCategory (profile restored: $restored)")
+        if (oldId != null) {
+            OutputProfilePreferences.saveCurrentInto(oldId)
+        }
+
+        val category = OutputProfilePreferences.categoryOf(newId)
+        val restored = OutputProfilePreferences.restoreInto(newId)
+                || (newId != category && OutputProfilePreferences.restoreInto(category))
+        Log.i(TAG, "Output changed $oldId -> $newId (profile restored: $restored)")
     }
 
     /**
@@ -63,9 +83,12 @@ object OutputProfileManager {
      */
     fun onFeatureToggled(device: AudioDeviceInfo?) {
         if (OutputProfilePreferences.isPerOutputProfilesEnabled()) {
-            val category = categoryOf(device)
-            OutputProfilePreferences.setLastCategory(category)
-            OutputProfilePreferences.saveCurrentInto(category)
+            val id = profileIdOf(device)
+            OutputProfilePreferences.setLastCategory(id)
+            if (device != null && OutputProfilePreferences.isDeviceProfile(id)) {
+                OutputProfilePreferences.setDeviceName(id, nameOf(device))
+            }
+            OutputProfilePreferences.saveCurrentInto(id)
         } else {
             OutputProfilePreferences.setLastCategory(null)
         }
