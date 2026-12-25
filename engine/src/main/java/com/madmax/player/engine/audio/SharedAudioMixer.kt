@@ -108,13 +108,32 @@ class SharedAudioMixer(
      * mixer thread doesn't stall on it when the track starts. Called from the player's thread when
      * a track's format arrives; converts to the rate the output is open at now.
      */
-    fun prewarmResampler(srcRate: Int) {
+    fun prewarmResampler(srcRate: Int, srcChannels: Int = 2) {
+        resamplerHandoff.collect()
         val out = hardwareSampleRate
         if (out <= 0 || srcRate <= 0 || srcRate == out) return
-        if (NativeResampler.effectiveType(AudioPreferences.getResamplerType()) != AudioPreferences.RESAMPLER_TYPE_BUILT_IN) return
-        NativeResampler.prewarm(AudioPreferences.RESAMPLER_TYPE_BUILT_IN, srcRate, out,
-                AudioPreferences.getResamplerQuality(), AudioPreferences.getResamplerCutoff())
+        val chosen = AudioPreferences.getResamplerType()
+        if (NativeResampler.effectiveType(chosen) == AudioPreferences.RESAMPLER_TYPE_BUILT_IN) {
+            NativeResampler.prewarm(AudioPreferences.RESAMPLER_TYPE_BUILT_IN, srcRate, out,
+                    AudioPreferences.getResamplerQuality(), AudioPreferences.getResamplerCutoff())
+            return
+        }
+        // SoX and SWR have no shared table to warm: build the whole resampler here instead, for
+        // the mixer to take at the track change ([ResamplerHandoff]). The version is read before
+        // the settings, so a change made meanwhile makes the key stale and the mixer builds its own.
+        if (srcChannels <= 0) return
+        val key = ResamplerHandoff.Key(srcRate, out, hardwareChannelsFor(srcChannels), AudioPreferences.resamplerVersion)
+        resamplerHandoff.offer(key) {
+            NativeResampler(srcRate, out, key.channels,
+                    AudioPreferences.getResamplerQuality(),
+                    AudioPreferences.getResamplerCutoff(),
+                    chosen,
+                    AudioPreferences.getResamplerPhase())
+        }
     }
+
+    /** SoX/SWR resamplers built and freed off the mixer thread; see [prewarmResampler]. */
+    private val resamplerHandoff = ResamplerHandoff<NativeResampler> { it.release() }
 
     /** Rate the hardware is open at, or 0 when it isn't configured. Readable from any thread. */
     @Volatile
@@ -237,8 +256,8 @@ class SharedAudioMixer(
     fun start() {
         if (running.getAndSet(true)) return
 
-        sinkA?.let { sources.add(Source(it)) }
-        sinkB?.let { sources.add(Source(it)) }
+        sinkA?.let { sources.add(Source(it, resamplerHandoff)) }
+        sinkB?.let { sources.add(Source(it, resamplerHandoff)) }
 
         val t = HandlerThread("MadMax-AudioMixer", Process.THREAD_PRIORITY_URGENT_AUDIO)
         t.start()
@@ -258,6 +277,7 @@ class SharedAudioMixer(
         h?.removeCallbacksAndMessages(null)
         h?.post {
             for (s in sources) s.release()
+            resamplerHandoff.clear()
             try {
                 hardwareSink.release()
             } catch (e: Exception) {
@@ -944,7 +964,7 @@ class SharedAudioMixer(
      * Holds a source's audio after conversion to the output format. Conversion is a channel
      * matrix followed by a streaming Kaiser-windowed sinc resampler whose history survives between reads.
      */
-    private class Source(val sink: VirtualAudioSink) {
+    private class Source(val sink: VirtualAudioSink, private val handoff: ResamplerHandoff<NativeResampler>) {
         // Sized for the largest read up front, so reads never grow it on the mixer thread.
         val block = VirtualAudioSink.SourceBlock().also { it.data = FloatArray(READ_FRAMES * MAX_SOURCE_CHANNELS) }
         val envelope = GainEnvelope()
@@ -1058,9 +1078,13 @@ class SharedAudioMixer(
             if (matrix != null && mapped.size < READ_FRAMES * dstChannels) mapped = FloatArray(READ_FRAMES * dstChannels)
 
             if (srcRate != dstRate) {
-                resampler?.release()
+                // Freed later, off this thread; and built off it too when the player's thread
+                // prepared this exact conversion (SoX/SWR), otherwise built here as before.
+                handoff.retire(resampler)
+                resampler = null
                 val chosen = AudioPreferences.getResamplerType()
-                val made = NativeResampler(
+                val made = handoff.take(ResamplerHandoff.Key(srcRate, dstRate, dstChannels, resamplerVersion))
+                        ?: NativeResampler(
                         srcRate, dstRate, dstChannels,
                         AudioPreferences.getResamplerQuality(),
                         AudioPreferences.getResamplerCutoff(),
@@ -1072,7 +1096,7 @@ class SharedAudioMixer(
                     Log.w("SharedAudioMixer", "Resampler $chosen could not start for $srcRate -> $dstRate Hz; engine $engine runs instead")
                 }
             } else {
-                resampler?.release()
+                handoff.retire(resampler)
                 resampler = null
                 engine = -1
             }

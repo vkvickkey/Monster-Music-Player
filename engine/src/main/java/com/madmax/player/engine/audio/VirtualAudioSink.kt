@@ -278,7 +278,7 @@ class VirtualAudioSink(
         // On the player's thread, before any of this track's audio reaches the mixer: build the
         // resampler's filter table now so the mixer thread doesn't stall on it. Outside the lock,
         // which the mixer also takes.
-        mixer.prewarmResampler(inputFormat.sampleRate)
+        mixer.prewarmResampler(inputFormat.sampleRate, inputFormat.channelCount)
         synchronized(lock) {
             val littleEndianEncoding = toLittleEndian(inputFormat.pcmEncoding)
             swapBytesBytesPerSample = if (littleEndianEncoding != inputFormat.pcmEncoding) {

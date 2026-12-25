@@ -2437,10 +2437,17 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 // shown as a step for AudioTrack on those outputs.
                 rateChain = AudioInfoLabels.rateChain(outputSampleRate, halNativeSampleRate, deviceSampleRate,
                         bypassMixer = mixerRateUnknown),
-                androidResampling = if (!mixerRateUnknown && halNativeSampleRate > 0
-                        && halNativeSampleRate != outputSampleRate) {
-                    "${AudioInfoLabels.khz(outputSampleRate)} → ${AudioInfoLabels.khz(halNativeSampleRate)}"
-                } else "",
+                androidResampling = bluetoothLinkRate(bluetoothOut, bitPerfectNow).let { linkRate ->
+                    when {
+                        !mixerRateUnknown && halNativeSampleRate > 0 && halNativeSampleRate != outputSampleRate ->
+                            "${AudioInfoLabels.khz(outputSampleRate)} → ${AudioInfoLabels.khz(halNativeSampleRate)}"
+                        // Bluetooth: Android converts to the codec's rate after MadMax. Known only
+                        // when the phone lets apps read the codec; otherwise nothing is claimed.
+                        linkRate > 0 && outputSampleRate > 0 && linkRate != outputSampleRate ->
+                            "${AudioInfoLabels.khz(outputSampleRate)} → ${AudioInfoLabels.khz(linkRate)} (Bluetooth link)"
+                        else -> ""
+                    }
+                },
                 bitsChain = AudioInfoLabels.bits(deviceBitDepthIn, deviceBitDepthOut),
                 dspScore = dspScoreValue,
                 deviceKind = when {
@@ -2638,6 +2645,10 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
      * Builds the policy that picks the hardware sample rate and handles bit-perfect mode.
      * While a bit-perfect stream is open the native DSP is bypassed on every output path.
      */
+    /** The Bluetooth codec's sample rate when the phone lets apps read it, otherwise 0. */
+    private fun bluetoothLinkRate(bluetoothOut: Boolean, bitPerfect: Boolean): Int =
+        if (!bluetoothOut || bitPerfect) 0 else BluetoothCodecReader.readCodec(this)?.sampleRateHz ?: 0
+
     private fun createOutputPolicy(): OutputPolicy {
         return OutputPolicy(this, isDvcActive = { PlaybackVolumeManager.isDvcActive }) { bitPerfect ->
             audioProcessorManager.nativeDspProcessor.isBypassedForBitPerfect = bitPerfect

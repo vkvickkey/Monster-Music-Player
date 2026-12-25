@@ -822,3 +822,12 @@ Built and unit-tested only. Nothing here has been tried on a phone.
 - [ ] Audio Info: the signal meter line appears from the second refresh on and updates.
 - [ ] `DirtyBitsTest`, `DspThreadContractTest` pass.
 
+## 60. Track changes with SoX/SWR, Bluetooth rate, folder tap (2026-12-25, code only)
+
+- [ ] Resampler SoX, Very High; output fixed at 48 kHz; play a 44.1 kHz album gapless: Audio Info underruns do not rise at track changes.
+- [ ] Same with FFmpeg SWR, and with a 96 kHz track after a 44.1 kHz one.
+- [ ] Change the resampler quality during playback: the next track uses the new setting (Audio Info).
+- [ ] Bluetooth earbuds: Audio Info Resampler shows the Android conversion when the codec is readable; otherwise the Connection line says "codec not readable".
+- [ ] Folders: tap a song in a folder that has sub-folders: it plays at once, no "Play Songs?" box; the queue is this folder's songs from the tapped one. Shuffle still asks.
+- [ ] `ResamplerHandoffTest` passes.
+

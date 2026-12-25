@@ -140,7 +140,9 @@ internal fun Context.describeOutputConnection(device: AudioDeviceInfo?, outputSa
                     if (codec.bitsPerSample > 0) add("${codec.bitsPerSample}-bit")
                 }.joinToString(" · ")
             } else if (outputSampleRate > 0) {
-                "Bluetooth · $outputSampleRate Hz"
+                // The codec (and so the link's own rate) is hidden on this phone: this is the
+                // rate MadMax sends, not necessarily the rate the earbuds receive.
+                "Bluetooth · sent at $outputSampleRate Hz (codec not readable)"
             } else {
                 "Bluetooth"
             }

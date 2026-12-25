@@ -144,3 +144,12 @@ change, so a UI call could write into freed memory.
 Not covered: locks the mixer thread still takes (`VirtualAudioSink.read`, the native streams' timed
 mutex, the visualizer's frame lock), and the USB / AAudio / Oboe handles' own lifetimes.
 
+## Resamplers built off the mixer thread; Bluetooth rate shown honestly (2026-12-25, roadmap R3 part, code only: not built, not phone-tested)
+
+| Part | Where |
+|---|---|
+| SoX / SWR resampler for the next track built on the player's thread when its format arrives, handed to the mixer through one atomic slot; the one the mixer stops using is freed off the mixer thread at the next track. If nothing matching was prepared (output rate or a setting changed), the mixer builds it itself as before. The built-in resampler keeps its table prewarm | `engine/.../audio/ResamplerHandoff.kt`, `SharedAudioMixer.prewarmResampler` / `Source.reconfigure`, `VirtualAudioSink.configure` (+ `ResamplerHandoffTest`) |
+| Audio Info, Resampler stage: over Bluetooth, "Android resamples 44.1 kHz → 48 kHz (Bluetooth link)" when the phone lets apps read the codec rate. Connection line no longer shows MadMax's own rate as the link rate when the codec is hidden ("sent at … (codec not readable)") | `MadMaxPlayerService.bluetoothLinkRate`, `PipelineInfo.describeOutputConnection` |
+
+Still on the mixer thread: SharedPreferences reads in `reconfigure` (a lock inside Android), and building the resampler in the cases the handoff can't cover.
+
