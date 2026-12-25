@@ -3,6 +3,7 @@ package com.madmax.player.engine.diagnostics
 import com.madmax.player.core.audioinfo.AudioInfoLabels
 import com.madmax.player.core.dsp.Dither
 import com.madmax.player.core.signal.SignalAnalysis
+import com.madmax.player.core.signal.ShelfReference
 import com.madmax.player.core.signal.SignalGen
 import com.madmax.player.engine.audio.NativeResampler
 import com.madmax.player.engine.processors.DspProcessor
@@ -199,6 +200,8 @@ object SignalTest {
             flat(dsp)
             dsp.setEqEnabled(true)
             dsp.setEqBands(FloatArray(10).also { it[5] = 6f })
+            // EQ changes glide over about 10 blocks; take them at once for the measurement.
+            dsp.resetState()
             val f1k = SignalAnalysis.coherent(1000.0, RATE, N)
             val f100 = SignalAnalysis.coherent(100.0, RATE, N)
             val a = SignalGen.sine(RATE, f1k, N + 8192, 0.2)
@@ -223,6 +226,62 @@ object SignalTest {
             val peak = SignalAnalysis.peakDb(SignalGen.channel(loud, CH, 0, 8192, N))
             results += Result("Limiter ceiling", "${f2(peak)} dBFS", peak <= -0.95,
                     "−1 dBFS sine boosted 6 dB, ceiling −1 dBFS")
+
+            // Bass and treble: the real shelves against the textbook RBJ shelf, at half, at and at
+            // twice the corner, with the classic Q and a sharp one. Checks frequency and Q.
+            run {
+                var worst = 0.0
+                var where = ""
+                for (q in listOf(0.707f, 2f)) {
+                    for (low in listOf(true, false)) {
+                        val corner = if (low) 200.0 else 4000.0
+                        flat(dsp)
+                        dsp.setToneFrequencies(200f, 4000f)
+                        dsp.setToneQ(q, q)
+                        dsp.setBassAndTreble(if (low) 6f else 0f, if (low) 0f else 6f)
+                        dsp.resetState()
+                        for (mult in listOf(0.5, 1.0, 2.0)) {
+                            val f = SignalAnalysis.coherent(corner * mult, RATE, N)
+                            val x = SignalGen.sine(RATE, f, N + 8192, 0.1)
+                            val y = SignalGen.channel(process(dsp, SignalGen.interleave(x, CH)), CH, 0, 8192, N)
+                            val measured = SignalAnalysis.toneDb(y, RATE, f) - SignalAnalysis.toneDb(x.copyOfRange(8192, 8192 + N), RATE, f)
+                            val expected = ShelfReference.gainDb(low, corner, 6.0, q.toDouble(), RATE.toDouble(), f)
+                            val err = abs(measured - expected)
+                            if (err >= worst) {
+                                worst = err
+                                where = "${if (low) "bass" else "treble"} Q ${q} at ${f.toInt()} Hz: ${f2(measured)} dB, expected ${f2(expected)}"
+                            }
+                        }
+                    }
+                }
+                // Back to the default corners and the classic shelf for the tests after this one.
+                dsp.setToneFrequencies(250f, 4000f)
+                dsp.setToneQ(0.70710678f, 0.70710678f)
+                dsp.setBassAndTreble(0f, 0f)
+                results += Result("Bass and treble accuracy", "worst ${f2(worst)} dB off", worst <= 0.1,
+                        "+6 dB shelves at 200 Hz and 4 kHz, Q 0.707 and 2, against the RBJ shelf; limit 0.1 dB; worst: $where")
+            }
+
+            // Noise-shaped dither (Shibata) at 16 bits: on the grid, and less noise where the ear
+            // is most sensitive (2–5 kHz) than near the top of the band (17–20 kHz).
+            run {
+                flat(dsp)
+                dsp.setDitherType(Dither.TYPE_SHAPED_SHIBATA)
+                dsp.setDither(16)
+                val d = process(dsp, FloatArray(N * CH))
+                val p = SignalAnalysis.powerSpectrum(SignalGen.channel(d, CH, 0, 0, N), SignalAnalysis.Window.RECTANGULAR)
+                val bin = RATE.toDouble() / N
+                fun band(lo: Double, hi: Double): Double {
+                    val a = (lo / bin).toInt()
+                    val b = (hi / bin).toInt()
+                    return (a until b).sumOf { p[it] } / (b - a)
+                }
+                val shaped = 10 * kotlin.math.log10(band(17_000.0, 20_000.0) / band(2_000.0, 5_000.0))
+                val onGrid = SignalAnalysis.onGrid(d, 16)
+                results += Result("Noise-shaped dither 16-bit", "${f1(shaped)} dB more noise at 17–20 kHz than at 2–5 kHz" +
+                        if (onGrid) ", on the grid" else ", OFF the grid", onGrid && shaped >= 10.0, "Shibata; limit 10 dB")
+                dsp.setDither(0)
+            }
 
             // Volume Leveler and the volume control: the same music 20 dB quieter because the
             // volume was turned down must come out 20 dB quieter (the leveler must not undo it).

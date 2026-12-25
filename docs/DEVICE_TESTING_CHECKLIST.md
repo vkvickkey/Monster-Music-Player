@@ -702,6 +702,8 @@ What only the phone can check is below. **Settings › Audio › Signal test** r
 - [ ] DSP bit-exact says "exact" and DSP latency is a small, steady number of samples.
 - [ ] EQ accuracy (sine and sweep) is +6 dB within 0.3 dB; limiter ceiling is −1 dBFS or lower.
 - [ ] Dither 16-bit and 24-bit are on the grid at about −96.3 and −144.5 dBFS.
+- [ ] "Bass and treble accuracy" is PASS (worst error 0.1 dB or less).
+- [ ] "Noise-shaped dither 16-bit" is PASS (10 dB or more, on the grid).
 - [ ] Change the resampler setting (type, quality, cutoff) and run it again: the resampler line names the new setting and the numbers change the way the setting should.
 
 ### Phone speaker

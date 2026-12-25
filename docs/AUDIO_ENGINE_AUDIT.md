@@ -33,7 +33,7 @@ dithers now (every route takes float; the Dither row is no longer listed as acti
 applied to a bit-perfect stream or DoP. The service's unused renderers factory still builds an old-style
 chain; no player uses it.
 
-## FxSound preset layer removed (built and unit-tested 2026-12-25, not device-tested)
+## FxSound preset layer removed (code only 2026-12-25: not built yet, not device-tested)
 
 FxSound itself was never part of MadMax: no FxSound or DFX code, library, native file, Gradle
 dependency, manifest entry, asset or service. What existed was MadMax's own layer that read FxSound
