@@ -33,6 +33,98 @@ dithers now (every route takes float; the Dither row is no longer listed as acti
 applied to a bit-perfect stream or DoP. The service's unused renderers factory still builds an old-style
 chain; no player uses it.
 
+## FxSound preset layer removed (built and unit-tested 2026-12-25, not device-tested)
+
+FxSound itself was never part of MadMax: no FxSound or DFX code, library, native file, Gradle
+dependency, manifest entry, asset or service. What existed was MadMax's own layer that read FxSound
+preset numbers and set MadMax's effects from them. Removed on request:
+
+- `.fac` preset import (`core/eq/FxSoundPreset`, its two tests) and the effects stored with
+  imported presets. Presets already imported keep their EQ, as ordinary presets.
+- `FxSoundPreferences`: the fresh-install "60 RS" default, "Use my PC FxSound sound", "Use my
+  FxSound 60 RS sound", and the two presets it added by itself ("FxSound 60 RS", "FxSound General
+  (my PC)"; deleted once from phones that have them, only if MadMax had recorded adding them).
+- The FxSound master switch and the FxSound names. The Effects tab now shows MadMax's own effects
+  under their own names: Clarity, Reverb, Spatial Audio, Volume Leveler, Bass Enhance, plus "Turn all
+  effects off". Audio Info uses the same names.
+- "Best sound" no longer changes the EQ or effects; "Reset audio settings" now leaves every effect off.
+- NOTICE: the FxSound preset-format credit is gone with the import.
+
+At start-up `EffectsPreferences.removeFxSoundSettingsOnce` deletes the old keys. If the old master
+switch was off, the effects it silenced are first switched off one by one, so nobody hears a change.
+Kept untouched: EQ, bass and treble, the five effects and their DSP, Volume Leveler (with the fix
+below), resampler, ReplayGain, DVC, bit-perfect, outputs and USB.
+
+## Sound Effects audit (built and unit-tested 2026-12-25, not device-tested)
+
+Checked whether the Sound Effects (the FxSound-style Effects tab and Android's system effects)
+conflict with the main pipeline. Found from the code:
+
+- **No Android AudioEffect objects.** MadMax creates no Equalizer, BassBoost, Virtualizer,
+  LoudnessEnhancer or DynamicsProcessing. Media3's spatializer is off
+  (`SPATIALIZATION_BEHAVIOR_NEVER`). Android's own effects (MusicFX, Dolby, the phone maker's)
+  are only told about MadMax's AudioTrack session when "Allow system effects" is on, which is
+  off by default (`AudioPreferences.isSystemEffectsAllowed`, `SessionAnnouncer`), and Audio Info
+  counts them only on AudioTrack without bit-perfect. No change.
+- **MadMax's effects run once, inside the DSP**, after EQ and tone and before reverb, Night Mode and
+  the limiter (`dsp-engine.cpp`, stage 6a). They are skipped by the global DSP bypass,
+  bit-perfect and DoP (`MadMaxAudioSink.runChain`), and the limiter acts whenever one is on.
+  Bass Enhance, Clarity, Spatial Audio and Ambience (reverb) shape the sound by design and touch
+  no other setting. No change.
+- **Loudness** has no control in the app and is off by default, so it never runs. No change.
+- **Volume Leveler: real conflict, fixed.** It is an automatic gain control (0.4 s RMS, up to
+  ±12 dB) that runs after the volume stage (DVC volume, ducking, fades, no-DVC headroom). It
+  measured the signal after that gain, so turning the volume down, a fade-out or ducking read as
+  quieter music and the leveler raised it back, up to +12 dB over about 2.5 s. With the leveler
+  at 100 % and the volume 20 dB down, the code's numbers give an output only about 13 dB down. Headroom kept for
+  EQ boosts was undone the same way. It is on by default through the "60 RS" starting sound.
+  Fix: before each block the sink passes the volume stage's gain
+  (`VolumeFadeProcessor.appliedGain`) to the DSP (`DspProcessor.setLevelerInputGain`, new JNI),
+  and the leveler divides it out of what it measures (`levelerInputGain`; when muted it keeps the
+  last reading). The leveler now levels the music, and the volume, fades, ducking and headroom
+  pass through unchanged. Nothing was removed.
+- Still true by design: the leveler also evens out loudness between songs, which overlaps with
+  ReplayGain (applied earlier, in the mixer). With both on, ReplayGain sets the track level and
+  the leveler then moves it toward its target by its amount. It is the user's choice; turn the
+  leveler off to keep ReplayGain's album levels exactly.
+
+Checks: a JVM test that the volume stage reports the gain it applied, and a new Signal test line,
+"Volume Leveler keeps the volume" (−20 dB volume must give −20 dB out, ±0.5 dB, leveler at 100 %).
+
+## Batch I, signal tests (built and unit-tested 2026-12-25, not device-tested)
+
+**Signal toolkit** (`core/signal`, MadMax's own code from the textbook definitions):
+- `SignalGen`: sine, exponential (Farina) sweep, seeded white noise, impulse.
+- `SignalAnalysis`: radix-2 FFT, power spectrum (rectangular for coherent tones, 7-term
+  Blackman-Harris otherwise), THD+N over 20 Hz – 20 kHz with the worst single spur and where it is,
+  tone level, RMS/peak, impulse position, integer-grid check, bit-exact compare with delay search,
+  and frequency response from any input (sweep, noise or impulse).
+- Checked against signals with known answers (a −60 dB harmonic reads −60.00 dB, a two-tap filter's
+  response matches its formula within 0.05 dB).
+
+**Signal tests on the PC** (unit tests):
+- Dither and quantizer: TPDF gives −96.3 dBFS rms at 16-bit and −144.5 at 24-bit, on the
+  integer grid. Dithered 16-bit THD+N of a −1 dBFS sine sits at the theoretical floor (−92.7 dB).
+  At −90 dBFS, plain rounding makes harmonics and TPDF leaves only noise. Shibata noise shaping
+  puts less noise at 2–5 kHz than at 17–20 kHz.
+- Integer conversions: every 16- and 24-bit code survives; 32-bit holds every float exactly.
+- DSD converter: a DSD64 sine comes out at the right level and clean; a 76.4 kHz tone that would
+  fold to 11.8 kHz at 88.2 kHz is removed by more than 98 dB.
+
+**Signal test on the phone** (Settings › Audio › Signal test, `engine/diagnostics/SignalTest`).
+Separate instances of the real native code, fed with generated signals, off the main thread; playback
+is not touched and nothing plays:
+- Resampler with the user's settings: THD+N of 1 kHz at 44.1 → 48, 48 → 44.1 and 96 → 44.1 kHz
+  (limit −90 dB), alias rejection of 23.5 kHz at 48 → 44.1 kHz (limit 90 dB), level at 10 kHz
+  (±0.1 dB) and 20 kHz (shown), and the engine that really ran.
+- DSP: impulse latency; bit-exact with everything flat, every sample compared after that delay;
+  EQ +6 dB at 1 kHz with sines and with a sweep (±0.3 dB); limiter ceiling with the boost on a
+  −1 dBFS sine; native dither at 16 and 24 bits on the grid at the expected noise level.
+- PASS/FAIL against the limit, INFO for readings without one. The text also goes to logcat.
+
+What it does not measure: anything after MadMax (Android's mixer, the codec, the DAC, headphones).
+That needs a recording of the output, which the device checklist (section 50) covers per output.
+
 ## Batch H, Audio Info truth, per-device profiles, reset (built and unit-tested 2026-12-25, not device-tested)
 
 **The real output device.** Audio Info used to name the highest-priority connected device (USB, then
@@ -426,7 +518,7 @@ Native DSP order: preamp → EQ (graphic or parametric) → bass shelf → trebl
 | **F (built 2026-12-25)** | Dither where MadMax converts to integers (AAudio/Oboe/OpenSL ES and USB) at the real output depth, never on 32-bit, DoP or bit-perfect, with no double dither. Optional Float64 EQ cascade. | 7, 9 |
 | **G (built 2026-12-25)** | MadMax's own DSD → PCM converter (120 dB, alias-free), no FFmpeg for uncompressed DSD. Native DSD (UAC2 raw data, DSD_U32_BE) where the DAC offers it, opt-in. PCM never sent to a raw DSD alt-setting. | 9 |
 | **H (built 2026-12-25)** | Audio Info: requested vs actual, the real routed device (stream id, Android 13 media route, else a labelled guess), every stage active/bypassed/off/not possible with the reason, refresh on settings change. Per-device profiles with more settings stored. "Reset audio settings". | 8, 9 |
-| I | Signal tests (sine, sweep, noise, impulse; THD+N, aliasing, bit-exact) and the device checklist on speaker, wired, Bluetooth and USB DAC. | all |
+| **I (built 2026-12-25)** | Signal tests (sine, sweep, noise, impulse; THD+N, aliasing, bit-exact): on the PC for the Kotlin DSP and DSD converter, and in the app on the phone for the native resampler, EQ, limiter and dither. The device checklist on speaker, wired, Bluetooth and USB DAC. | all |
 
 Each batch: compile, unit tests, release build, and an entry in `DEVICE_TESTING_CHECKLIST.md`.
 A batch is "done" only after phone testing.

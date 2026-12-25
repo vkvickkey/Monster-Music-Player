@@ -684,3 +684,71 @@ Built and unit-tested only. Nothing here has been tried on a phone.
 - [ ] Per-device on: two different headphones each keep their own EQ; a new headset starts from the Wired/Bluetooth settings.
 - [ ] Saved device settings: lists the devices by name; forgetting one works.
 - [ ] Reset audio settings: asks first; afterwards EQ is on and flat, bit-perfect off, defaults everywhere, the 60 RS effects on; profiles, presets and USB fixes are still there.
+
+## 50. Signal tests and the four outputs (2026-12-25)
+
+Built and unit-tested only. Nothing here has been tried on a phone.
+
+What the unit tests already check on the PC (no phone): the analysers against known signals; TPDF dither at −96.3 dBFS (16-bit) and −144.5 dBFS (24-bit) rms on the integer grid; dithered 16-bit THD+N at the theoretical floor; dither removing low-level distortion; noise shaping moving noise out of the midrange; 16/24/32-bit conversions bit-exact; the DSD converter's THD+N and its rejection of an ultrasonic tone that would alias.
+
+What only the phone can check is below. **Settings › Audio › Signal test** runs the real native resampler and DSP on the phone with test signals. It measures MadMax's processing, not Android, the DAC or the headphones.
+
+### Signal test (any output)
+
+- [ ] Signal test runs in a few seconds, the app stays responsive, and music that is playing does not stop or change.
+- [ ] Every line says PASS or INFO. Write down any FAIL with its value.
+- [ ] Resampler THD+N (44.1 → 48, 48 → 44.1, 96 → 44.1) is −90 dB or lower with the default resampler, and with SoX if this build has it.
+- [ ] Alias rejection is 90 dB or more; response at 10 kHz is within ±0.1 dB.
+- [ ] DSP bit-exact says "exact" and DSP latency is a small, steady number of samples.
+- [ ] EQ accuracy (sine and sweep) is +6 dB within 0.3 dB; limiter ceiling is −1 dBFS or lower.
+- [ ] Dither 16-bit and 24-bit are on the grid at about −96.3 and −144.5 dBFS.
+- [ ] Change the resampler setting (type, quality, cutoff) and run it again: the resampler line names the new setting and the numbers change the way the setting should.
+
+### Phone speaker
+
+- [ ] Audio Info names the speaker; the requested vs actual rows match what was set.
+- [ ] A −1 dBFS 1 kHz test tone at full volume does not distort more than other players do at the same level.
+- [ ] Volume steps are even; no click when starting or pausing.
+
+### Wired headphones (3.5 mm or a USB-C adapter used through Android)
+
+- [ ] Audio Info names the wired output; the sample rate the phone runs matches Requested vs actual.
+- [ ] Silence between tracks is silent (no hiss rising with dither off, a faint even hiss with dither on at 16-bit).
+- [ ] A 20 Hz – 20 kHz sweep plays smoothly with no jumps in level or crackles.
+
+### Bluetooth
+
+- [ ] Audio Info names the headset and the codec Android reports; bit-perfect is shown as not possible.
+- [ ] Sweep and test tone play without dropouts at the phone's usual distance.
+- [ ] Switching from Bluetooth to the speaker and back keeps playing, and Audio Info follows within about 2 seconds.
+
+### USB DAC
+
+- [ ] With MadMax's USB driver and bit-perfect on: the DAC shows the file's own rate (44.1, 96, 192 kHz) for each test file.
+- [ ] Bit-perfect on a DAC that can record (or a USB loopback): a recorded test file matches the original sample for sample (the PC check, with the recording and the file side by side).
+- [ ] Without bit-perfect, at 24-bit output with dither on: the DAC shows 24-bit and Audio Info's dither line says 24-bit.
+- [ ] Unplugging the DAC while playing: playback pauses or moves to the speaker without a loud burst.
+
+## 51. Sound Effects and the main pipeline (2026-12-25)
+
+Built and unit-tested only. Nothing here has been tried on a phone.
+
+- [ ] Signal test: "Volume Leveler keeps the volume" says PASS (about −20 dB).
+- [ ] DVC on, 60 RS sound (leveler on): turn the volume down 10 steps; it stays down, with no slow creep back up over the next seconds.
+- [ ] Pause and play with fades on, leveler on: the fade-out goes all the way down smoothly, and the fade-in has no jump at the end.
+- [ ] A notification ducks the music, leveler on: the music stays ducked until the notification ends.
+- [ ] Effects master switch off: Audio Info › Processing stages lists no effect, and the sound changes back.
+- [ ] Bit-perfect on: Audio Info lists no effects, and the USB DAC shows the file's rate.
+- [ ] "Allow system effects" off (default): the phone's own equalizer or Dolby setting does not change MadMax's sound on AudioTrack.
+
+## 52. FxSound preset layer removed (2026-12-25)
+
+Built and unit-tested only. Nothing here has been tried on a phone.
+
+- [ ] Update over the previous build: the sound is the same as before the update (effects that were on stay on; with the old FxSound switch off, they stay off).
+- [ ] Equalizer › Effects tab: Clarity, Reverb, Spatial Audio, Volume Leveler, Bass Enhance and "Turn all effects off"; no FxSound switch, no "my PC" or "60 RS" rows.
+- [ ] Equalizer presets: "FxSound 60 RS" and "FxSound General (my PC)" are gone; your own presets and imported ones are still there.
+- [ ] Importing a .fac file is refused like any unreadable file; AutoEQ / Equalizer APO files still import.
+- [ ] Fresh install: every effect is off.
+- [ ] Best sound: decoder, SoX, dither and limiter set as before; the EQ and effects are not changed.
+- [ ] Audio Info lists the effects by the new names.

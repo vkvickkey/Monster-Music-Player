@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="best_sound">Apply best sound</string>
-    <string name="best_sound_summary">FFmpeg decoder for every format, SoX resampler at top quality, dither, output limiter, your PC FxSound sound (effects and 15-band EQ), and the best settings for this output</string>
+    <string name="best_sound_summary">FFmpeg decoder for every format, SoX resampler at top quality, dither, output limiter, and the best settings for this output. Your equalizer and effects are left as they are</string>
     <string name="best_sound_done">Best sound applied</string>
 </resources>

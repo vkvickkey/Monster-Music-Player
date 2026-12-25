@@ -51,24 +51,97 @@ object EffectsPreferences {
     const val DEFAULT_LEVELER_AMOUNT = 50
     const val DEFAULT_LEVELER_TARGET = -18
 
+    /** Reverb mix brought back by [setReverbOn] the first time (25 %). */
+    const val DEFAULT_REVERB_MIX = 0.25f
+
+    /** The reverb mix before the Effects tab's switch turned it off, for turning it on again. */
+    private const val REVERB_LAST = "effects_reverb_last"
+
     /** Every key in this object, so listeners can cheaply ignore unrelated changes. */
-    /** Master FxSound switch: off silences every effect (and Ambience) but keeps their settings. */
-    const val FX_ON = "effects_fx_on"
-
-    fun isFxOn(): Boolean = SharedPreferences.getSharedPreferences().getBoolean(FX_ON, true)
-
-    fun setFxOn(on: Boolean) {
-        SharedPreferences.getSharedPreferences().edit { putBoolean(FX_ON, on) }
-    }
-
     val ALL_KEYS: Set<String> = setOf(
-            FX_ON,
             SPATIAL_ENABLED, SPATIAL_AMOUNT, SPATIAL_ROOM_SIZE,
             BASS_ENHANCE_ENABLED, BASS_ENHANCE_AMOUNT, BASS_ENHANCE_CUTOFF,
             CLARITY_ENABLED, CLARITY_AMOUNT,
             LOUDNESS_ENABLED, LOUDNESS_LEVEL,
             LEVELER_ENABLED, LEVELER_AMOUNT, LEVELER_TARGET
     )
+
+    // --------------------------------------------------------------------------------------------- //
+
+    /** The reverb runs when its mix is above 0. */
+    fun isReverbOn(): Boolean = EqualizerPreferences.getReverbMix() > 0f
+
+    /** Off keeps the mix for later; on brings it back ([DEFAULT_REVERB_MIX] the first time). */
+    fun setReverbOn(on: Boolean) {
+        val prefs = SharedPreferences.getSharedPreferences()
+        val mix = EqualizerPreferences.getReverbMix()
+        if (on) {
+            if (mix <= 0f) EqualizerPreferences.setReverbMix(prefs.getFloat(REVERB_LAST, DEFAULT_REVERB_MIX).coerceIn(0.01f, 1f))
+        } else if (mix > 0f) {
+            prefs.edit { putFloat(REVERB_LAST, mix) }
+            EqualizerPreferences.setReverbMix(0f)
+        }
+    }
+
+    /** Turns the five effects of the Effects tab off (their amounts are kept); the EQ stays. */
+    fun allOff() {
+        setClarityEnabled(false)
+        setSpatialEnabled(false)
+        setReverbOn(false)
+        setLevelerEnabled(false)
+        setBassEnhanceEnabled(false)
+    }
+
+    // ---- Removal of the old FxSound preset layer ---------------------------------------------- //
+
+    // Old keys: the FxSound master switch and the "fxsound_" bookkeeping. Not settings any more
+    // (deleted at start-up), so not `const`: AudioSettingsResetTest lists `const` keys as settings.
+    private val OLD_MASTER = "effects_fx_on"
+    private val OLD_PREFIX = "fxsound_"
+    private val OLD_REVERB_LAST = "fxsound_ambience_last"
+
+    /**
+     * Saved presets the old layer added by itself, by the flag that says it did. They stay until
+     * the presets screen has deleted them ([removedAddedPresets]).
+     */
+    private val OLD_ADDED_PRESETS = mapOf(
+            "fxsound_60rs_saved" to "FxSound 60 RS",
+            "fxsound_my_pc_saved" to "FxSound General (my PC)")
+
+    /**
+     * Once, at start-up: removes the stored settings of the old FxSound preset layer. If its
+     * master switch was off, the effects it silenced are switched off one by one first, so
+     * nobody hears a change. Effect settings themselves are kept.
+     */
+    fun removeFxSoundSettingsOnce() {
+        val prefs = SharedPreferences.getSharedPreferences()
+        val old = oldKeysToRemove(prefs.all.keys)
+        if (old.isEmpty()) return
+        val masterWasOff = !prefs.getBoolean(OLD_MASTER, true)
+        val reverbLast = prefs.getFloat(OLD_REVERB_LAST, 0f)
+        if (reverbLast > 0f && !prefs.contains(REVERB_LAST)) prefs.edit { putFloat(REVERB_LAST, reverbLast) }
+        if (masterWasOff) allOff()
+        prefs.edit { old.forEach { remove(it) } }
+    }
+
+    /**
+     * The old layer's stored keys to delete at start-up: the master switch and every "fxsound_"
+     * key, except the flags of the presets it added (the presets screen still needs them).
+     */
+    fun oldKeysToRemove(stored: Collection<String>): List<String> = stored.filter {
+        it == OLD_MASTER || (it.startsWith(OLD_PREFIX) && it !in OLD_ADDED_PRESETS.keys)
+    }
+
+    /** Names of the saved presets the old layer added, still to be deleted. */
+    fun addedPresetsToRemove(): List<String> {
+        val prefs = SharedPreferences.getSharedPreferences()
+        return OLD_ADDED_PRESETS.filterKeys { prefs.getBoolean(it, false) }.values.toList()
+    }
+
+    /** Called once those presets are deleted. */
+    fun removedAddedPresets() {
+        SharedPreferences.getSharedPreferences().edit { OLD_ADDED_PRESETS.keys.forEach { remove(it) } }
+    }
 
     // --------------------------------------------------------------------------------------------- //
 

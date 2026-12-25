@@ -41,7 +41,7 @@ import com.madmax.player.manager.SharedPreferences.unregisterSharedPreferenceCha
 import com.madmax.player.preferences.AlbumArtPreferences
 import com.madmax.player.preferences.AppearancePreferences
 import com.madmax.player.preferences.AudioPreferences
-import com.madmax.player.preferences.FxSoundPreferences
+import com.madmax.player.preferences.EffectsPreferences
 import com.madmax.player.preferences.UserInterfacePreferences
 import com.madmax.player.preferences.BehaviourPreferences
 import com.madmax.player.preferences.PlaybackPreferences
@@ -102,7 +102,7 @@ open class BaseActivity : AppCompatActivity(), SharedPreferences.OnSharedPrefere
         MadMaxSharedPreferences.initEncrypted(newBase)
         // Settings > Audio shows the decoder before the player service may have started.
         AudioPreferences.migrateDecoderToAutomaticOnce()
-        FxSoundPreferences.applyDefaultOnce(isFreshInstall(newBase))
+        EffectsPreferences.removeFxSoundSettingsOnce()
         UserInterfacePreferences.keepOldDefaultsOnce(isFreshInstall(newBase))
         UserInterfacePreferences.useDashboardHomeOnce()
         // Best sound for every track and format: once per install and after a profile update.

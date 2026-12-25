@@ -20,10 +20,8 @@ import com.madmax.player.dialogs.player.ImportEqualizerPreset.Companion.showImpo
 import com.madmax.player.engine.managers.EqualizerManager
 import com.madmax.player.extensions.fragments.MediaFragment
 import android.widget.Toast
-import com.madmax.player.core.eq.FxSoundPreset
 import com.madmax.player.core.eq.TextDecode
 import com.madmax.player.preferences.EqualizerPreferences
-import com.madmax.player.preferences.FxSoundPreferences
 import com.madmax.player.shared.models.ParsedBand
 import com.madmax.player.repository.models.EqualizerPreset
 import com.madmax.player.shared.utils.PEQFileParser
@@ -66,30 +64,11 @@ class EqualizerPresets : MediaFragment() {
         val fileName = uri.lastPathSegment?.substringAfterLast("/") ?: "Imported Preset"
         viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
             try {
-                // Windows tools (FxSound included) may write UTF-16; decode by the file's own marks.
+                // Windows tools may write UTF-16; decode by the file's own marks.
                 val text = requireContext().contentResolver
                     .openInputStream(uri)
                     ?.use { TextDecode.decode(it.readBytes()) }
                     ?: throw IllegalArgumentException("Failed to read PEQ file")
-
-                if (FxSoundPreset.looksLike(text)) {
-                    val fx = FxSoundPreset.parse(text, fileName.substringBeforeLast('.'))
-                        ?: throw IllegalArgumentException("Not a readable FxSound preset")
-                    val sound = FxSoundPreset.toSound(fx)
-                    val shown = PEQFileParser.ParsedPreset(
-                            name = fx.name,
-                            preampDb = 0f,
-                            bands = sound.bands.map {
-                                ParsedBand(gain = it.gainDb, q = it.q, frequencyHz = it.frequencyHz,
-                                        color = ThemeManager.accent.primaryAccentColor, type = ParsedBand.TYPE_PEAKING)
-                            })
-                    withContext(Dispatchers.Main) {
-                        childFragmentManager.showImportEqualizerPreset(shown) { name, category ->
-                            viewModel.saveFxSoundPreset(name, sound, category)
-                        }
-                    }
-                    return@launch
-                }
 
                 val preset = PEQFileParser.parse(text, fileName, ThemeManager.accent.primaryAccentColor)
                     ?: throw IllegalArgumentException("File contains no valid enabled filter lines")
@@ -236,10 +215,7 @@ class EqualizerPresets : MediaFragment() {
             EqualizerManager.setPreamp(preset.preampDb)
         }
 
-        // An imported FxSound preset also carries its effects and its EQ on/off switch.
-        val fx = if (preset.isBuiltIn) null else FxSoundPreferences.getEffectsFor(preset.id)
-        if (fx != null) FxSoundPreferences.applyEffects(fx)
-        EqualizerManager.setEnabled(fx?.eqOn ?: true)
+        EqualizerManager.setEnabled(true)
         goBack()
     }
 

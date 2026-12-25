@@ -24,10 +24,7 @@ object SettingsBackup {
             "first_launch_",
             "is_full_version_",
             "last_verification_date_",
-            "grace_launches_used_",
-            // FxSound effects belong to preset rows in the EQ database (keyed by row id), which a
-            // settings backup doesn't carry; on another phone the ids would point at other presets.
-            "fxsound_"
+            "grace_launches_used_"
     )
 
     fun isBackedUp(key: String): Boolean =

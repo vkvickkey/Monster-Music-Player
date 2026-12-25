@@ -1756,6 +1756,12 @@ static void applyLeveler(float *__restrict buf, int numFrames, int ch, DspContex
     double ms = ctx->levelerMs;
     float gDb = ctx->levelerGainDb;
     float gLin = ctx->levelerGainLin;
+    // Measure the music before the player's volume, fades and ducking: otherwise turning the
+    // volume down (or a fade-out, or ducking) reads as quiet music and the leveler raises it
+    // back by up to kLevelerMaxDb. When the input is muted, keep the last reading.
+    const float inGain = ctx->levelerInputGain;
+    const bool measure = inGain > 1e-4f;
+    const double invG2 = measure ? 1.0 / (static_cast<double>(inGain) * inGain) : 0.0;
 
     int i = 0;
     while (i < numFrames) {
@@ -1779,7 +1785,7 @@ static void applyLeveler(float *__restrict buf, int numFrames, int ch, DspContex
             for (int j = i; j < i + n; ++j) {
                 const float l = buf[2 * j];
                 const float r = buf[2 * j + 1];
-                ms += msK * (0.5 * (static_cast<double>(l) * l + static_cast<double>(r) * r) - ms);
+                if (measure) ms += msK * (0.5 * (static_cast<double>(l) * l + static_cast<double>(r) * r) * invG2 - ms);
                 gLin += gStep;
                 buf[2 * j] = l * gLin;
                 buf[2 * j + 1] = r * gLin;
@@ -1787,7 +1793,7 @@ static void applyLeveler(float *__restrict buf, int numFrames, int ch, DspContex
         } else {
             for (int j = i; j < i + n; ++j) {
                 const float x = buf[j];
-                ms += msK * (static_cast<double>(x) * x - ms);
+                if (measure) ms += msK * (static_cast<double>(x) * x * invG2 - ms);
                 gLin += gStep;
                 buf[j] = x * gLin;
             }
@@ -2019,6 +2025,7 @@ Java_com_madmax_player_engine_processors_DspProcessor_nativeDspCreate(
     ctx->levelerEnabled = false;
     ctx->levelerAmount = 0.5f;
     ctx->levelerTargetDb = -18.f;
+    ctx->levelerInputGain = 1.f;
 
     ctx->spatialBufL = static_cast<float *>(calloc(kSpatialBufSize, sizeof(float)));
     ctx->spatialBufR = static_cast<float *>(calloc(kSpatialBufSize, sizeof(float)));
@@ -3317,6 +3324,16 @@ Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetLeveler(
     ctx->levelerAmount = fmaxf(0.f, fminf(1.f, static_cast<float>(amount)));
     ctx->levelerTargetDb = fmaxf(-30.f, fminf(-10.f, static_cast<float>(targetDb)));
     ctx->levelerEnabled = (enabled == JNI_TRUE);
+}
+
+/** Audio thread, before each block: the gain applied ahead of the DSP (see levelerInputGain). */
+JNIEXPORT void JNICALL
+Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetLevelerInputGain(
+        JNIEnv * /*env*/, jobject /*thiz*/, jlong handle, jfloat gain) {
+    auto *ctx = reinterpret_cast<DspContext *>(handle);
+    if (!ctx) return;
+    const float g = static_cast<float>(gain);
+    ctx->levelerInputGain = (g >= 0.f && g <= 16.f) ? g : 1.f;
 }
 
 } // extern "C"

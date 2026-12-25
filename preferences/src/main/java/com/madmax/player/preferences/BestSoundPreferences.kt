@@ -11,8 +11,7 @@ import com.madmax.player.manager.SharedPreferences
  * - Resampler: SoX at its highest quality.
  * - Dither: on, triangular (TPDF), used whenever the output has fewer bits than the audio.
  * - Output limiter: on, so the effects and EQ never clip.
- * - Sound: the user's own FxSound "General" settings from their PC (five effects + 15-band EQ),
- *   with the FxSound switch on.
+ * The EQ and the sound effects are left as they are.
  * Per-output choices (sample rate, Hi-Res, bit-perfect, USB bit depth) are left to the output
  * auto-configuration, which the app runs right after [apply].
  *
@@ -51,7 +50,6 @@ object BestSoundPreferences {
         AudioPreferences.setDitherType(Dither.TYPE_TRIANGULAR)
         AudioPreferences.setDither(true)
         AudioPreferences.setOutputLimiter(true)
-        FxSoundPreferences.applySound(FxSoundPreferences.myPcGeneral())
         SharedPreferences.getSharedPreferences().edit { putInt(APPLIED_VERSION, VERSION) }
     }
 }

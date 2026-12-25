@@ -591,6 +591,12 @@ struct DspContext {
     float levelerReleaseCoeff;  ///< Per-block coefficient for gain going up (~2.5 s).
     float levelerGainDb;        ///< Current applied gain in dB.
     float levelerGainLin;       ///< Current applied gain, linear.
+    /**
+     * Gain the player applied before the DSP (volume, ducking, fades, headroom), set per block
+     * on the audio thread. The detector divides it out, so the leveler measures the music and
+     * never undoes the volume control. 1 when unknown.
+     */
+    float levelerInputGain;
 
     /* ---- Parameter hand-over (settings threads -> audio thread) ----
      * The EQ and tone settings are written into [eqPending] under [eqWriteLock] with [eqSeq]

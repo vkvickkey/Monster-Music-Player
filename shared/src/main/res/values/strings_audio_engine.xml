@@ -179,6 +179,9 @@
     <string name="per_device_saved_summary">Devices that have their own settings. Pick one to forget it; it then starts from its kind\'s settings the next time it is used.</string>
     <string name="per_device_forget_all">Forget all devices</string>
     <string name="reset_audio_settings">Reset audio settings</string>
-    <string name="reset_audio_settings_summary">Puts every sound and output setting back to how a fresh install starts: decoder, output, sample rates, bit-perfect, resampler, dither, equalizer, tone, effects, ReplayGain, volume, fades, crossfade and DSD, with MadMax\'s starting sound. Kept: saved output and device settings, equalizer presets, the USB driver switch and its fixes for your DAC, and playback behaviour.</string>
+    <string name="reset_audio_settings_summary">Puts every sound and output setting back to how a fresh install starts: decoder, output, sample rates, bit-perfect, resampler, dither, equalizer, tone, effects, ReplayGain, volume, fades, crossfade and DSD; every effect off. Kept: saved output and device settings, equalizer presets, the USB driver switch and its fixes for your DAC, and playback behaviour.</string>
     <string name="reset_audio_settings_done">Audio settings reset (%1$d changed)</string>
+    <string name="signal_test">Signal test</string>
+    <string name="signal_test_summary">Measures MadMax\'s own processing on this phone: test tones, a sweep, noise and an impulse go through the real resampler (with your settings), equalizer, limiter and dither, and the results are checked for distortion, aliasing, accuracy and bit-exactness. Nothing plays and playback is not changed. It can\'t measure Android, the DAC or headphones after MadMax.</string>
+    <string name="signal_test_running">Running the signal test…</string>
 </resources>

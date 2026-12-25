@@ -1761,8 +1761,7 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
             EqualizerPreferences.REVERB_MIX,
             EqualizerPreferences.REVERB_DECAY,
             EqualizerPreferences.REVERB_DAMP,
-            EqualizerPreferences.REVERB_SIZE,
-            EffectsPreferences.FX_ON -> {
+            EqualizerPreferences.REVERB_SIZE -> {
                 val mix = ambienceMix()
                 val decay = EqualizerPreferences.getReverbDecay()
                 val damp = EqualizerPreferences.getReverbDamp()
@@ -3075,17 +3074,16 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
         const val COMMAND_SEEK_FORWARD = "com.madmax.player.SEEK_FORWARD"
     }
 
-    /** Reverb (Ambience) mix, silenced while the FxSound master switch is off. */
-    private fun ambienceMix(): Float = if (EffectsPreferences.isFxOn()) EqualizerPreferences.getReverbMix() else 0f
+    /** Reverb mix (the Effects tab's Reverb). */
+    private fun ambienceMix(): Float = EqualizerPreferences.getReverbMix()
 
-    /** The FxSound-style effects that are on, for Audio Info's DSP step ("Fidelity 40%"). */
+    /** The Effects tab's effects that are on, for Audio Info's DSP step ("Clarity 40%"). */
     private fun soundEffectLabels(): List<String> = buildList {
-        if (!EffectsPreferences.isFxOn()) return@buildList
-        if (EffectsPreferences.isClarityEnabled()) add("Fidelity ${EffectsPreferences.getClarityAmount()}%")
-        val ambience = (EqualizerPreferences.getReverbMix() * 100f).roundToInt()
-        if (ambience > 0) add("Ambience $ambience%")
-        if (EffectsPreferences.isSpatialEnabled()) add("3D Surround ${EffectsPreferences.getSpatialAmount()}%")
-        if (EffectsPreferences.isLevelerEnabled()) add("Dynamic Boost ${EffectsPreferences.getLevelerAmount()}%")
-        if (EffectsPreferences.isBassEnhanceEnabled()) add("Bass Boost ${EffectsPreferences.getBassEnhanceAmount()}%")
+        if (EffectsPreferences.isClarityEnabled()) add("Clarity ${EffectsPreferences.getClarityAmount()}%")
+        val reverb = (EqualizerPreferences.getReverbMix() * 100f).roundToInt()
+        if (reverb > 0) add("Reverb $reverb%")
+        if (EffectsPreferences.isSpatialEnabled()) add("Spatial Audio ${EffectsPreferences.getSpatialAmount()}%")
+        if (EffectsPreferences.isLevelerEnabled()) add("Volume Leveler ${EffectsPreferences.getLevelerAmount()}%")
+        if (EffectsPreferences.isBassEnhanceEnabled()) add("Bass Enhance ${EffectsPreferences.getBassEnhanceAmount()}%")
     }
 }

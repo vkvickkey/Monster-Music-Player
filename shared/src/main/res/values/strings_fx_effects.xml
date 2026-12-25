@@ -1,26 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Effects tab of the Equalizer page: the five FxSound-style effects, run by MadMax's own DSP. -->
+<!-- Effects tab of the Equalizer page: MadMax's own five sound effects. -->
 <resources>
-    <string name="fx_master">FxSound</string>
-    <string name="fx_master_summary">All sound effects on or off. Off keeps your settings for later.</string>
-    <string name="fx_use_my_pc">Use my PC FxSound sound (General)</string>
-    <string name="fx_use_my_pc_summary">Your PC settings: Clarity 4, Surround 2, Dynamic Boost 5, Bass Boost 5 and the 15-band EQ</string>
     <string name="fx_effects_header">Sound effects</string>
     <string name="ai_score_fidelity_caption">How close to the file. 100 = untouched; Bluetooth costs 25</string>
     <string name="ai_score_dsp_caption">How much MadMax changes the sound: EQ, effects, resampling</string>
-    <string name="fx_fidelity">Fidelity</string>
-    <string name="fx_fidelity_summary">Brings back detail and air that compressed music loses</string>
-    <string name="fx_ambience">Ambience</string>
-    <string name="fx_ambience_summary">Adds a sense of room around the music</string>
-    <string name="fx_surround">3D Surround</string>
-    <string name="fx_surround_summary">Widens the sound beyond your headphones</string>
-    <string name="fx_dynamic_boost">Dynamic Boost</string>
-    <string name="fx_dynamic_boost_summary">Lifts quiet parts and evens out loudness between songs</string>
-    <string name="fx_bass_boost">Bass Boost</string>
-    <string name="fx_bass_boost_summary">Deeper, fuller bass, even on small speakers</string>
+    <string name="fx_reverb_summary">Adds a sense of room around the music</string>
     <string name="fx_amount">Amount</string>
-    <string name="fx_use_60rs">Use my FxSound 60 RS sound</string>
-    <string name="fx_use_60rs_summary">Sets these five effects to your 60 RS preset</string>
     <string name="fx_all_off">Turn all effects off</string>
     <string name="fx_all_off_summary">Plain sound: only the equalizer stays</string>
 </resources>

@@ -35,8 +35,8 @@ class AudioInfoLabelsTest {
     fun effectsListLimiterStereoAndAlwaysBalance() {
         assertEquals("Limiter, Stereo Expand (40%), Balance (0%)", L.effects(true, 40, 0f))
         assertEquals("Balance (-92%)", L.effects(false, 100, -0.92f))
-        assertEquals("Fidelity 40%, 3D Surround 20%, Limiter, Balance (0%)",
-                L.effects(true, 100, 0f, listOf("Fidelity 40%", "3D Surround 20%")))
+        assertEquals("Clarity 40%, Spatial Audio 20%, Limiter, Balance (0%)",
+                L.effects(true, 100, 0f, listOf("Clarity 40%", "Spatial Audio 20%")))
     }
 
     @Test

@@ -37,7 +37,7 @@ object StageStatus {
             /** What the EQ does ("graphic, up to 4.0 dB"); blank when every band is at 0 dB. */
             val eqDetail: String = "",
             val toneMaxAbsDb: Float = 0f,
-            /** Effects that run, by name (width, balance, crossfeed, FxSound effects...). */
+            /** Effects that run, by name (width, balance, crossfeed, sound effects...). */
             val effects: List<String> = emptyList(),
             val resampleFrom: Int = 0,
             val resampleTo: Int = 0,

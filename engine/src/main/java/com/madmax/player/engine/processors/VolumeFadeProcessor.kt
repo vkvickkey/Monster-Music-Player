@@ -272,6 +272,12 @@ class VolumeFadeProcessor : BaseAudioProcessor() {
         }
     }
 
+    /**
+     * Audio thread: the gain at the end of the last block (volume × duck × fade, linear). The
+     * DSP's Volume Leveler divides it out of what it measures.
+     */
+    fun appliedGain(): Double = currentVolume * currentDuck * fadeGain
+
     /** True when every gain stage is settled at exactly 1.0, so the audio can be copied untouched. */
     private fun isUnity(): Boolean {
         return !fadeActive && fadeGain == 1.0 &&

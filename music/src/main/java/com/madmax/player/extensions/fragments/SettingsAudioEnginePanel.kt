@@ -2,6 +2,12 @@ package com.madmax.player.extensions.fragments
 
 import android.util.Log
 import android.widget.TextView
+import android.widget.Toast
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import com.madmax.player.engine.diagnostics.SignalTest
 import com.madmax.player.R
 import com.madmax.player.core.dsp.Dither
 import com.madmax.player.core.dsp.Dynamics
@@ -41,6 +47,31 @@ import java.util.function.Supplier
 internal fun BasePreferenceFragment.buildEnginePanel(): List<Preference> = buildEngineSection(null)
 
 /**
+ * Runs [SignalTest] off the main thread (it takes a few seconds of native processing) and shows
+ * what it measured. One run at a time.
+ */
+private fun BasePreferenceFragment.runSignalTest() {
+    if (signalTestRunning) return
+    signalTestRunning = true
+    Toast.makeText(requireContext(), R.string.signal_test_running, Toast.LENGTH_SHORT).show()
+    viewLifecycleOwner.lifecycleScope.launch {
+        val text = try {
+            withContext(Dispatchers.Default) { SignalTest.toText(SignalTest.runAll()) }
+        } catch (e: Throwable) {
+            Log.e("SignalTest", "Signal test failed", e)
+            "MadMax signal test could not run: ${e.message}"
+        } finally {
+            signalTestRunning = false
+        }
+        Log.i("SignalTest", text)
+        if (isAdded) showWarning(text)
+    }
+}
+
+@Volatile
+private var signalTestRunning = false
+
+/**
  * Builds either the Poweramp-style top-level Audio menu (`section == "root"`),
  * one dedicated tap-in sub-screen (`"fade"`, `"rg"`, `"focus"`, `"tone"`, `"resampler"`,
  * `"dvc"`, `"output"`, `"decoder"`, `"visualizer"`, `"headset"`, `"playback"`),
@@ -66,6 +97,13 @@ internal fun BasePreferenceFragment.buildEngineSection(section: String?): List<P
                         onPreferenceAction = { _, _ ->
                             childFragmentManager.showAudioPipeline()
                         }
+                ),
+                Preference(
+                        title = R.string.signal_test,
+                        summary = R.string.signal_test_summary,
+                        icon = R.drawable.ic_waves,
+                        type = PreferenceType.NORMAL,
+                        onPreferenceAction = { _, _ -> runSignalTest() }
                 ),
                 Preference(
                         title = R.string.best_sound,

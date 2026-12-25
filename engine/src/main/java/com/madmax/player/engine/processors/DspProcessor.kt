@@ -456,6 +456,16 @@ class DspProcessor(
     }
 
     /**
+     * Audio thread, before each block: the linear gain the player already applied ahead of the
+     * DSP (volume, ducking, fades, headroom). The Volume Leveler measures the music without it,
+     * so it never undoes the volume control. 1 = none.
+     */
+    fun setLevelerInputGain(gain: Float) {
+        if (nativeHandle == 0L) return
+        nativeDspSetLevelerInputGain(nativeHandle, gain)
+    }
+
+    /**
      * Returns true when all 10 band gains plus bass and treble gains are all within
      * the flat threshold, i.e., no EQ coloration would be applied regardless of the
      * [eqEnabled] flag. Useful for optimizing UI state display.
@@ -648,6 +658,7 @@ class DspProcessor(
     private external fun nativeDspSetSpatial(handle: Long, enabled: Boolean, amount: Float, roomSize: Float)
 
     private external fun nativeDspSetLeveler(handle: Long, enabled: Boolean, amount: Float, targetDb: Float)
+    private external fun nativeDspSetLevelerInputGain(handle: Long, gain: Float)
 
     /**
      * Frees all resources owned by the native [DspContext]. The bound [FFTContext] is

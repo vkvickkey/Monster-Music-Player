@@ -1036,6 +1036,11 @@ class NativeDspAudioProcessor(
         dspProcessor?.setLeveler(levelerEnabled, levelerAmount, levelerTargetDb)
     }
 
+    /** Audio thread: the gain applied before the DSP this block (see [DspProcessor.setLevelerInputGain]). */
+    fun setLevelerInputGain(gain: Double) {
+        dspProcessor?.setLevelerInputGain(gain.toFloat())
+    }
+
     /** Turns dither on or off. The bit depth is picked from the output encoding. */
     fun setDitherEnabled(enabled: Boolean) {
         ditherEnabled = enabled

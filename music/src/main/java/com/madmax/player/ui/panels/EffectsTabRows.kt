@@ -9,51 +9,38 @@ import com.madmax.player.models.Preference
 import com.madmax.player.models.SeekbarState
 import com.madmax.player.preferences.EffectsPreferences
 import com.madmax.player.preferences.EqualizerPreferences
-import com.madmax.player.preferences.FxSoundPreferences
 import java.util.Locale
 import java.util.function.Supplier
 import kotlin.math.roundToInt
 
 /**
- * Rows of the Effects tab on the Equalizer page: the five FxSound-style effects, each an on/off
- * switch and an amount, in FxSound's order. MadMax's own DSP runs them (Clarity, Reverb, Spatial,
- * Volume Leveler, Bass Enhance); the player follows every change at once.
+ * Rows of the Effects tab on the Equalizer page: MadMax's five sound effects, each an on/off
+ * switch and an amount. MadMax's own DSP runs them (Clarity, Reverb, Spatial Audio, Volume
+ * Leveler, Bass Enhance); the player follows every change at once.
  */
-object FxEffectsRows {
+object EffectsTabRows {
 
     /** [refresh] redraws all rows after a change that touches several of them. */
     fun build(refresh: () -> Unit): List<Preference> = listOf(
-            // Master switch: off silences every effect at once; their settings stay for "on".
-            switchRow(R.string.fx_master, R.string.fx_master_summary, R.drawable.ic_star_16dp,
-                    EffectsPreferences::isFxOn, EffectsPreferences::setFxOn),
             Preference(type = PreferenceType.SUB_HEADER, title = R.string.fx_effects_header),
-            switchRow(R.string.fx_fidelity, R.string.fx_fidelity_summary, R.drawable.ic_graphic_eq,
+            switchRow(R.string.clarity, R.string.clarity_summary, R.drawable.ic_graphic_eq,
                     EffectsPreferences::isClarityEnabled, EffectsPreferences::setClarityEnabled),
             amountRow(R.drawable.ic_graphic_eq, EffectsPreferences::getClarityAmount, EffectsPreferences::setClarityAmount),
-            switchRow(R.string.fx_ambience, R.string.fx_ambience_summary, R.drawable.ic_waves,
-                    FxSoundPreferences::isAmbienceOn, FxSoundPreferences::setAmbienceOn),
+            switchRow(R.string.reverb, R.string.fx_reverb_summary, R.drawable.ic_waves,
+                    EffectsPreferences::isReverbOn, EffectsPreferences::setReverbOn),
             amountRow(R.drawable.ic_waves, { (EqualizerPreferences.getReverbMix() * 100f).roundToInt() },
                     { EqualizerPreferences.setReverbMix(it / 100f) }),
-            switchRow(R.string.fx_surround, R.string.fx_surround_summary, R.drawable.ic_headset,
+            switchRow(R.string.spatial_audio, R.string.spatial_audio_summary, R.drawable.ic_headset,
                     EffectsPreferences::isSpatialEnabled, EffectsPreferences::setSpatialEnabled),
             amountRow(R.drawable.ic_headset, EffectsPreferences::getSpatialAmount, EffectsPreferences::setSpatialAmount),
-            switchRow(R.string.fx_dynamic_boost, R.string.fx_dynamic_boost_summary, R.drawable.ic_equalizer,
+            switchRow(R.string.volume_leveler, R.string.volume_leveler_summary, R.drawable.ic_equalizer,
                     EffectsPreferences::isLevelerEnabled, EffectsPreferences::setLevelerEnabled),
             amountRow(R.drawable.ic_equalizer, EffectsPreferences::getLevelerAmount, EffectsPreferences::setLevelerAmount),
-            switchRow(R.string.fx_bass_boost, R.string.fx_bass_boost_summary, R.drawable.ic_speaker,
+            switchRow(R.string.bass_enhance, R.string.bass_enhance_summary, R.drawable.ic_speaker,
                     EffectsPreferences::isBassEnhanceEnabled, EffectsPreferences::setBassEnhanceEnabled),
             amountRow(R.drawable.ic_speaker, EffectsPreferences::getBassEnhanceAmount, EffectsPreferences::setBassEnhanceAmount),
-            Preference(type = PreferenceType.SUB_HEADER, title = R.string.presets),
-            actionRow(R.string.fx_use_my_pc, R.string.fx_use_my_pc_summary, R.drawable.ic_star_16dp) {
-                FxSoundPreferences.applySound(FxSoundPreferences.myPcGeneral())
-                refresh()
-            },
-            actionRow(R.string.fx_use_60rs, R.string.fx_use_60rs_summary, R.drawable.ic_star_16dp) {
-                FxSoundPreferences.applyEffects(FxSoundPreferences.sixtyRs())
-                refresh()
-            },
             actionRow(R.string.fx_all_off, R.string.fx_all_off_summary, R.drawable.ic_reset_16dp) {
-                FxSoundPreferences.allOff()
+                EffectsPreferences.allOff()
                 refresh()
             }
     )

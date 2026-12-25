@@ -42,7 +42,7 @@ object AudioInfoLabels {
     }
 
     /** `Limiter, Stereo Expand (40%), Balance (0%)`; balance is -1..1. */
-    /** [sound]: the FxSound-style effects that are on, already labelled ("Fidelity 40%"). */
+    /** [sound]: the Effects tab's effects that are on, already labelled ("Clarity 40%"). */
     fun effects(limiter: Boolean, stereoWidthPercent: Int, balance: Float, sound: List<String> = emptyList()): String {
         val parts = sound.toMutableList()
         if (limiter) parts += "Limiter"

@@ -1606,6 +1606,8 @@ class MadMaxAudioSink(
         // bit-perfect audio never enter it.
         if (!isDop && nativeDsp.startBlock(a, n, channels)) {
             karaoke?.processFloatInPlace(a, n, channels)
+            // The Volume Leveler must measure the music, not the volume the user set.
+            nativeDsp.setLevelerInputGain(PlaybackVolumeManager.processor.appliedGain())
             nativeDsp.processInPlace(a, n, channels, DspProcessor.STAGE_MAIN, rate)
             compressor?.processFloatInPlace(a, n, channels, rate)
             nativeDsp.processInPlace(a, n, channels, DspProcessor.STAGE_FINISH, rate)

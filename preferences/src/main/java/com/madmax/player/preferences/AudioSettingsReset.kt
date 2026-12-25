@@ -86,15 +86,11 @@ object AudioSettingsReset {
     fun keysToRemove(stored: Collection<String>): List<String> =
         stored.filter { it in KEYS || PREFIXES.any { p -> it.startsWith(p) } }
 
-    /**
-     * Resets, then gives back MadMax's starting sound (the "60 RS" effects a fresh install gets).
-     * Returns how many stored settings changed.
-     */
+    /** Resets to a fresh install's settings (every effect off). Returns how many stored settings changed. */
     fun reset(): Int {
         val prefs = SharedPreferences.getSharedPreferences()
         val keys = keysToRemove(prefs.all.keys)
         prefs.edit { keys.forEach { remove(it) } }
-        FxSoundPreferences.applyEffects(FxSoundPreferences.sixtyRs())
         return keys.size
     }
 }

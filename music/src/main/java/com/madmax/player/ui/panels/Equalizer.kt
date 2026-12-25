@@ -318,12 +318,12 @@ class Equalizer : MediaFragment() {
         }
     }
 
-    /** Effects tab: the five FxSound-style effects as settings rows. */
+    /** Effects tab: MadMax's five sound effects as settings rows. */
     private fun setupEffectsScreen() {
         val list = binding.effectsScreen.effectsList
         list.layoutManager = LinearLayoutManager(requireContext())
         fun load() {
-            list.adapter = GenericPreferencesAdapter(FxEffectsRows.build { load() })
+            list.adapter = GenericPreferencesAdapter(EffectsTabRows.build { load() })
         }
         load()
     }
