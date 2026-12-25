@@ -105,7 +105,9 @@ class FoldersHierarchy : BasePanelFragment() {
         val isSameQueue = MediaPlaybackManager.isSameQueue(songs)
         val isSameSong = currentSong != null && requestedSong != null && currentSong.id == requestedSong.id
 
-        if (SelectionManager.hasSelection || (isSameQueue && isSameSong) || viewModel.contents.value.subFolders.isEmpty()) {
+        // A tapped song plays at once, from that song through this folder's own songs. Only the
+        // Shuffle button still asks whether to take the sub-folders too.
+        if (!isShuffle || SelectionManager.hasSelection || (isSameQueue && isSameSong) || viewModel.contents.value.subFolders.isEmpty()) {
             if (isShuffle) {
                 val folderSongs = viewModel.contents.value.songs
                 if (folderSongs.isEmpty()) {
