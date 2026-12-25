@@ -547,14 +547,17 @@ Java_com_madmax_player_engine_usb_UsbDacDriver_nativePushPcm(
         return 0;
     }
 
-    jfloat *ptr = env->GetFloatArrayElements(samples, nullptr);
+    // Pinned, not copied: GetFloatArrayElements copied the whole array into new memory on every
+    // block (ART, movable arrays). Safe here because pushPcm only writes the lock-free ring
+    // buffer: it never blocks and makes no JNI call inside the critical region.
+    auto *ptr = static_cast<jfloat *>(env->GetPrimitiveArrayCritical(samples, nullptr));
     if (ptr == nullptr) {
-        LOGE("Failed to get float array elements");
+        LOGE("Failed to pin the float array");
         return 0;
     }
 
     const int written = g_iso_stream->pushPcm(ptr + offset, count);
-    env->ReleaseFloatArrayElements(samples, ptr, JNI_ABORT);
+    env->ReleasePrimitiveArrayCritical(samples, ptr, JNI_ABORT);
     return written;
 }
 

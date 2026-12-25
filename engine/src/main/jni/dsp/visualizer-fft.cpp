@@ -137,20 +137,25 @@ Java_com_madmax_player_engine_processors_VisualizerProcessor_nativeProcessInto(
     const int n = ctx->size;
     const int halfSize = n / 2;
 
+    // Runs on the mixer thread. The arrays are pinned (Critical), not copied:
+    // Get<Float>ArrayElements copied each into newly allocated memory on every window (ART,
+    // movable arrays). Nothing between Get and Release blocks or calls JNI.
     // Apply Hann window into the SIMD-aligned input buffer.
     // JNI_ABORT: we only read rawSamples, no write-back needed.
-    jfloat *src = env->GetFloatArrayElements(rawSamples, nullptr);
+    auto *src = static_cast<jfloat *>(env->GetPrimitiveArrayCritical(rawSamples, nullptr));
+    if (!src) return;
     for (int i = 0; i < n; ++i) {
         ctx->input[i] = src[i] * ctx->window[i];
     }
-    env->ReleaseFloatArrayElements(rawSamples, src, JNI_ABORT);
+    env->ReleasePrimitiveArrayCritical(rawSamples, src, JNI_ABORT);
 
     // Forward real FFT — packed half-complex ordered output.
     pffft_transform_ordered(ctx->setup, ctx->input, ctx->output, ctx->work, PFFFT_FORWARD);
 
     // Write band magnitudes directly into the pre-allocated back buffer.
     // Mode 0 commits any JNI copy back to the JVM array.
-    jfloat *bands = env->GetFloatArrayElements(bandBuffer, nullptr);
+    auto *bands = static_cast<jfloat *>(env->GetPrimitiveArrayCritical(bandBuffer, nullptr));
+    if (!bands) return;
 
     for (int band = 0; band < ctx->bandCount; ++band) {
         const int startBin = ctx->bandEdges[band];
@@ -194,8 +199,8 @@ Java_com_madmax_player_engine_processors_VisualizerProcessor_nativeProcessInto(
         }
     }
 
-    // Commit the written values back to the Java heap.
-    env->ReleaseFloatArrayElements(bandBuffer, bands, 0);
+    // Mode 0: commit the written values (a no-op when pinned, a copy-back if ART copied).
+    env->ReleasePrimitiveArrayCritical(bandBuffer, bands, 0);
 }
 
 /**

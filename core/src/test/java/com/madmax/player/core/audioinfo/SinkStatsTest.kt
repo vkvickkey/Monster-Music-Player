@@ -1,6 +1,9 @@
 package com.madmax.player.core.audioinfo
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
 import org.junit.Test
 
 class SinkStatsTest {
@@ -36,5 +39,30 @@ class SinkStatsTest {
     @Test
     fun totalBufferedTimeIsCountTimesBufferTime() {
         assertEquals(160, SinkStats(2, 3840, 48000, 0).totalBufferMs)
+    }
+
+    @Test
+    fun unchangedNumbersReuseTheSameObject() {
+        // The 500 ms stats refresh on the mixer thread must not allocate while nothing changes.
+        val first = SinkStats.reuseOrNew(null, 2, 192, 48000, 12, 0, 0, 7)
+        assertSame(first, SinkStats.reuseOrNew(first, 2, 192, 48000, 12, 0, 0, 7))
+        assertEquals(SinkStats(2, 192, 48000, 12, 0, 0, 7), first)
+    }
+
+    @Test
+    fun anyChangedNumberGivesANewObject() {
+        val first = SinkStats.reuseOrNew(null, 2, 192, 48000, 12, 0, 0, 7)
+        val changed = listOf(
+                SinkStats.reuseOrNew(first, 3, 192, 48000, 12, 0, 0, 7),
+                SinkStats.reuseOrNew(first, 2, 96, 48000, 12, 0, 0, 7),
+                SinkStats.reuseOrNew(first, 2, 192, 44100, 12, 0, 0, 7),
+                SinkStats.reuseOrNew(first, 2, 192, 48000, 13, 0, 0, 7),
+                SinkStats.reuseOrNew(first, 2, 192, 48000, 12, 1, 0, 7),
+                SinkStats.reuseOrNew(first, 2, 192, 48000, 12, 0, 16, 7),
+                SinkStats.reuseOrNew(first, 2, 192, 48000, 12, 0, 0, 8))
+        for (c in changed) {
+            assertNotSame(first, c)
+            assertNotEquals(first, c)
+        }
     }
 }

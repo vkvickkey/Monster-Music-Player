@@ -41,4 +41,21 @@ data class SinkStats(
         val ms = String.format(Locale.US, "%.1f", bufferMs).removeSuffix(".0")
         return "${count}x ($ms ms, $framesPerBuffer frames)"
     }
+
+    companion object {
+        /**
+         * [previous] when it already holds exactly these values, else a new [SinkStats]. The sink
+         * refreshes its stats every 500 ms on the mixer thread; reusing the unchanged object
+         * keeps that refresh from allocating while nothing changes (the object stays immutable,
+         * so Audio Info can read it from another thread).
+         */
+        fun reuseOrNew(previous: SinkStats?, bufferCount: Int, framesPerBuffer: Int, sampleRate: Int,
+                       outputLatencyMs: Int, underruns: Int = -1, streamBits: Int = -1,
+                       deviceId: Int = 0): SinkStats =
+            if (previous != null && previous.bufferCount == bufferCount &&
+                    previous.framesPerBuffer == framesPerBuffer && previous.sampleRate == sampleRate &&
+                    previous.outputLatencyMs == outputLatencyMs && previous.underruns == underruns &&
+                    previous.streamBits == streamBits && previous.deviceId == deviceId) previous
+            else SinkStats(bufferCount, framesPerBuffer, sampleRate, outputLatencyMs, underruns, streamBits, deviceId)
+    }
 }

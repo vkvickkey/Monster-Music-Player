@@ -314,6 +314,8 @@ Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeCreate(
     ctx->actualFormat = oboe::AudioFormat::Float; // overwritten after open
     ctx->conversionBuffer = nullptr;
     ctx->conversionBufferBytes = 0;
+    ctx->inputBuffer = nullptr;
+    ctx->inputBufferBytes = 0;
     ctx->requestedBits = (pcmBits == 16 || pcmBits == 24 || pcmBits == 32) ? pcmBits : 0;
     ctx->latencyMs = -1;
     ctx->running.store(false);
@@ -326,6 +328,15 @@ Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeCreate(
         return 0L;
     }
     ctx->stream = stream;
+
+    // Allocate the write buffers now, not on the first blocks of playback: room for 8192 frames
+    // (the mixer writes 1024). A bigger block still grows them once. Failure is not fatal here:
+    // the write then tries again.
+    const size_t preallocSamples = static_cast<size_t>(8192) * static_cast<size_t>(ctx->channelCount);
+    madmax_pcm::ensure(ctx->inputBuffer, ctx->inputBufferBytes, preallocSamples * sizeof(jfloat));
+    if (ctx->actualFormat != oboe::AudioFormat::Float) {
+        madmax_pcm::ensure(ctx->conversionBuffer, ctx->conversionBufferBytes, preallocSamples * 4);
+    }
 
     return reinterpret_cast<jlong>(ctx);
 }
@@ -407,7 +418,14 @@ Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeWrite(
     const int32_t numFrames = totalSamples / ctx->channelCount;
     if (numFrames <= 0) return 0;
 
-    jfloat *buf = env->GetFloatArrayElements(pcmBuffer, nullptr);
+    // Copy just the audio into the reused input buffer: no per-call allocation (see inputBuffer).
+    if (!madmax_pcm::ensure(ctx->inputBuffer, ctx->inputBufferBytes,
+                            static_cast<size_t>(totalSamples) * sizeof(jfloat))) {
+        OBOE_LOGE("write: out of memory for %d samples", totalSamples);
+        return -1;
+    }
+    auto *buf = static_cast<jfloat *>(ctx->inputBuffer);
+    env->GetFloatArrayRegion(pcmBuffer, 0, totalSamples, buf);
 
     static constexpr int64_t kTimeoutNanos = 100'000'000LL; // 100 ms
     jint framesWritten = 0;
@@ -437,7 +455,6 @@ Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeWrite(
                                               static_cast<size_t>(totalSamples) * width)) {
             OBOE_LOGE("nativeOboeWrite: can't convert to format %d (%d samples)",
                       static_cast<int>(ctx->actualFormat), totalSamples);
-            env->ReleaseFloatArrayElements(pcmBuffer, buf, JNI_ABORT);
             return -1;
         }
 
@@ -461,7 +478,6 @@ Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeWrite(
         }
     }
 
-    env->ReleaseFloatArrayElements(pcmBuffer, buf, JNI_ABORT);
 
     if (framesWritten < 0) return -1;
     return framesWritten * ctx->channelCount;
@@ -505,17 +521,18 @@ Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeGetLatenc
 
 /**
  * Buffer layout for Audio Info: {bufferSizeFrames, framesPerBurst, capacityFrames, sampleRate},
- * or null when the stream is not open.
+ * written into the caller's [out] (at least 6 ints, reused every call: no allocation on the
+ * mixer thread). Returns false, leaving [out] alone, when the stream is not open.
  */
-JNIEXPORT jintArray JNICALL
-Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeGetBufferInfo(
-        JNIEnv *env, jobject /*thiz*/, jlong handle) {
+JNIEXPORT jboolean JNICALL
+Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeReadBufferInfo(
+        JNIEnv *env, jobject /*thiz*/, jlong handle, jintArray out) {
 
     auto *ctx = reinterpret_cast<OboeContext *>(handle);
-    if (!ctx) return nullptr;
+    if (!ctx || !out || env->GetArrayLength(out) < 6) return JNI_FALSE;
 
     std::unique_lock<std::timed_mutex> lock(ctx->streamMutex, kLockTimeout);
-    if (!lock.owns_lock() || !ctx->stream) return nullptr;
+    if (!lock.owns_lock() || !ctx->stream) return JNI_FALSE;
 
     // Then the underrun (xrun) count since the stream opened (-1 if not supported), then the
     // stream's format (0 float, 16/24/32 integer, -1 unknown).
@@ -528,9 +545,8 @@ Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeGetBuffer
             xruns ? xruns.value() : -1,
             oboeBitsOf(ctx->stream->getFormat())
     };
-    jintArray out = env->NewIntArray(6);
-    if (out) env->SetIntArrayRegion(out, 0, 6, values);
-    return out;
+    env->SetIntArrayRegion(out, 0, 6, values);
+    return JNI_TRUE;
 }
 
 /**
@@ -741,6 +757,8 @@ Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeDestroy(
 
     free(ctx->conversionBuffer);
     ctx->conversionBuffer = nullptr;
+    free(ctx->inputBuffer);
+    ctx->inputBuffer = nullptr;
     delete ctx;
     OBOE_LOGI("OboeContext destroyed");
 }

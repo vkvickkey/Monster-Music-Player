@@ -11,8 +11,28 @@
  */
 class BufferedResampler : public Resampler {
 public:
+    /**
+     * Largest input block the vectors are reserved for: twice the mixer's 1024-frame reads
+     * (SharedAudioMixer.READ_FRAMES). Bigger blocks still work; the vectors then grow once.
+     */
+    static constexpr int kReserveInFrames = 2048;
+
+    /** Extra output room for a library's burst beyond the block's own share (soxr hands back up to its 4096). */
+    static constexpr int kBurstFrames = 4096;
+
     BufferedResampler(int srcRate, int dstRate, int channels)
-            : channels(channels), ratio(static_cast<double>(dstRate) / srcRate) {}
+            : channels(channels), ratio(static_cast<double>(dstRate) / srcRate) {
+        // Reserve here, when the resampler is made (a format change), so std::vector never
+        // reallocates while audio plays: clear() and erase() keep the capacity.
+        const size_t block = reserveFramesFor(kReserveInFrames) * static_cast<size_t>(channels);
+        scratch.reserve(block);
+        pending.reserve(2 * block); // a burst left over plus the next block
+    }
+
+    /** Output frames one [inFrames] block can produce, burst included. */
+    size_t reserveFramesFor(int inFrames) const {
+        return static_cast<size_t>(std::ceil(inFrames * ratio)) + kBurstFrames + 64;
+    }
 
     int process(const float *input, int inFrames, float *output, int maxOutFrames, float gain) override {
         if (inFrames > 0) convert(input, inFrames, scratch);

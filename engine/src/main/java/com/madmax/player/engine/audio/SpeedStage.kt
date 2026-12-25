@@ -5,6 +5,7 @@ import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.SonicAudioProcessor
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.nio.FloatBuffer
 
 /**
  * Playback speed and pitch on float audio, for every output. Media3's own speed stage lives in
@@ -32,6 +33,9 @@ class SpeedStage {
     private var active = false
     private var input: ByteBuffer = ByteBuffer.allocateDirect(0).order(ByteOrder.nativeOrder())
 
+    /** Float view of [input], made once per (re)allocation instead of once per call. */
+    private var inputFloats: FloatBuffer = input.asFloatBuffer()
+
     /** The time-stretched samples of the last [process] call. */
     var output: FloatArray = FloatArray(0)
         private set
@@ -57,16 +61,24 @@ class SpeedStage {
         if (!active || count <= 0) return PASSTHROUGH
 
         val bytes = count * 4
-        if (input.capacity() < bytes) input = ByteBuffer.allocateDirect(bytes).order(ByteOrder.nativeOrder())
+        if (input.capacity() < bytes) {
+            input = ByteBuffer.allocateDirect(bytes).order(ByteOrder.nativeOrder())
+            inputFloats = input.asFloatBuffer()
+        }
         input.clear()
-        input.asFloatBuffer().put(samples, 0, count)
+        inputFloats.clear()
+        inputFloats.put(samples, 0, count)
         input.limit(bytes)
         sonic.queueInput(input)
 
+        // Absolute reads: no FloatBuffer view of Sonic's buffer per call.
         val out = sonic.getOutput()
+        out.order(ByteOrder.nativeOrder())
+        val start = out.position()
         val n = out.remaining() / 4
         if (output.size < n) output = FloatArray(n)
-        out.order(ByteOrder.nativeOrder()).asFloatBuffer().get(output, 0, n)
+        val o = output
+        for (i in 0 until n) o[i] = out.getFloat(start + i * 4)
         out.position(out.limit())
         return n
     }

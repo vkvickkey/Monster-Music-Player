@@ -20,6 +20,7 @@ import com.madmax.player.core.output.UsbQuirks
 import android.util.Log
 import com.madmax.player.engine.usb.UsbDacDriver.Companion.MAX_ATTENUATION_DB
 import com.madmax.player.preferences.AudioPreferences
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.pow
 
 /**
@@ -50,6 +51,16 @@ class UsbDacDriver private constructor(private val context: Context) {
 
     /** Serialises negotiation, start, stop and idle (playback thread vs. the idle timer). */
     private val streamLock = Any()
+    /**
+     * Goes up after each native call that can change what [activeFormat] reports: init,
+     * negotiate, idle, release (the only writers of the native format state).
+     */
+    private val formatGeneration = AtomicInteger()
+
+    private class FormatCache(val generation: Int, val format: ActiveFormat?)
+
+    @Volatile
+    private var formatCache: FormatCache? = null
 
     /** Rates the DAC accepts, read once per connection; null = not read yet. */
     private var supportedRates: IntArray? = null
@@ -266,6 +277,7 @@ class UsbDacDriver private constructor(private val context: Context) {
             UsbDacManager.notifyDetached()
             nativeStopStream()
             nativeReleaseUsb()
+            formatGeneration.incrementAndGet()
             releaseConnection()
         }
     }
@@ -302,6 +314,7 @@ class UsbDacDriver private constructor(private val context: Context) {
                 "PID=0x${productId.toString(16).uppercase()}")
 
         val success = nativeInitUsb(fd, vendorId, productId)
+        formatGeneration.incrementAndGet()
         if (!success) {
             Log.e(TAG, "Native USB initialization failed, releasing connection")
             releaseConnection()
@@ -385,6 +398,7 @@ class UsbDacDriver private constructor(private val context: Context) {
         // may simply misreport, so it is trusted from then on.
         val ok = nativeNegotiateFormat(sampleRate, bitDepth, channels,
                 rejectedRates.size < MAX_RATE_REFUSALS, nativeDsd)
+        formatGeneration.incrementAndGet()
         if (ok) {
             Log.i(TAG, "Format negotiation succeeded — call startStream() to begin playback")
             // The native negotiator resets volume to unity (0 dB). Re-apply the
@@ -434,6 +448,7 @@ class UsbDacDriver private constructor(private val context: Context) {
     fun releaseToIdle() = synchronized(streamLock) {
         if (connection == null || idle) return@synchronized
         nativeIdle()
+        formatGeneration.incrementAndGet()
         idle = true
         Log.i(TAG, "DAC released to idle after pause")
     }
@@ -700,12 +715,22 @@ class UsbDacDriver private constructor(private val context: Context) {
      */
     fun activeFormat(): ActiveFormat? {
         if (connection == null) return null
+        // DoP checks ask on every USB block; the answer only changes when one of the native
+        // calls that set the format runs (each bumps formatGeneration afterwards), so it is
+        // cached instead of building a new IntArray and ActiveFormat per block on the mixer thread.
+        val generation = formatGeneration.get()
+        val cached = formatCache
+        if (cached != null && cached.generation == generation) return cached.format
         val v = try {
             nativeGetActiveFormat()
         } catch (e: UnsatisfiedLinkError) {
             null
-        } ?: return null
-        return if (v.size >= 4) ActiveFormat(v[0], v[1], v[2], v[3], v.getOrElse(4) { 0 } == 1) else null
+        }
+        val format = if (v != null && v.size >= 4) ActiveFormat(v[0], v[1], v[2], v[3], v.getOrElse(4) { 0 } == 1) else null
+        // Tagged with the generation read before the query: if the format changed meanwhile,
+        // the counter has moved on and the next call asks again.
+        formatCache = FormatCache(generation, format)
+        return format
     }
 
     /**

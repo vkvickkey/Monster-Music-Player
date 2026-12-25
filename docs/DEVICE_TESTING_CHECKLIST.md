@@ -804,3 +804,12 @@ Built and unit-tested only. Nothing here has been tried on a phone.
 - [ ] Turning the balance knob fully left/right silences the other side; moving it is smooth, no clicks.
 - [ ] Balance at centre after a DSP bypass toggle, a track change and an output change: still unity.
 
+## 58. No allocation on the mixer thread (2026-12-25, code only, roadmap R2)
+
+- [ ] Play 10 minutes on each output (AudioTrack, AAudio, Oboe, USB DAC): no new glitches; Audio Info buffers and underruns still shown and updating.
+- [ ] Android Studio memory profiler, steady playback on AAudio: no allocations on the mixer thread between track changes (allocations at a track/format change are expected).
+- [ ] Speed 0.5× and 2×, with SoX and with SWR resampling (44.1 kHz track to a 48 kHz output): sound unchanged, no clicks.
+- [ ] USB DAC: DSD remastering on/off and a DSD (DoP) file still behave as before; unplug and replug the DAC, then play again.
+- [ ] Visualizer still moves with the music.
+- [ ] `RealtimeAllocationContractTest`, `PcmUtilsReadAtTest`, `SinkStatsTest`, `SpeedStageTest` pass.
+

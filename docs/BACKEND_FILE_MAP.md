@@ -99,3 +99,29 @@ quieter. Found in the audio-engine analysis (`D:\22\code\zmax\analysis\audio-eng
 | On-device checks "Balance" and "Balance change glides" | `engine/.../diagnostics/SignalTest.kt` |
 | Comments that said "constant-power" | `DspProcessor.kt`, `NativeDspAudioProcessor.kt`, `AudioProcessorManager.kt`, `VolumeKnob.kt` |
 
+## No allocation on the mixer thread (2026-12-25, roadmap R2, code only: not built, not phone-tested)
+
+Steady playback used to create objects or native copies on every block. Each site now uses a
+buffer made once (at stream create or format change) and only grows past it.
+
+| Was, per block | Now | Where |
+|---|---|---|
+| `buffer.slice()` + `asFloatBuffer()` views; `chainInput` reallocated whenever the size changed | absolute reads (`PcmUtils.readFloatAt`); `chainInput` grow-only, 16 384 samples up front | `MadMaxAudioSink.toChainInput`, `utils/PcmUtils.kt` |
+| AudioTrack route: `asFloatBuffer()` view per block; direct buffer first made during playback | one cached view; buffer made in `configure` (room for the slowest speed) | `MadMaxAudioSink.DefaultSinkWrapper` |
+| Speed stage: two `asFloatBuffer()` views per call | cached input view; absolute reads of Sonic's output | `audio/SpeedStage.kt` |
+| Mixer: source block, `ready` and channel-map arrays grew on the first blocks; `sources.none {}` made an Iterator every cycle | block presized for 1024 frames × 8 ch; `ready`/`mapped` sized for their worst case in `reconfigure`; index loop | `audio/SharedAudioMixer.kt` (`Source`, `presizeReady`, `anySourceActive`) |
+| SoX / SWR: `std::vector` growth while warming up or on a bigger burst | `reserve()` in the constructors (2048-frame blocks + 4096-frame burst) | `jni/resampler/buffered_resampler.h`, `soxr_resampler.cpp`, `swr_resampler.cpp` |
+| DoP remaster check: JNI `IntArray` + `ActiveFormat` per USB block | `UsbDacDriver.activeFormat()` cached; init, negotiate, idle and release bump a generation counter | `usb/UsbDacDriver.kt` |
+| AAudio / Oboe write: `GetFloatArrayElements` (ART copies a movable array into new memory each call) | `GetFloatArrayRegion` into a reused, preallocated `inputBuffer`; conversion buffer preallocated for integer streams | `jni/aaudio/aaudio-player.*`, `jni/oboe/oboe-player.*` |
+| USB push and visualizer FFT: same `GetFloatArrayElements` copy | `GetPrimitiveArrayCritical` (pinned; nothing inside blocks or calls JNI) | `jni/usb_driver/madmax_usb_dac.cpp`, `jni/dsp/visualizer-fft.cpp` |
+| Stats every 500 ms: new `IntArray` + two `SinkStats` | native fills a reused `IntArray` (`readBufferInfo`); `SinkStats.reuseOrNew` keeps an unchanged object | `MadMaxAudioSink.sinkStats`, `AAudioOutputProcessor`/`OboeOutputProcessor`, `core/.../audioinfo/SinkStats.kt` |
+
+Tests: `RealtimeAllocationContractTest` (reads the sources; fails if a removed allocation comes back),
+`PcmUtilsReadAtTest`, `SinkStatsTest` (reuse). `SpeedStageTest` covers the speed stage.
+
+Still allocating or blocking (not in R2): locks on the mixer thread (`VirtualAudioSink.read`,
+the native streams' timed mutex, the visualizer frame lock) → R4; resampler construction on the
+mixer thread → R3; SharedPreferences reads per block; Sonic's own buffers inside Media3 (not checked);
+the visualizer's legacy listener path (one `FloatArray` per window, only without the direct view);
+a new `SinkStats` when a number really changes (the latency estimate can move).
+

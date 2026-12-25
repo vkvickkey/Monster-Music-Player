@@ -90,6 +90,16 @@ struct AaudioContext {
     /** Current size of [conversionBuffer] in bytes. */
     size_t conversionBufferBytes;
 
+    /**
+     * Copy of the caller's float block (GetFloatArrayRegion), reused by every write. It replaced
+     * GetFloatArrayElements, which on ART copies a movable array into newly allocated memory on
+     * every call. Preallocated in create; grows only for a bigger block than ever before.
+     */
+    void *inputBuffer;
+
+    /** Current size of [inputBuffer] in bytes. */
+    size_t inputBufferBytes;
+
     /** Format MadMax asks for: 0 = float, 16/24/32 = integer (core OutputPcmFormat). */
     int32_t requestedBits;
 

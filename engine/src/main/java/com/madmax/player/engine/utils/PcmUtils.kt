@@ -66,6 +66,19 @@ internal object PcmUtils {
     }
 
     /**
+     * Same as [readFloat], but reads the sample starting at byte [index] and leaves the buffer's
+     * position alone, so the caller needs no `slice()`/`duplicate()` view (one object per block
+     * on the mixer thread). Uses [buffer]'s byte order like [readFloat]; 24-bit is little-endian.
+     */
+    fun readFloatAt(buffer: ByteBuffer, index: Int, encoding: Int): Float = when (encoding) {
+        C.ENCODING_PCM_16BIT -> buffer.getShort(index).toFloat() / 32768f
+        C.ENCODING_PCM_FLOAT -> buffer.getFloat(index)
+        C.ENCODING_PCM_24BIT -> readInt24At(buffer, index).toFloat() / 8388608f
+        C.ENCODING_PCM_32BIT -> buffer.getInt(index).toFloat() / 2.1474836E9f
+        else -> buffer.getShort(index).toFloat() / 32768f
+    }
+
+    /**
      * Writes [sample] to [buffer] in the given [encoding].
      *
      * Integer encodings are scaled from the float and clamped to prevent hard overflow:
@@ -106,6 +119,15 @@ internal object PcmUtils {
         val b0 = buffer.get().toInt() and 0xFF
         val b1 = buffer.get().toInt() and 0xFF
         val b2 = buffer.get().toInt() and 0xFF
+        val unsigned = b0 or (b1 shl 8) or (b2 shl 16)
+        return if (unsigned and 0x800000 != 0) unsigned or (-0x1000000) else unsigned
+    }
+
+    /** [readInt24] at byte [index], without moving the position. */
+    private fun readInt24At(buffer: ByteBuffer, index: Int): Int {
+        val b0 = buffer.get(index).toInt() and 0xFF
+        val b1 = buffer.get(index + 1).toInt() and 0xFF
+        val b2 = buffer.get(index + 2).toInt() and 0xFF
         val unsigned = b0 or (b1 shl 8) or (b2 shl 16)
         return if (unsigned and 0x800000 != 0) unsigned or (-0x1000000) else unsigned
     }

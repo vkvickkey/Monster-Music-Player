@@ -117,12 +117,13 @@ class OboeOutputProcessor(
      * or -1 if the stream is not open or the value is unavailable.
      */
     /**
-     * {bufferSizeFrames, framesPerBurst, capacityFrames, sampleRate} from the open stream,
-     * or null when no stream is open. Used by Audio Info.
+     * Writes {bufferSizeFrames, framesPerBurst, capacityFrames, sampleRate, xruns, formatBits}
+     * from the open stream into [into] (6 ints, reused by the caller, so nothing is allocated on
+     * the mixer thread). False, with [into] untouched, when no stream is open. For Audio Info.
      */
-    fun getBufferInfo(): IntArray? {
-        if (nativeHandle == 0L) return null
-        return nativeOboeGetBufferInfo(nativeHandle)
+    fun readBufferInfo(into: IntArray): Boolean {
+        if (nativeHandle == 0L || into.size < 6) return false
+        return nativeOboeReadBufferInfo(nativeHandle, into)
     }
 
     fun getLatencyMs(): Int {
@@ -190,7 +191,7 @@ class OboeOutputProcessor(
     private external fun nativeOboeSetDither(handle: Long, type: Int)
     private external fun nativeOboeGetLatencyMs(handle: Long): Int
     private external fun nativeOboeGetDeviceId(handle: Long): Int
-    private external fun nativeOboeGetBufferInfo(handle: Long): IntArray?
+    private external fun nativeOboeReadBufferInfo(handle: Long, out: IntArray): Boolean
     private external fun nativeOboeGetPlaybackPositionUs(handle: Long, sourceEnded: Boolean): Long
     private external fun nativeOboeGetApiName(handle: Long): String
 

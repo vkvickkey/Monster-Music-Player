@@ -40,6 +40,7 @@ import com.madmax.player.engine.utils.PcmUtils
 import com.madmax.player.preferences.AudioPreferences
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.nio.FloatBuffer
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -180,6 +181,9 @@ class MadMaxAudioSink(
 
         private val block = ProcessedBlock()
         private var out: ByteBuffer = ByteBuffer.allocateDirect(0).order(ByteOrder.nativeOrder())
+
+        /** Float view of [out], made once per (re)allocation instead of once per block. */
+        private var outFloats: FloatBuffer = out.asFloatBuffer()
         private var outPtsUs = 0L
         private var passthrough = false
         private var channels = 2
@@ -197,6 +201,9 @@ class MadMaxAudioSink(
             channels = inputFormat.channelCount.coerceAtLeast(1)
             rate = inputFormat.sampleRate.coerceAtLeast(1)
             resetStream()
+            // Allocate the output buffer here, not on the first blocks of playback: room for a
+            // block of CHAIN_INITIAL_SAMPLES slowed to the lowest speed. Bigger blocks still grow it.
+            if (!passthrough) ensureOut(CHAIN_INITIAL_SAMPLES * SLOWEST_SPEED_FACTOR * 4)
             val format = if (passthrough) inputFormat
                     else inputFormat.buildUpon().setPcmEncoding(C.ENCODING_PCM_FLOAT).build()
             defaultSink.configure(format, specifiedBufferSize, outputChannels)
@@ -218,9 +225,10 @@ class MadMaxAudioSink(
                     return true
                 }
                 val bytes = block.remaining * 4
-                if (out.capacity() < bytes) out = ByteBuffer.allocateDirect(bytes).order(ByteOrder.nativeOrder())
+                ensureOut(bytes)
                 out.clear()
-                out.asFloatBuffer().put(block.data, block.start, block.remaining)
+                outFloats.clear()
+                outFloats.put(block.data, block.start, block.remaining)
                 out.limit(bytes)
                 if (basePtsUs == Long.MIN_VALUE) basePtsUs = presentationTimeUs
                 outPtsUs = basePtsUs + outFrames * 1_000_000L / rate
@@ -239,6 +247,12 @@ class MadMaxAudioSink(
             block.clear()
             basePtsUs = Long.MIN_VALUE
             outFrames = 0L
+        }
+
+        private fun ensureOut(bytes: Int) {
+            if (out.capacity() >= bytes) return
+            out = ByteBuffer.allocateDirect(bytes).order(ByteOrder.nativeOrder())
+            outFloats = out.asFloatBuffer()
         }
 
         override fun getCurrentPositionUs(sourceEnded: Boolean): Long = defaultSink.getCurrentPositionUs(sourceEnded)
@@ -998,7 +1012,8 @@ class MadMaxAudioSink(
      * exact-length array without copying); the mixer's blocks have a fixed size, so this is only
      * reallocated when the format changes.
      */
-    private var chainInput: FloatArray = FloatArray(0)
+    /** Mixer-thread scratch for [toChainInput]; grow-only, sized up front for a typical block. */
+    private var chainInput: FloatArray = FloatArray(CHAIN_INITIAL_SAMPLES)
 
     /** Playback speed and pitch, applied in [runChain] for every route. */
     private val speedStage = SpeedStage()
@@ -1378,32 +1393,40 @@ class MadMaxAudioSink(
      * Real buffer numbers from the output that is playing, for Audio Info, or null when the
      * output can't report them (the USB driver, or nothing open yet). Mixer thread only.
      */
+    /**
+     * Mixer thread only. Allocates nothing while the numbers stay the same: the native side fills
+     * [statsInfo] (reused) and an unchanged [latestStats] is kept ([SinkStats.reuseOrNew]).
+     */
     private fun sinkStats(): SinkStats? = when (activeSinkType) {
         SinkType.DEFAULT -> {
             val us = defaultSink.getAudioTrackBufferSizeUs()
             val rate = currentSampleRate
-            if (us > 0 && rate > 0) SinkStats(1, (us * rate / 1_000_000L).toInt(), rate, -1, defaultUnderruns) else null
+            if (us > 0 && rate > 0) {
+                SinkStats.reuseOrNew(latestStats, 1, (us * rate / 1_000_000L).toInt(), rate, -1, defaultUnderruns)
+            } else null
         }
         SinkType.AAUDIO -> (activeSink as? AaudioNativeSink)?.stream?.let { s ->
-            statsFrom(s.getBufferInfo(), s.getLatencyMs())?.copy(deviceId = s.getDeviceId())
+            if (s.readBufferInfo(statsInfo)) statsFrom(statsInfo, s.getLatencyMs(), s.getDeviceId()) else null
         }
         SinkType.OBOE -> (activeSink as? OboeNativeSink)?.stream?.let { s ->
-            statsFrom(s.getBufferInfo(), s.getLatencyMs())?.copy(deviceId = s.getDeviceId())
+            if (s.readBufferInfo(statsInfo)) statsFrom(statsInfo, s.getLatencyMs(), s.getDeviceId()) else null
         }
         SinkType.USB -> null
     }
 
+    /** Filled by the native outputs' readBufferInfo; mixer thread only. */
+    private val statsInfo = IntArray(6)
+
     /** {bufferSizeFrames, framesPerBurst, capacityFrames, sampleRate, xruns, formatBits} → stats, or null. */
-    private fun statsFrom(info: IntArray?, latencyMs: Int): SinkStats? {
-        if (info == null || info.size < 4) return null
+    private fun statsFrom(info: IntArray, latencyMs: Int, deviceId: Int): SinkStats? {
         val size = info[0]
         val burst = info[1]
         val rate = info[3]
-        val xruns = if (info.size > 4) info[4] else -1
-        val bits = if (info.size > 5) info[5] else -1
+        val xruns = info[4]
+        val bits = info[5]
         if (size <= 0 || rate <= 0) return null
-        return if (burst > 0) SinkStats((size + burst - 1) / burst, burst, rate, latencyMs, xruns, bits)
-        else SinkStats(1, size, rate, latencyMs, xruns, bits)
+        return if (burst > 0) SinkStats.reuseOrNew(latestStats, (size + burst - 1) / burst, burst, rate, latencyMs, xruns, bits, deviceId)
+        else SinkStats.reuseOrNew(latestStats, 1, size, rate, latencyMs, xruns, bits, deviceId)
     }
 
     override fun getAudioTrackBufferSizeUs(): Long {
@@ -1556,22 +1579,24 @@ class MadMaxAudioSink(
      * @return Number of samples now in [chainInput], or 0 if empty.
      */
     private fun toChainInput(buffer: ByteBuffer): Int {
-        val snapshot = buffer.slice().order(buffer.order())
+        // Absolute reads from the buffer itself: no slice()/asFloatBuffer() view object per block.
         val encoding = currentEncoding
         val bps = PcmUtils.bytesPerSample(encoding)
-        val totalSamples = snapshot.remaining() / bps
+        val start = buffer.position()
+        val totalSamples = buffer.remaining() / bps
         if (totalSamples <= 0) return 0
 
-        if (chainInput.size != totalSamples) {
+        // Grow only: every stage gets the sample count, never chainInput.size, so a larger array
+        // is fine and a smaller block (partial drain, rate switch) no longer reallocates.
+        if (chainInput.size < totalSamples) {
             chainInput = FloatArray(totalSamples)
         }
 
+        val a = chainInput
         if (encoding == C.ENCODING_PCM_FLOAT) {
-            snapshot.asFloatBuffer().get(chainInput, 0, totalSamples)
+            for (i in 0 until totalSamples) a[i] = buffer.getFloat(start + i * 4)
         } else {
-            for (i in 0 until totalSamples) {
-                chainInput[i] = PcmUtils.readFloat(snapshot, encoding)
-            }
+            for (i in 0 until totalSamples) a[i] = PcmUtils.readFloatAt(buffer, start + i * bps, encoding)
         }
         return totalSamples
     }
@@ -1658,6 +1683,15 @@ class MadMaxAudioSink(
 
         /** How long the USB ring buffer may refuse all audio before a block is dropped. */
         private const val USB_STALL_DROP_MS = 500L
+
+        /**
+         * Starting size of the chain's scratch arrays: 8192 stereo frames, above the mixer's
+         * 1024-frame blocks and Media3's usual buffers, so steady playback never grows them.
+         */
+        private const val CHAIN_INITIAL_SAMPLES = 8192 * 2
+
+        /** The slowest speed (0.5×, PlaybackRules) makes a block at most twice as long. */
+        private const val SLOWEST_SPEED_FACTOR = 2
 
         /**
          * Whether the AAudio route is currently open and streaming.

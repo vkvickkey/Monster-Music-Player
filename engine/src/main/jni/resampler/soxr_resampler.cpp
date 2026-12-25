@@ -25,6 +25,9 @@ public:
             __android_log_print(ANDROID_LOG_ERROR, "MadMaxSoxr", "soxr_create: %s", err);
             soxr = nullptr;
         }
+        // convert() sizes tmp to ceil(in × ratio) + 4096 frames; reserve that now so the
+        // resize there never reallocates during playback (only grows past kReserveInFrames).
+        tmp.reserve(reserveFramesFor(kReserveInFrames) * static_cast<size_t>(channels));
     }
 
     ~SoxrResampler() override {

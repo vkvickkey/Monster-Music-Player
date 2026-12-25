@@ -35,6 +35,9 @@ public:
             swr_free(&swr);
             swr = nullptr;
         }
+        // convert() sizes tmp to swr_get_out_samples() (the block's share plus what swr holds),
+        // and finish() to 4096 frames; reserve both now so playback never reallocates it.
+        tmp.reserve(reserveFramesFor(kReserveInFrames) * static_cast<size_t>(channels));
     }
 
     ~SwrResampler() override {

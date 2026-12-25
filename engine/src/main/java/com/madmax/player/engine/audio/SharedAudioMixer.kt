@@ -435,8 +435,14 @@ class SharedAudioMixer(
 
     private fun sourceOf(sink: VirtualAudioSink): Source? = sources.firstOrNull { it.sink === sink }
 
+    /** Index loop: `sources.none { }` makes an Iterator object, and this runs every cycle. */
+    private fun anySourceActive(): Boolean {
+        for (i in sources.indices) if (sources[i].sink.isActive) return true
+        return false
+    }
+
     private fun pauseHardwareIfIdle() {
-        if (sources.none { it.sink.isActive }) {
+        if (!anySourceActive()) {
             guarded("pause") { hardwareSink.pause() }
         }
     }
@@ -463,12 +469,12 @@ class SharedAudioMixer(
             return when {
                 pushPending() -> 0L
                 failures > 0 -> ERROR_RETRY_MS
-                sources.none { it.sink.isActive } -> IDLE_MS
+                !anySourceActive() -> IDLE_MS
                 else -> BUSY_RETRY_MS
             }
         }
 
-        if (sources.none { it.sink.isActive }) return IDLE_MS
+        if (!anySourceActive()) return IDLE_MS
 
         rateSwitchSource?.let { switching ->
             if (sources.any { it !== switching && it.sink.isActive && (it.readyFrames > 0 || it.sink.hasQueuedData()) }) {
@@ -939,7 +945,8 @@ class SharedAudioMixer(
      * matrix followed by a streaming Kaiser-windowed sinc resampler whose history survives between reads.
      */
     private class Source(val sink: VirtualAudioSink) {
-        val block = VirtualAudioSink.SourceBlock()
+        // Sized for the largest read up front, so reads never grow it on the mixer thread.
+        val block = VirtualAudioSink.SourceBlock().also { it.data = FloatArray(READ_FRAMES * MAX_SOURCE_CHANNELS) }
         val envelope = GainEnvelope()
         var seenGeneration = sink.flushGeneration
 
@@ -1048,6 +1055,7 @@ class SharedAudioMixer(
             dstRate = outRate
             dstChannels = outChannels
             matrix = buildMatrix(srcChannels, dstChannels)
+            if (matrix != null && mapped.size < READ_FRAMES * dstChannels) mapped = FloatArray(READ_FRAMES * dstChannels)
 
             if (srcRate != dstRate) {
                 resampler?.release()
@@ -1068,6 +1076,20 @@ class SharedAudioMixer(
                 resampler = null
                 engine = -1
             }
+            presizeReady()
+        }
+
+        /**
+         * Grows [ready] once, here (a format change), to the most it can ever hold, so
+         * [ensureCapacity] never fires during steady playback: [fill] stops adding when a block
+         * is ready, so before an append it holds under BLOCK_FRAMES, then one read's output,
+         * then possibly a resampler tail ([drainTail]).
+         */
+        private fun presizeReady() {
+            val res = resampler
+            val perRead = res?.maxOutputFrames(READ_FRAMES) ?: READ_FRAMES
+            val tail = res?.maxDrainFrames() ?: 0
+            ensureCapacity((BLOCK_FRAMES + perRead + tail) * dstChannels)
         }
 
         /**
@@ -1138,6 +1160,7 @@ class SharedAudioMixer(
             hasTail = true
         }
 
+        /** Safety net only: [presizeReady] already made [ready] big enough for steady playback. */
         private fun ensureCapacity(samples: Int) {
             if (ready.size < samples) ready = ready.copyOf(max(samples, ready.size * 2))
         }
@@ -1192,6 +1215,9 @@ class SharedAudioMixer(
     companion object {
         private const val BLOCK_FRAMES = 1024
         private const val READ_FRAMES = 1024
+
+        /** Widest layout a source block is presized for (7.1); wider audio still works, it just grows once. */
+        private const val MAX_SOURCE_CHANNELS = 8
         private const val MAX_READS_PER_CYCLE = 16
         private const val IDLE_MS = 20L
         private const val STARVED_MS = 4L
