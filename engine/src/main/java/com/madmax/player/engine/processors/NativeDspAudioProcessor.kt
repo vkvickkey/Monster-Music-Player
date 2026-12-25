@@ -16,7 +16,7 @@ import kotlin.math.pow
 
 /**
  * A unified [AudioProcessor] that delegates the entire DSP chain — 10-band peaking EQ,
- * bass low-shelf, treble high-shelf, stereo widening (M/S), constant-power pan, and
+ * bass low-shelf, treble high-shelf, stereo widening (M/S), balance, and
  * tape-style saturation — to the native [DspProcessor] via a single JNI hot-path call.
  *
  * This processor consolidates six formerly separate Kotlin AudioProcessor slots (10-band EQ,
@@ -837,7 +837,7 @@ class NativeDspAudioProcessor(
     }
 
     /**
-     * Applies constant-power stereo pan / balance. See [DspProcessor.setBalance].
+     * Applies the left/right balance (unity at centre). See [DspProcessor.setBalance].
      *
      * @param pan Pan value in [-1.0, 1.0]. 0.0 = center.
      */

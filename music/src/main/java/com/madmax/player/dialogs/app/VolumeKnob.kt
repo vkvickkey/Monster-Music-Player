@@ -117,7 +117,7 @@ class VolumeKnob : ScopedBottomSheetFragment() {
                 }
         }
 
-        // Balance knob (constant-power panning).
+        // Balance knob: centre leaves both channels unchanged; turning lowers the far channel.
         // Knob value 0-100 maps to pan -1 (full left) ... 0 (center) ... +1 (full right).
         binding.volumeKnobLayout.balanceKnob.centerSnapEnabled = true
         binding.volumeKnobLayout.balanceKnob.setTickTexts("L", "R")

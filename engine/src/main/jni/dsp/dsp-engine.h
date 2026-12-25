@@ -332,11 +332,20 @@ struct DspContext {
      */
     float crossGain;
 
-    /** Left-channel linear gain from the constant-power pan law. Default 1.0 (center). */
+    /**
+     * Balance gains being applied now. Audio thread only: each block glides them toward
+     * [balanceTargetLeft]/[balanceTargetRight] (20 ms, like StageRamp). Default 1.0 (centre).
+     */
     float leftGain;
-
-    /** Right-channel linear gain from the constant-power pan law. Default 1.0 (center). */
     float rightGain;
+
+    /**
+     * Balance gains set from the UI thread by nativeDspSetBalance, read once per block by the
+     * audio thread. Law (core BalanceLaw.kt): centre = 1.0 on both channels; moving away from
+     * centre lowers only the far channel, linearly, to silence at the end. Default 1.0.
+     */
+    std::atomic<float> balanceTargetLeft;
+    std::atomic<float> balanceTargetRight;
 
     /**
      * Tape saturation drive in [0.0, 4.0].

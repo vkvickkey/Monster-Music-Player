@@ -26,7 +26,7 @@ import com.madmax.player.shared.models.ParsedBand
  *  2. [DownmixProcessor]            Optional multichannel → stereo reduction.
  *  3. [KaraokeProcessor]            Optional center-channel (vocal) removal via L−R subtraction.
  *  4. [NativeDspAudioProcessor]     Unified native DSP: 10-band EQ, bass/treble shelves,
- *                                   stereo widening (M/S), constant-power balance,
+ *                                   stereo widening (M/S), balance (unity at centre),
  *                                   and tape-style saturation — all in one JNI call.
  *                                   When USB or AAudio is the active output, this processor
  *                                   acts as a passthrough here; [com.madmax.player.engine.audio.MadMaxAudioSink] drives

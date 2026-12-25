@@ -1,6 +1,7 @@
 package com.madmax.player.engine.diagnostics
 
 import com.madmax.player.core.audioinfo.AudioInfoLabels
+import com.madmax.player.core.dsp.BalanceLaw
 import com.madmax.player.core.dsp.Dither
 import com.madmax.player.core.signal.SignalAnalysis
 import com.madmax.player.core.signal.ShelfReference
@@ -300,6 +301,45 @@ object SignalTest {
                         abs(drop - 20.0) <= 0.5, "1 kHz music 5 dB under the leveler target, leveler at 100%; limit ±0.5 dB")
                 dsp.setLeveler(false, 0f, -18f)
                 dsp.setLevelerInputGain(1f)
+            }
+
+            // Balance: centre must leave both channels unchanged, and moving off centre lowers only
+            // the far channel (BalanceLaw). Until 2026-12-25 centre was −3 dB on both channels.
+            run {
+                val amp = 0.5
+                val input = SignalGen.interleave(SignalGen.sine(RATE, f1k, N * 2, amp), CH)
+                val inDb = SignalAnalysis.rmsDb(SignalGen.channel(input, CH, 0, N, N))
+                var worst = 0.0
+                var centre = ""
+                for (pan in floatArrayOf(0f, 0.5f, -0.5f, 1f, -1f)) {
+                    flat(dsp)
+                    dsp.setBalance(pan)
+                    dsp.resetState()
+                    val out = process(dsp, input)
+                    val got = DoubleArray(CH) { c -> SignalAnalysis.rmsDb(SignalGen.channel(out, CH, c, N, N)) - inDb }
+                    if (pan == 0f) centre = "${f2(got[0])} / ${f2(got[1])} dB at centre"
+                    for (c in 0 until CH) {
+                        val want = (if (c == 0) BalanceLaw.leftGain(pan) else BalanceLaw.rightGain(pan)).toDouble()
+                        val err = if (want == 0.0) (if (got[c] <= -120.0) 0.0 else 999.0)
+                        else abs(got[c] - SignalAnalysis.db(want))
+                        worst = maxOf(worst, err)
+                    }
+                }
+                results += Result("Balance", centre + if (worst > 0.01) ", worst ${f2(worst)} dB off" else "",
+                        worst <= 0.01, "1 kHz on both channels; centre and ±0.5 within 0.01 dB, ±1 silent on the far side")
+
+                // Moving the knob glides (20 ms) instead of jumping: from hard right back to centre,
+                // the left channel must start near silence and be at full level after 25 ms.
+                flat(dsp)
+                dsp.setBalance(1f)
+                dsp.resetState()
+                dsp.setBalance(0f)
+                val left = SignalGen.channel(process(dsp, input), CH, 0, 0, RATE / 20)
+                val startDb = SignalAnalysis.peakDb(left.copyOfRange(0, RATE / 1000)) - SignalAnalysis.db(amp)
+                val endDb = SignalAnalysis.peakDb(left.copyOfRange(RATE * 25 / 1000, RATE / 20)) - SignalAnalysis.db(amp)
+                results += Result("Balance change glides", "first 1 ms ${f1(startDb)} dB, after 25 ms ${f2(endDb)} dB",
+                        startDb < -20.0 && abs(endDb) <= 0.1, "hard right → centre; no jump, full level within 25 ms")
+                dsp.setBalance(0f)
             }
 
             // Dither: silence quantized with TPDF lands on the grid at half an LSB rms.

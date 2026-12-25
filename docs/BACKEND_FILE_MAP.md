@@ -85,3 +85,17 @@ and its position don't change. No long press, menu, button or swipe-to-add is in
 | Not drag sources | the playing queue (own reorder/swipe), home carousels (they scroll sideways) |
 | Tests | `music/src/test/.../utils/queuedrag/QueueDragGestureTest.kt`, `QueueDragWiringTest.kt` |
 
+## Balance fix (2026-12-25, code only: not built, not phone-tested)
+
+Balance at centre was −3.01 dB on both channels: the native setter used a constant-power
+law (cos/sin of (pan + 1)·π/4, i.e. 0.707 at centre), and `NativeDspAudioProcessor.pushAllParameters()`
+always pushes the balance, so every stereo track (not bit-perfect, not bypassed) played 3 dB
+quieter. Found in the audio-engine analysis (`D:\22\code\zmax\analysis\audio-engine-comparison`, roadmap R0/R1).
+
+| Part | Where |
+|---|---|
+| The law: centre = 1.0/1.0; far channel 1 − \|pan\|; near channel never raised | `core/.../dsp/BalanceLaw.kt` (+ `BalanceLawTest`, which also checks the native setter's source) |
+| Native: targets set from the UI thread as atomics; the audio thread glides to them over 20 ms (`applyBalanceGlide`, StageRamp step); skipped at centre; `resetState` snaps to the target | `engine/src/main/jni/dsp/dsp-engine.h` (`balanceTargetLeft/Right`), `dsp-engine.cpp` (`nativeDspSetBalance`, stage 4 of `processMain`) |
+| On-device checks "Balance" and "Balance change glides" | `engine/.../diagnostics/SignalTest.kt` |
+| Comments that said "constant-power" | `DspProcessor.kt`, `NativeDspAudioProcessor.kt`, `AudioProcessorManager.kt`, `VolumeKnob.kt` |
+

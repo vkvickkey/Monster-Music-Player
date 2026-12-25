@@ -797,3 +797,10 @@ Built and unit-tested only. Nothing here has been tried on a phone.
 - [ ] The playing queue's own drag-to-reorder and swipe-to-remove are unchanged.
 - [ ] Rotate or leave the screen right after a drop: no crash.
 
+## 57. Balance at centre (2026-12-25, code only)
+
+- [ ] Settings › Signal test: "Balance" passes (0.00 / 0.00 dB at centre) and "Balance change glides" passes; "DSP bit-exact (everything flat)" passes (it failed before this fix).
+- [ ] With the balance untouched, a stereo track is about 3 dB louder than before the fix (same volume step).
+- [ ] Turning the balance knob fully left/right silences the other side; moving it is smooth, no clicks.
+- [ ] Balance at centre after a DSP bypass toggle, a track change and an output change: still unity.
+

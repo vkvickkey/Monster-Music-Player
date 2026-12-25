@@ -144,7 +144,8 @@ class DspProcessor(
     }
 
     /**
-     * Applies a constant-power stereo pan.
+     * Sets the left/right balance ([com.madmax.player.core.dsp.BalanceLaw]): centre leaves both
+     * channels unchanged; moving away lowers only the far channel. Changes glide over 20 ms.
      *
      * @param pan Pan value in [-1.0, 1.0]. -1.0 = full left, 0.0 = center, +1.0 = full right.
      */
@@ -551,7 +552,7 @@ class DspProcessor(
     private external fun nativeDspSetStereoWidth(handle: Long, width: Float)
 
     /**
-     * Stores the pan value and recomputes the constant-power left and right gains.
+     * Stores the new balance target gains (BalanceLaw); the audio thread glides to them.
      *
      * @param handle Opaque pointer from [nativeDspCreate].
      * @param pan    Pan in [-1.0, 1.0].

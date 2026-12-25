@@ -530,7 +530,7 @@ static void applyStereoWidening(float *__restrict buf, int numFrames,
 }
 
 /**
- * Applies constant-power stereo pan gains to a stereo interleaved buffer using NEON.
+ * Applies fixed left/right balance gains to a stereo interleaved buffer using NEON.
  *
  * Each interleaved sample is multiplied by [leftGain] (even indices) or [rightGain]
  * (odd indices). A [float32x4_t] gain vector {L, R, L, R} covers two stereo frames
@@ -1008,6 +1008,25 @@ static inline float stageRampAdvance(float current, float target, float step) {
     if (current < target) return fminf(current + step, target);
     if (current > target) return fmaxf(current - step, target);
     return current;
+}
+
+/**
+ * Balance while its gains are changing: per frame, each gain moves toward its target by at
+ * most [step] (a 20 ms glide over the whole 0..1 range), so turning the knob does not click.
+ * [left]/[right] are updated to where the glide got to. Stereo interleaved only.
+ */
+static void applyBalanceGlide(float *__restrict buf, int numFrames, float &left, float &right,
+                              float targetLeft, float targetRight, float step) {
+    float l = left;
+    float r = right;
+    for (int i = 0; i < numFrames; ++i) {
+        l = stageRampAdvance(l, targetLeft, step);
+        r = stageRampAdvance(r, targetRight, step);
+        buf[2 * i] *= l;
+        buf[2 * i + 1] *= r;
+    }
+    left = l;
+    right = r;
 }
 
 /** Crossfeed is heard only while it is on and mono output is off. */
@@ -1967,9 +1986,11 @@ Java_com_madmax_player_engine_processors_DspProcessor_nativeDspCreate(
     ctx->directGain = 1.0f;
     ctx->crossGain = 0.0f;
 
-    /** Center pan (equal left/right). */
+    /** Centre balance: both channels unchanged. */
     ctx->leftGain = 1.0f;
     ctx->rightGain = 1.0f;
+    new (&ctx->balanceTargetLeft) std::atomic<float>(1.0f);
+    new (&ctx->balanceTargetRight) std::atomic<float>(1.0f);
 
     /** Saturation off. */
     ctx->satDrive = 0.0f;
@@ -2362,16 +2383,20 @@ Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetStereoWidth(
 }
 
 /**
- * Updates the left and right pan gains using the constant-power panning law.
+ * Sets the left/right balance (law shared with core BalanceLaw.kt):
+ *   pan 0      → left 1.0, right 1.0 (unchanged)
+ *   pan p > 0  → left 1 − p, right 1.0
+ *   pan p < 0  → left 1.0, right 1 + p
+ * Only the far channel is lowered; the near one is never raised. The audio thread glides to
+ * the new gains over 20 ms.
  *
- * Constant-power law: theta = (pan + 1) / 2 * pi/2
- *   leftGain  = cos(theta)
- *   rightGain = sin(theta)
+ * This replaced a constant-power law (cos/sin of (pan + 1)·π/4), which gave 0.707 (−3 dB) on
+ * both channels at centre, so all stereo playback was 3 dB quieter with the balance untouched.
  *
  * @param env    JNI environment pointer.
  * @param thiz   Calling Java/Kotlin object (unused).
  * @param handle Opaque pointer returned by [nativeDspCreate].
- * @param pan    Pan value in [-1.0, 1.0]. 0.0 = center (unity gain on both channels).
+ * @param pan    Pan value in [-1.0, 1.0]. 0.0 = centre (unity gain on both channels).
  */
 JNIEXPORT void JNICALL
 Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetBalance(
@@ -2382,9 +2407,8 @@ Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetBalance(
     if (!ctx) return;
 
     const float p = fmaxf(-1.f, fminf(1.f, static_cast<float>(pan)));
-    const double theta = ((p + 1.0) / 2.0) * (M_PI / 2.0);
-    ctx->leftGain = static_cast<float>(cos(theta));
-    ctx->rightGain = static_cast<float>(sin(theta));
+    ctx->balanceTargetLeft.store(p > 0.f ? 1.f - p : 1.f, std::memory_order_relaxed);
+    ctx->balanceTargetRight.store(p < 0.f ? 1.f + p : 1.f, std::memory_order_relaxed);
 }
 
 /**
@@ -2543,8 +2567,6 @@ static void processMain(DspContext *ctx, float *buf, int totalSamples) {
     const bool trebleFlat = ctx->trebleFlat;
     const float direct = ctx->directGain;
     const float cross = ctx->crossGain;
-    const float lGain = ctx->leftGain;
-    const float rGain = ctx->rightGain;
     const float satDrive = ctx->satDrive;
     const float satComp = ctx->satCompensation;
     const bool reverbActive = ctx->reverbEnabled;
@@ -2705,11 +2727,17 @@ static void processMain(DspContext *ctx, float *buf, int totalSamples) {
     }
 
     /**
-     * Stage 4: Constant-power pan / balance.
-     * Skipped when both gains are effectively unity.
+     * Stage 4: Balance. Glides when the knob has moved; skipped at centre (both gains 1).
      */
-    if (ch == 2 && (fabsf(lGain - 1.0f) > kPanEpsilon || fabsf(rGain - 1.0f) > kPanEpsilon)) {
-        applyBalance(buf, numFrames, lGain, rGain);
+    if (ch == 2) {
+        const float targetL = ctx->balanceTargetLeft.load(std::memory_order_relaxed);
+        const float targetR = ctx->balanceTargetRight.load(std::memory_order_relaxed);
+        if (ctx->leftGain != targetL || ctx->rightGain != targetR) {
+            applyBalanceGlide(buf, numFrames, ctx->leftGain, ctx->rightGain,
+                              targetL, targetR, stageRampStep(ctx));
+        } else if (fabsf(targetL - 1.0f) > kPanEpsilon || fabsf(targetR - 1.0f) > kPanEpsilon) {
+            applyBalance(buf, numFrames, targetL, targetR);
+        }
     }
 
     /**
@@ -2891,6 +2919,9 @@ Java_com_madmax_player_engine_processors_DspProcessor_nativeDspResetState(
     limiterReset(ctx);
     resetDitherHistory(ctx);
     ctx->eqRunning = ctx->bassRunning = ctx->trebleRunning = false;
+    // A fresh start takes the balance as set, without gliding to it.
+    ctx->leftGain = ctx->balanceTargetLeft.load(std::memory_order_relaxed);
+    ctx->rightGain = ctx->balanceTargetRight.load(std::memory_order_relaxed);
 }
 
 /**
