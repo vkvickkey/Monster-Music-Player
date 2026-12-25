@@ -30,6 +30,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.madmax.player.core.net.NetSettings
 import com.madmax.player.core.playback.PlayerTaps
 import com.madmax.player.engine.audio.SharedAudioMixer
+import com.madmax.player.engine.audio.TrackGain
 import com.madmax.player.engine.audio.VirtualAudioSink
 import com.madmax.player.engine.factories.AppExtractorsFactory
 import com.madmax.player.preferences.AudioPreferences
@@ -165,26 +166,42 @@ class CrossfadePlayerManager(
     var onActivePlayerChanged: ((Player) -> Unit)? = null
 
     /**
-     * Resolves the linear ReplayGain for an item (1.0 when it has none). Called on the main
-     * thread, so it must not block.
+     * Resolves the ReplayGain of an item, or returns null while it is still being looked up (the
+     * resolver then calls [refreshReplayGain] once it is known). Called on the main thread, so it
+     * must not block.
      */
-    var replayGainResolver: ((MediaItem?) -> Float)? = null
+    var replayGainResolver: ((MediaItem) -> TrackGain?)? = null
 
-    private fun resolveReplayGain(item: MediaItem?): Float = replayGainResolver?.invoke(item) ?: 1.0f
+    private fun resolveGain(item: MediaItem?): TrackGain? {
+        val resolver = replayGainResolver ?: return TrackGain.UNITY
+        return if (item == null) TrackGain.UNITY else resolver(item)
+    }
+
+    /** The item [p] will play after the current one (repeat and shuffle included), or null. */
+    private fun nextItemOf(p: Player): MediaItem? {
+        val index = p.nextMediaItemIndex
+        return if (index == C.INDEX_UNSET) null else p.getMediaItemAt(index)
+    }
 
     /**
-     * Re-evaluates the ReplayGain of the active track, and of a pre-rolled one. The outgoing
-     * slot of a running crossfade is deliberately left alone so it fades with its own gain.
+     * Gives [slot]'s sink the gains of [item] and of the track after it. Looking the next one up
+     * now means its gain is known long before its first sample is decoded.
+     */
+    private fun applyGains(slot: Slot, item: MediaItem? = slot.player.currentMediaItem,
+                           next: MediaItem? = nextItemOf(slot.player)) {
+        slot.sink.setTrackGains(resolveGain(item), if (next == null) TrackGain.UNITY else resolveGain(next))
+    }
+
+    /**
+     * Re-evaluates the ReplayGain of the active track and the next, and of a pre-rolled one. The
+     * outgoing slot of a running crossfade is deliberately left alone so it fades with its own
+     * gain (its queued samples carry their gain anyway).
      */
     fun refreshReplayGain() {
         if (released) return
-        val act = active
-        act.sink.replayGainLinear = resolveReplayGain(act.player.currentMediaItem)
+        applyGains(active)
         val st = state
-        if (st is State.Prerolling && st.prepared) {
-            val inn = idle
-            inn.sink.replayGainLinear = resolveReplayGain(inn.player.currentMediaItem)
-        }
+        if (st is State.Prerolling && st.prepared) applyGains(idle, next = null)
     }
     private val active: Slot get() = if (activeIsA) slotA else slotB
     private val idle: Slot get() = if (activeIsA) slotB else slotA
@@ -318,11 +335,26 @@ class CrossfadePlayerManager(
             // The queue was edited, so whatever was pre-rolled may no longer be the next item.
             val st = state
             if (isActive() && st is State.Prerolling && !st.manual) invalidatePreroll()
+            if (isActive()) applyGains(slot)
+        }
+
+        override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+            if (isActive()) applyGains(slot)
+        }
+
+        override fun onRepeatModeChanged(repeatMode: Int) {
+            if (isActive()) applyGains(slot)
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             if (!isActive()) return
-            slot.sink.replayGainLinear = resolveReplayGain(mediaItem)
+            // A transition the player made by itself: the decoder already moved on to this track
+            // (gapless), so the sink's gain cursor catches up. Seeks and queue changes flush it.
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
+                    reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) {
+                slot.sink.onPlayingTrackAdvanced()
+            }
+            applyGains(slot, mediaItem)
             if (!ignoringInternalSeek &&
                     (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED ||
                             reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK)) {
@@ -472,7 +504,8 @@ class CrossfadePlayerManager(
         copySettings(out, inn)
         inn.playWhenReady = false
         val targetItem = out.getMediaItemAt(st.targetIndex)
-        idle.sink.replayGainLinear = resolveReplayGain(targetItem)
+        // The pre-rolled player holds just this item, so there is no next track to look up yet.
+        applyGains(idle, targetItem, next = null)
         inn.setMediaItem(targetItem, 0L)
         inn.prepare()
         st.prepared = true
@@ -884,7 +917,7 @@ class CrossfadePlayerManager(
         } finally {
             ignoringInternalSeek = false
         }
-        active.sink.replayGainLinear = resolveReplayGain(incoming.getMediaItemAt(targetIndex))
+        applyGains(active, incoming.getMediaItemAt(targetIndex))
         sharedMixer.retargetIncoming(active.sink, manualCrossfadeMs())
         scheduleFadeTimeout(st.token, manualCrossfadeMs())
     }

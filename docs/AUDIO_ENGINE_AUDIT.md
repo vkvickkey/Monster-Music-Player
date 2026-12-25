@@ -33,6 +33,44 @@ dithers now (every route takes float; the Dither row is no longer listed as acti
 applied to a bit-perfect stream or DoP. The service's unused renderers factory still builds an old-style
 chain; no player uses it.
 
+## Batch C, ReplayGain timing and DVC (built and unit-tested 2026-12-25, not device-tested)
+
+ReplayGain:
+- Every decoded buffer carries its own track's gain from the moment it reaches the sink. The
+  manager hands each sink the gains of the playing track and the next one, and the sink counts
+  decoder stream changes (Media3's `setOutputStreamOffsetUs`) against player transitions, so a
+  gapless track's gain starts at its first sample, not when the player reports the transition.
+- The next track's gain is looked up when the current one starts. A first sample whose gain is
+  still being looked up waits up to 300 ms (backpressure to the decoder) instead of playing at
+  0 dB and jumping; after that it plays at unity and the real gain ramps in.
+- Gain changes ramp over 20 ms in the mixer, after the resampler. The first audio after a flush
+  starts at its gain with no ramp. DoP and bit-perfect output get no ReplayGain at all.
+- Clip guard: a boosted track whose tag has no peak (with peak protection on) has its gain
+  lowered, for the rest of the track, to the level at which its loudest block so far reaches
+  just under full scale. The peak is measured before the gain, so the cut is exact.
+- Audio Info shows 0 dB of ReplayGain while output is bit-perfect.
+
+DVC:
+- The system volume DVC replaces is saved per output (speaker, wired, Bluetooth, USB). Turning
+  DVC off gives the current output its volume back; any other output DVC had pinned gets its own
+  back the next time it is used without DVC. The old single saved value is moved to the current
+  output once.
+- The DVC step is remembered per output.
+- Turning DVC on, or moving to another output while it is on, sets the digital gain at once
+  (no smoothing) and raises the system volume 400 ms later, after audio at that gain has
+  passed the output buffer. Previously the system volume went to max first.
+- No-DVC headroom has an Auto choice: the level drops by exactly the largest boost of the active
+  EQ (graphic layout in use, or enabled parametric peaking/shelf bands) plus preamp and tone, up
+  to 12 dB. Smooth EQ uses the same boost figure. The headroom bypass is now stored per output.
+- Audio Info: "DVC, then USB volume" on the USB driver path (DVC was shown as off there while
+  it applied), and DVC counted as applied only when the gain really runs.
+
+Still open after Batch C: DVC, fades and USB software volume still apply in bit-perfect on routes
+other than an AudioTrack integer stream (Batch D). If the decoder gets more than one track ahead
+(tracks shorter than about a second) the extra track plays at unity until it is playing. The
+clip guard lets the one block that first crosses full scale ramp down over 5 ms (the output's
+peak guard catches it). Output categories are per type, not per device.
+
 ## Batch B, resampler (built and unit-tested 2026-12-25, not device-tested)
 
 - Audio Info names the engine that really runs (read from the running resampler), and says so when
@@ -118,7 +156,7 @@ Native DSP order: preamp → EQ (graphic or parametric) → bass shelf → trebl
 | **A (part 1, built 2026-12-25)** | Float from decoder to output on AAudio/Oboe/OpenSL ES. Speaker and Bluetooth fixed to the phone's own mixer rate, so MadMax resamples instead of Android. Oboe's own converter at High quality. | Part of 1 |
 | **A (part 2, built 2026-12-25)** | One float post-mix chain in MadMaxAudioSink for **every** route, AudioTrack included, which then always takes float: DVC/fades → DSP → compressor before the limiter → visualizer → speed (Sonic). Process each block once and keep it until the output accepts all of it. Remove the mixer's 16-bit soft clip. USB backpressure. | 1, 2, 3, 6 |
 | **B (built 2026-12-25)** | Resampler fallback reported truthfully. Distinct SoX quality steps plus a phase setting. Keep the filter tail on rate change. Flush at end of stream. Build coefficient tables off the audio thread. Offer only rates the device supports. Read back the real stream rate. | 7, 8 |
-| C | DVC per output, auto headroom, no jump on enable, restore every device's volume. ReplayGain known before the first sample, with a ramped gapless change. Clip guard without a peak tag. | 5 |
+| **C (built 2026-12-25)** | DVC per output, auto headroom, no jump on enable, restore every device's volume. ReplayGain known before the first sample, with a ramped gapless change. Clip guard without a peak tag. | 5 |
 | D | True bit-perfect: bypass DVC, fades, headroom and software volume, or refuse with a reason. USB rate verification, async feedback, release on pause, UAC2 rate ranges. | 4 |
 | E | Global DSP bypass, all-pass filter, Nyquist guard, limiter-on default with auto headroom, atomic coefficient updates. | 9 |
 | F | Dither on every route at the real output depth (16/24/32), with no double dither. Optional Float64 processing mode. | 7, 9 |

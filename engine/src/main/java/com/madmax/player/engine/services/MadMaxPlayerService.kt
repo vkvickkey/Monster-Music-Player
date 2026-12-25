@@ -54,6 +54,7 @@ import com.madmax.player.engine.R
 import com.madmax.player.engine.audio.MadMaxAudioSink
 import com.madmax.player.engine.audio.ReplayGainCalculator
 import com.madmax.player.engine.audio.SharedAudioMixer
+import com.madmax.player.engine.audio.TrackGain
 import com.madmax.player.engine.dsd.DopRoute
 import com.madmax.player.engine.managers.AudioPipelineManager
 import com.madmax.player.engine.managers.setAudioSource
@@ -84,7 +85,6 @@ import com.madmax.player.core.audioinfo.DspScore
 import com.madmax.player.core.audioinfo.OutputFlags
 import com.madmax.player.shared.models.GraphicEqLayout
 import kotlin.math.abs
-import com.madmax.player.core.dsp.EqHeadroom
 import com.madmax.player.engine.audio.NativeResampler
 import com.madmax.player.engine.effects.SessionAnnouncer
 import com.madmax.player.engine.effects.SystemEffectsBridge
@@ -246,8 +246,8 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    /** ReplayGain in dB per media id for the current mode; cleared whenever the RG preferences change. */
-    private val replayGainDbCache = ConcurrentHashMap<String, Float>()
+    /** ReplayGain per media id for the current mode; cleared whenever the RG preferences change. */
+    private val replayGainCache = ConcurrentHashMap<String, ReplayGainCalculator.Result>()
     private val replayGainLookups: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     @Volatile
@@ -563,7 +563,7 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
         playerManager.onActivePlayerChanged = { newPlayer ->
             mediaSession?.player = newPlayer
         }
-        playerManager.replayGainResolver = ::resolveReplayGainLinear
+        playerManager.replayGainResolver = ::resolveTrackGain
 
         // Set initial silence state based on preferences
         setSilenceState()
@@ -901,7 +901,7 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
         playerManager.onActivePlayerChanged = { newPlayer ->
             mediaSession?.player = newPlayer
         }
-        playerManager.replayGainResolver = ::resolveReplayGainLinear
+        playerManager.replayGainResolver = ::resolveTrackGain
 
         setSilenceState()
         configureGaplessPlayback()
@@ -962,7 +962,7 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
      * (falling back to the other one), plus the RG preamp, or the untagged default when no tag
      * can be parsed, then limited by peak protection. See [ReplayGainCalculator].
      */
-    private fun computeReplayGainDb(audio: Audio?, mode: String): Float {
+    private fun computeReplayGain(audio: Audio?, mode: String): ReplayGainCalculator.Result {
         val tags = if (audio == null) {
             ReplayGainCalculator.Tags()
         } else {
@@ -979,44 +979,61 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 peakProtection = EqualizerPreferences.isReplayGainPeakProtectionEnabled())
         val result = ReplayGainCalculator.compute(tags, settings)
         if (result.peakLimited) Log.d(TAG, "Auto-RG limited by peak protection to ${result.gainDb}dB")
-        return result.gainDb
+        return result
     }
 
+    /** What the mixer applies for [result]: its gain, and the clip guard when a boost has no peak tag to cap it. */
+    private fun trackGainOf(result: ReplayGainCalculator.Result): TrackGain = TrackGain(
+            linear = replayGainDbToLinear(result.gainDb),
+            clipGuard = result.gainDb > 0f && !result.peakKnown &&
+                    EqualizerPreferences.isReplayGainPeakProtectionEnabled())
+
     /**
-     * Linear ReplayGain for [item], called on the main thread by the player manager. Returns 1.0
-     * when auto-RG is off or the gain is not known yet; in the latter case the tag is looked up
-     * in the background and the manager is asked to re-apply the gain once it is cached.
+     * ReplayGain for [item], called on the main thread by the player manager. Unity when auto-RG
+     * is off or the item isn't in the library. Null when the gain isn't known yet: the tag is then
+     * looked up in the background and the manager re-applies the gains once it is cached; until
+     * then the track's first sample waits (see [VirtualAudioSink.MAX_GAIN_WAIT_MS]).
      */
-    private fun resolveReplayGainLinear(item: MediaItem?): Float {
-        val mediaId = item?.mediaId ?: return 1.0f
-        if (!EqualizerPreferences.isAutoReplayGainEnabled()) return 1.0f
+    private fun resolveTrackGain(item: MediaItem): TrackGain? {
+        val mediaId = item.mediaId
+        if (!EqualizerPreferences.isAutoReplayGainEnabled()) return TrackGain.UNITY
 
-        val cachedDb = replayGainDbCache[mediaId]
-        if (cachedDb != null) return replayGainDbToLinear(cachedDb)
+        replayGainCache[mediaId]?.let { return trackGainOf(it) }
 
-        val audioId = mediaId.toLongOrNull() ?: return 1.0f
-        if (!replayGainLookups.add(mediaId)) return 1.0f
+        val audioId = mediaId.toLongOrNull() ?: return TrackGain.UNITY
+        if (!replayGainLookups.add(mediaId)) return null
 
         val generation = replayGainGeneration
         val mode = EqualizerPreferences.getReplayGainMode()
         serviceScope.launch(Dispatchers.IO) {
             try {
                 val audio = audioRepository.getAudioById(audioId)
-                val db = computeReplayGainDb(audio, mode)
+                val result = computeReplayGain(audio, mode)
                 if (generation != replayGainGeneration) return@launch
-                if (replayGainDbCache.size >= REPLAY_GAIN_CACHE_LIMIT) replayGainDbCache.clear()
-                replayGainDbCache[mediaId] = db
-                if (db != 0f) Log.d(TAG, "Auto-RG resolved: ${db}dB for track: ${audio?.title}")
+                if (replayGainCache.size >= REPLAY_GAIN_CACHE_LIMIT) replayGainCache.clear()
+                replayGainCache[mediaId] = result
+                if (result.gainDb != 0f) Log.d(TAG, "Auto-RG resolved: ${result.gainDb}dB for track: ${audio?.title}")
                 mainHandler.post {
                     if (generation == replayGainGeneration && ::playerManager.isInitialized) {
                         playerManager.refreshReplayGain()
+                    }
+                }
+            } catch (e: Exception) {
+                // A failed lookup plays at unity rather than leaving the track waiting.
+                Log.w(TAG, "ReplayGain lookup failed for $mediaId", e)
+                if (generation == replayGainGeneration) {
+                    replayGainCache[mediaId] = ReplayGainCalculator.Result(0f, "untagged", false)
+                    mainHandler.post {
+                        if (generation == replayGainGeneration && ::playerManager.isInitialized) {
+                            playerManager.refreshReplayGain()
+                        }
                     }
                 }
             } finally {
                 replayGainLookups.remove(mediaId)
             }
         }
-        return 1.0f
+        return null
     }
 
     private fun replayGainDbToLinear(db: Float): Float = 10f.pow(db.coerceIn(-30f, 30f) / 20f)
@@ -1024,7 +1041,7 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
     /** Drops cached gains and re-applies ReplayGain to what is playing, after a mode change. */
     private fun onReplayGainPreferenceChanged() {
         replayGainGeneration++
-        replayGainDbCache.clear()
+        replayGainCache.clear()
         replayGainLookups.clear()
         if (::playerManager.isInitialized) playerManager.refreshReplayGain()
     }
@@ -2115,8 +2132,9 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
         val audioId = mediaId?.toLongOrNull()
         val audio = audioId?.let { id -> cachedSongList.find { it.id == id } }
 
-        val appliedRgDb = mediaId?.let { replayGainDbCache[it] } ?: 0f
         val bitPerfectNow = playerManager.sharedMixer.outputPolicy?.isBitPerfect == true
+        // Bit-perfect output skips ReplayGain, so none is applied then.
+        val appliedRgDb = if (bitPerfectNow) 0f else mediaId?.let { replayGainCache[it]?.gainDb } ?: 0f
         val fidelity = FidelityScore.evaluate(FidelityScore.Input(
                 sourceFormat = trackFormat,
                 sourceLossless = trackFormat.uppercase() in LOSSLESS_FORMATS,
@@ -2158,12 +2176,14 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
         val trebleDb = EqualizerPreferences.getTrebleDb()
         val preampDb = EqualizerPreferences.getPreampDb()
         val limiterOn = AudioPreferences.isOutputLimiterEnabled() && !bitPerfectNow
-        val dvcActive = PlaybackPreferences.isDvcEnabled() && !isDirectUsbPath && !bitPerfectNow
-                && !(bluetoothOut && !PlaybackPreferences.isDvcBluetoothEnabled())
         // Only the AudioTrack output carries MadMax's effects session; AAudio, Oboe and the USB
         // driver bypass it, so system effects can't reach them.
         val audioTrackRoute = !isDirectUsbPath && !MadMaxAudioSink.isAAudioStreamActive
                 && !MadMaxAudioSink.isOboeStreamActive
+        // A bit-perfect integer stream on AudioTrack passes the post-mix chain untouched, so no
+        // DVC gain reaches it; every other route (the USB driver included) runs DVC.
+        val untouchedOutput = bitPerfectNow && audioTrackRoute && !playerManager.sharedMixer.floatOutput
+        val dvcActive = PlaybackVolumeManager.isDvcActive && !untouchedOutput
         val systemFx = AudioPreferences.isSystemEffectsAllowed() && audioTrackRoute && !bitPerfectNow
         // Android's reported mixer rate only describes AudioTrack on the speaker or wired output.
         val mixerRateUnknown = !audioTrackRoute || bitPerfectNow || bluetoothOut
@@ -2263,6 +2283,7 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 volumeControlLabel = AudioInfoLabels.volumeControl(
                         dvc = PlaybackPreferences.isDvcEnabled(), bluetooth = bluetoothOut,
                         dvcOnBluetooth = PlaybackPreferences.isDvcBluetoothEnabled(), usbDirect = isDirectUsbPath,
+                        untouched = untouchedOutput,
                         // The phone's media volume steps (what the volume keys move through).
                         levels = runCatching {
                             (getSystemService(AUDIO_SERVICE) as AudioManager).getStreamMaxVolume(AudioManager.STREAM_MUSIC)
@@ -2276,10 +2297,9 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                         floatOutput = playerManager.sharedMixer.floatOutput || isDirectUsbPath,
                         eqActive = eqOn,
                         dvcActive = dvcActive,
-                        // Same rule the DSP uses: headroom only applies with the EQ on and no DVC.
-                        headroomGain = EqHeadroom.noDvcHeadroomLinear(dvcActive, eqOn,
-                                PlaybackPreferences.isNoDvcHeadroomBypass(),
-                                PlaybackPreferences.getNoDvcHeadroomDb()) < 1.0,
+                        // The gain the volume stage really uses (fixed or automatic, per output).
+                        headroomGain = !PlaybackVolumeManager.isDvcActive && !untouchedOutput &&
+                                PlaybackVolumeManager.noDvcHeadroomLinear() < 1.0,
                         exclusive = isDirectUsbPath,
                         dop = isDirectUsbPath && DopRoute.isWanted(),
                         dsdRemaster = DopRoute.remasterStatus.isNotBlank(),

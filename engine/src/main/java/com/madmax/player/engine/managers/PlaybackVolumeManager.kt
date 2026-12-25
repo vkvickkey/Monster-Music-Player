@@ -12,6 +12,8 @@ import androidx.media3.common.util.UnstableApi
 import com.madmax.player.core.dsp.EqHeadroom
 import com.madmax.player.core.playback.SleepFade
 import com.madmax.player.engine.processors.VolumeFadeProcessor
+import com.madmax.player.engine.services.detectActiveOutputDevice
+import com.madmax.player.shared.models.ParsedBand
 import com.madmax.player.preferences.EqualizerPreferences
 import com.madmax.player.preferences.OutputProfilePreferences
 import com.madmax.player.preferences.PlaybackPreferences
@@ -23,9 +25,13 @@ import kotlin.math.roundToInt
  * Owns the global [VolumeFadeProcessor] and drives it for Direct Volume Control (DVC),
  * play/pause/seek fades and manual ducking.
  *
- * DVC: while active, the system STREAM_MUSIC volume is pinned to its maximum (the previous index
- * is saved and restored when DVC turns off) and the app volume (0..100 steps, -60 dB .. +boost dB)
- * is applied as digital gain. The media session reports itself as a remote playback device with a
+ * DVC: while active, the system STREAM_MUSIC volume is pinned to its maximum and the app volume
+ * (0..100 steps, -60 dB .. +boost dB) is applied as digital gain. Android keeps one system volume
+ * per output, so the index DVC replaced is saved per output and each output gets its own back
+ * (the one in use at once, any other the next time it is used without DVC). The DVC step is also
+ * remembered per output. Switching DVC on, or moving to another output, sets the digital gain
+ * first, without smoothing, and raises the system volume only [PIN_DELAY_MS] later, once audio
+ * at that gain has reached the output, so nothing plays loud in between. The media session reports itself as a remote playback device with a
  * 0..100 volume range (see `CrossfadePlayerManager.SessionPlayer`), so the hardware volume keys
  * and the system volume panel drive [setVolumeStep] / [adjustVolumeStep] even in the background.
  *
@@ -53,6 +59,9 @@ object PlaybackVolumeManager {
 
     /** Extra wait after the nominal fade length in case the processor never reports back. */
     private const val PAUSE_SAFETY_MS = 1000L
+
+    /** Time for audio at a new DVC gain to pass the output buffer before the system volume goes up. */
+    private const val PIN_DELAY_MS = 400L
 
     /** Remote device info reported to the media session while DVC is active. */
     val dvcDeviceInfo: DeviceInfo = DeviceInfo.Builder(DeviceInfo.PLAYBACK_TYPE_REMOTE)
@@ -95,6 +104,8 @@ object PlaybackVolumeManager {
         onPaused()
     }
 
+    private val pinRunnable: Runnable = Runnable { pinSystemVolume() }
+
     private val safetyRunnable: Runnable = Runnable {
         if (pendingAction != null) {
             Log.w(TAG, "Fade-out did not report completion, running the pending action anyway")
@@ -110,15 +121,26 @@ object PlaybackVolumeManager {
         audioManager = context.applicationContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         processor.onFadeFinished = { id -> mainHandler.post { onFadeFinished(id) } }
         processor.setDuckGain(1.0)
+        outputCategory = OutputProfileManager.categoryOf(context.detectActiveOutputDevice())
+        PlaybackPreferences.currentOutputCategory = outputCategory
+        // Older versions kept one saved index for every output; it belongs to this one at best.
+        val legacy = PlaybackPreferences.getDvcSavedSystemVolume()
+        if (legacy >= 0) {
+            if (PlaybackPreferences.getDvcSavedSystemVolumeFor(outputCategory) < 0) {
+                PlaybackPreferences.setDvcSavedSystemVolumeFor(outputCategory, legacy)
+            }
+            PlaybackPreferences.setDvcSavedSystemVolume(-1)
+        }
         refreshDvc(seedFromSystem = false)
     }
 
     /** Restores the system volume if DVC had pinned it and drops every pending action. */
     fun detach() {
         cancelPendingFadeOut()
+        mainHandler.removeCallbacks(pinRunnable)
         if (isDvcActive) {
             isDvcActive = false
-            restoreSystemVolume()
+            restoreSystemVolume(outputCategory)
         }
         processor.setVolumeGain(1.0)
         processor.setDuckGain(1.0)
@@ -129,8 +151,16 @@ object PlaybackVolumeManager {
     }
 
     fun onOutputDeviceChanged(device: AudioDeviceInfo?) {
-        outputCategory = OutputProfileManager.categoryOf(device)
-        refreshDvc(seedFromSystem = false)
+        val category = OutputProfileManager.categoryOf(device)
+        val changed = category != outputCategory
+        outputCategory = category
+        PlaybackPreferences.currentOutputCategory = category
+        if (changed) {
+            // Each output keeps its own DVC step, as Android keeps its own system volume.
+            val remembered = PlaybackPreferences.getDvcVolumeFor(category)
+            if (remembered >= 0) PlaybackPreferences.setDvcVolume(remembered)
+        }
+        refreshDvc(seedFromSystem = false, outputChanged = changed)
     }
 
     /** Forwarded from the service's preference listener for every [PlaybackPreferences.isDvcKey]. */
@@ -145,8 +175,9 @@ object PlaybackVolumeManager {
             }
             PlaybackPreferences.DVC_SMOOTH_EQ,
             PlaybackPreferences.NO_DVC_HEADROOM_DB,
-            PlaybackPreferences.NO_DVC_HEADROOM_BYPASS -> applyVolumeGain()
-            else -> if (isEqGainKey(key)) applyVolumeGain()
+            PlaybackPreferences.NO_DVC_HEADROOM_AUTO -> applyVolumeGain()
+            else -> if (isEqGainKey(key) ||
+                    key?.startsWith(PlaybackPreferences.NO_DVC_HEADROOM_BYPASS) == true) applyVolumeGain()
         }
     }
 
@@ -162,6 +193,7 @@ object PlaybackVolumeManager {
         val clamped = step.coerceIn(0, 100)
         if (clamped > 0) preMuteStep = clamped
         PlaybackPreferences.setDvcVolume(clamped)
+        PlaybackPreferences.setDvcVolumeFor(outputCategory, clamped)
         applyVolumeGain(clamped)
         mainHandler.post { notifyStateChanged() }
     }
@@ -195,61 +227,101 @@ object PlaybackVolumeManager {
         return true
     }
 
-    private fun refreshDvc(seedFromSystem: Boolean) {
+    private fun refreshDvc(seedFromSystem: Boolean, outputChanged: Boolean = false) {
         val shouldBeActive = shouldDvcBeActive()
         val am = audioManager
 
         if (shouldBeActive) {
-            if (am != null) {
+            val turningOn = !isDvcActive
+            if (am != null && (turningOn || outputChanged)) {
                 val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-                if (!isDvcActive) {
-                    val current = am.getStreamVolume(AudioManager.STREAM_MUSIC)
-                    if (PlaybackPreferences.getDvcSavedSystemVolume() < 0) {
-                        PlaybackPreferences.setDvcSavedSystemVolume(current)
-                    }
-                    if (seedFromSystem && max > 0) {
-                        // Start roughly where the user was, instead of blasting at the old DVC level.
-                        PlaybackPreferences.setDvcVolume((current * 100f / max).roundToInt())
-                    }
+                val current = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+                // Remember this output's own volume before DVC takes it over.
+                if (PlaybackPreferences.getDvcSavedSystemVolumeFor(outputCategory) < 0) {
+                    PlaybackPreferences.setDvcSavedSystemVolumeFor(outputCategory, current)
                 }
-                // Also re-pins after an output change, since Android keeps one index per device.
-                setStreamVolumeSafely(am, max)
+                if (turningOn && seedFromSystem && max > 0) {
+                    // Start roughly where the user was, instead of blasting at the old DVC level.
+                    val step = (current * 100f / max).roundToInt()
+                    PlaybackPreferences.setDvcVolume(step)
+                    PlaybackPreferences.setDvcVolumeFor(outputCategory, step)
+                }
             }
             isDvcActive = true
-        } else if (isDvcActive) {
+            mainHandler.removeCallbacks(pinRunnable)
+            if (turningOn || outputChanged) {
+                // Gain first, at once; the system volume follows once that gain is audible.
+                applyVolumeGain(snap = true)
+                mainHandler.postDelayed(pinRunnable, PIN_DELAY_MS)
+            } else {
+                applyVolumeGain()
+                pinSystemVolume()
+            }
+        } else {
+            mainHandler.removeCallbacks(pinRunnable)
             isDvcActive = false
-            restoreSystemVolume()
+            // Gives this output back the volume DVC replaced, if DVC ever pinned it. Outputs not
+            // in use keep theirs saved until they are used again.
+            restoreSystemVolume(outputCategory)
+            applyVolumeGain()
         }
-
-        applyVolumeGain()
         notifyStateChanged()
     }
 
-    private fun applyVolumeGain(step: Int = getVolumeStep()) {
-        if (!isDvcActive) {
-            processor.setVolumeGain(
-                EqHeadroom.noDvcHeadroomLinear(
-                    dvcActive = false,
-                    eqEnabled = EqualizerPreferences.isEqEnabled(),
-                    bypass = PlaybackPreferences.isNoDvcHeadroomBypass(),
-                    headroomDb = PlaybackPreferences.getNoDvcHeadroomDb()
-                )
-            )
-            return
+    /** Raises the system volume to its maximum while DVC drives the level. */
+    private fun pinSystemVolume() {
+        if (!isDvcActive) return
+        val am = audioManager ?: return
+        setStreamVolumeSafely(am, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC))
+    }
+
+    /**
+     * The largest boost the active EQ adds, in dB: the graphic layout in use, or the enabled
+     * parametric bands that can boost (peaking and shelves), plus preamp and tone.
+     */
+    fun eqBoostDb(): Double {
+        val gains = if (EqualizerPreferences.isParametricEqMode()) {
+            val raw = EqualizerPreferences.getPeqBandsRaw()
+            val bands = if (raw == null) emptyList() else EqualizerManager.bandsForEngine(EqualizerManager.parsePeqBands(raw))
+            FloatArray(bands.size) { i ->
+                when (bands[i].type) {
+                    ParsedBand.TYPE_PEAKING, ParsedBand.TYPE_LOW_SHELF, ParsedBand.TYPE_HIGH_SHELF -> bands[i].gain
+                    else -> 0f
+                }
+            }
+        } else {
+            EqualizerPreferences.getActiveGraphicBandGains()
         }
+        return EqHeadroom.maxBoostDb(
+                EqualizerPreferences.isEqEnabled(),
+                EqualizerPreferences.getPreampDb(),
+                gains,
+                EqualizerPreferences.getBassDb(),
+                EqualizerPreferences.getTrebleDb())
+    }
+
+    /** The no-DVC headroom gain for the output in use, fixed or automatic. */
+    fun noDvcHeadroomLinear(): Double = EqHeadroom.noDvcHeadroomLinear(
+            dvcActive = false,
+            eqEnabled = EqualizerPreferences.isEqEnabled(),
+            bypass = PlaybackPreferences.isNoDvcHeadroomBypass(),
+            headroomDb = PlaybackPreferences.getNoDvcHeadroomDb(),
+            auto = PlaybackPreferences.isNoDvcHeadroomAuto(),
+            boostDb = if (PlaybackPreferences.isNoDvcHeadroomAuto()) eqBoostDb() else 0.0)
+
+    private fun applyVolumeGain(step: Int = getVolumeStep(), snap: Boolean = false) {
+        val gain = if (!isDvcActive) noDvcHeadroomLinear() else dvcGain(step)
+        if (snap) processor.snapVolumeGain(gain) else processor.setVolumeGain(gain)
+    }
+
+    private fun dvcGain(step: Int): Double {
         var gain = stepToLinear(step)
         if (gain > 0.0 && PlaybackPreferences.isDvcSmoothEq()) {
             // Smooth EQ At High Volume: give EQ boosts their headroom back near the top.
-            val boostDb = EqHeadroom.maxBoostDb(
-                    EqualizerPreferences.isEqEnabled(),
-                    EqualizerPreferences.getPreampDb(),
-                    EqualizerPreferences.getAllBandGains(),
-                    EqualizerPreferences.getBassDb(),
-                    EqualizerPreferences.getTrebleDb())
-            val reduction = EqHeadroom.reductionDb(20.0 * log10(gain), boostDb)
+            val reduction = EqHeadroom.reductionDb(20.0 * log10(gain), eqBoostDb())
             if (reduction > 0.0) gain *= 10.0.pow(-reduction / 20.0)
         }
-        processor.setVolumeGain(gain)
+        return gain
     }
 
     /** EQ settings that change how much the EQ can boost (see [applyVolumeGain]). */
@@ -257,16 +329,19 @@ object PlaybackVolumeManager {
         if (key == null) return false
         return key == EqualizerPreferences.EQ_ENABLED || key == EqualizerPreferences.PREAMP_DB ||
                 key == EqualizerPreferences.BASS_DB || key == EqualizerPreferences.TREBLE_DB ||
+                key == EqualizerPreferences.EQ_MODE || key == EqualizerPreferences.PEQ_BANDS_RAW ||
+                key == EqualizerPreferences.GRAPHIC_BAND_COUNT ||
+                key.startsWith(EqualizerPreferences.GRAPHIC_GAINS_KEY_PREFIX) ||
                 key.startsWith(EqualizerPreferences.EQ_BAND_KEY_PREFIX)
     }
 
-    private fun restoreSystemVolume() {
-        val saved = PlaybackPreferences.getDvcSavedSystemVolume()
-        val am = audioManager
-        if (saved >= 0 && am != null) {
-            setStreamVolumeSafely(am, saved)
-        }
-        PlaybackPreferences.setDvcSavedSystemVolume(-1)
+    /** Puts back [category]'s system volume if DVC saved it; it then counts as given back. */
+    private fun restoreSystemVolume(category: String) {
+        val saved = PlaybackPreferences.getDvcSavedSystemVolumeFor(category)
+        val am = audioManager ?: return
+        if (saved < 0) return
+        setStreamVolumeSafely(am, saved)
+        PlaybackPreferences.setDvcSavedSystemVolumeFor(category, -1)
     }
 
     private fun setStreamVolumeSafely(am: AudioManager, index: Int) {

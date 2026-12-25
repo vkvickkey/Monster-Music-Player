@@ -46,7 +46,9 @@ object ReplayGainCalculator {
             /** Where the gain came from: "track", "album", "untagged" or "off". */
             val source: String,
             /** True when peak protection reduced the gain. */
-            val peakLimited: Boolean
+            val peakLimited: Boolean,
+            /** The chosen tag came with a usable peak, so peak protection could check it. */
+            val peakKnown: Boolean = false
     ) {
         val linear: Float get() = dbToLinear(gainDb)
     }
@@ -88,7 +90,7 @@ object ReplayGainCalculator {
                 limited = true
             }
         }
-        return Result(db, source, limited)
+        return Result(db, source, limited, peakKnown = peak != null && peak > 0f)
     }
 
     /**

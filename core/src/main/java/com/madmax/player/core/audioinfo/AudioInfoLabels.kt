@@ -76,14 +76,17 @@ object AudioInfoLabels {
 
     /**
      * Who controls the volume, plus the phone's volume steps when known ([levels] > 0):
-     * `No DVC, Volume levels (15)`. The USB DAC path uses the DAC's own volume.
+     * `No DVC, Volume levels (15)`. [dvc] is the setting; [untouched] means the audio passes
+     * without any gain right now (bit-perfect integer output or DoP), so DVC isn't applied. On
+     * the USB driver path DVC still applies, followed by the USB volume.
      */
     fun volumeControl(dvc: Boolean, bluetooth: Boolean, dvcOnBluetooth: Boolean, usbDirect: Boolean,
-                      levels: Int = 0): String {
+                      levels: Int = 0, untouched: Boolean = false): String {
         val who = when {
-            usbDirect -> return "USB DAC volume"
-            !dvc -> "No DVC"
+            !dvc -> if (usbDirect) return "USB DAC volume" else "No DVC"
             bluetooth && !dvcOnBluetooth -> "No DVC (Bluetooth absolute volume)"
+            untouched -> return if (usbDirect) "USB DAC volume (DVC skipped: untouched output)" else "No DVC (untouched output)"
+            usbDirect -> return "DVC, then USB volume"
             else -> "DVC"
         }
         return if (levels > 0) "$who, Volume levels ($levels)" else who

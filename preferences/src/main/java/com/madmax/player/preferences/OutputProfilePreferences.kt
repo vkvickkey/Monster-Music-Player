@@ -146,7 +146,7 @@ object OutputProfilePreferences {
         json.put(JSON_DVC_BOOST, PlaybackPreferences.getDvcMaxBoostDb().toDouble())
         json.put(JSON_DVC_SMOOTH_EQ, PlaybackPreferences.isDvcSmoothEq())
         json.put(JSON_NO_DVC_HEADROOM_DB, PlaybackPreferences.getNoDvcHeadroomDb().toDouble())
-        json.put(JSON_NO_DVC_HEADROOM_BYPASS, PlaybackPreferences.isNoDvcHeadroomBypass())
+        json.put(JSON_NO_DVC_HEADROOM_BYPASS, PlaybackPreferences.isNoDvcHeadroomBypassFor(category))
         json.put(JSON_PAUSE_ON_DUCK, PlaybackPreferences.isPauseOnDuckEnabled())
         json.put(JSON_VIZ_DELAY_MS, VisualizerPreferences.getLatencyOffsetMs())
         setProfile(category, json.toString())
@@ -263,7 +263,7 @@ object OutputProfilePreferences {
                          json.optDouble(JSON_NO_DVC_HEADROOM_DB, 0.0).toFloat().coerceIn(-12f, 0f))
             }
             if (json.has(JSON_NO_DVC_HEADROOM_BYPASS)) {
-                putBoolean(PlaybackPreferences.NO_DVC_HEADROOM_BYPASS,
+                putBoolean(PlaybackPreferences.noDvcHeadroomBypassKey(category),
                            json.optBoolean(JSON_NO_DVC_HEADROOM_BYPASS, false))
             }
             if (json.has(JSON_PAUSE_ON_DUCK)) {

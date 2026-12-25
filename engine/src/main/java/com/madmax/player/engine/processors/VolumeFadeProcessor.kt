@@ -61,6 +61,10 @@ class VolumeFadeProcessor : BaseAudioProcessor() {
     @Volatile
     private var targetDuck = 1.0
 
+    /** Set with [snapVolumeGain]: the next block jumps to [targetVolume] instead of smoothing. */
+    @Volatile
+    private var snapVolume = false
+
     private val pendingFade = AtomicReference<FadeRequest?>(null)
     private val fadeIds = AtomicInteger(0)
 
@@ -98,6 +102,15 @@ class VolumeFadeProcessor : BaseAudioProcessor() {
     /** Sets the DVC gain (linear, 0 = mute). Smoothed on the audio thread. */
     fun setVolumeGain(linear: Double) {
         targetVolume = linear.coerceIn(0.0, MAX_LINEAR_GAIN)
+    }
+
+    /**
+     * Sets the DVC gain without smoothing: the next block already plays at it. Used before the
+     * system volume is raised, so the louder system volume never meets the old, higher gain.
+     */
+    fun snapVolumeGain(linear: Double) {
+        targetVolume = linear.coerceIn(0.0, MAX_LINEAR_GAIN)
+        snapVolume = true
     }
 
     /** Sets the ducking gain (linear, 1 = not ducked). Smoothed on the audio thread. */
@@ -216,6 +229,10 @@ class VolumeFadeProcessor : BaseAudioProcessor() {
     }
 
     private fun pickUpPendingFade() {
+        if (snapVolume) {
+            snapVolume = false
+            currentVolume = targetVolume
+        }
         val req = pendingFade.getAndSet(null) ?: return
         fadeId = req.id
         fadeStart = if (req.startGain.isNaN()) fadeGain else req.startGain.coerceIn(0.0, 1.0)

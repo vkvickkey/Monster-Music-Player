@@ -100,9 +100,15 @@ internal fun BasePreferenceFragment.dvcRows(): List<Preference> = listOf(
                 PlaybackPreferences::getDvcKeyStep, PlaybackPreferences::setDvcKeyStep),
         choicePopup(R.string.no_dvc_headroom_gain, R.string.no_dvc_headroom_gain_summary,
                 PlaybackPreferences.NO_DVC_HEADROOM_CHOICES_X10,
-                { if (it == 0) getString(R.string.off) else getString(R.string.no_dvc_headroom_value, it / 10f) },
-                { (PlaybackPreferences.getNoDvcHeadroomDb() * 10f).toInt() },
-                { PlaybackPreferences.setNoDvcHeadroomDb(it / 10f) }),
+                {
+                    when (it) {
+                        0 -> getString(R.string.off)
+                        PlaybackPreferences.NO_DVC_HEADROOM_AUTO_X10 -> getString(R.string.no_dvc_headroom_auto)
+                        else -> getString(R.string.no_dvc_headroom_value, it / 10f)
+                    }
+                },
+                PlaybackPreferences::getNoDvcHeadroomChoiceX10,
+                PlaybackPreferences::setNoDvcHeadroomChoiceX10),
         switchRow(R.string.no_headroom_gain, R.string.no_headroom_gain_summary,
                 PlaybackPreferences::isNoDvcHeadroomBypass, PlaybackPreferences::setNoDvcHeadroomBypass),
         Preference(

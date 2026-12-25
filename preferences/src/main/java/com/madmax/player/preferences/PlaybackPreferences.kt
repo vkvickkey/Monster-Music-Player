@@ -171,6 +171,32 @@ object PlaybackPreferences {
         return SharedPreferences.getSharedPreferences().getInt(DVC_SAVED_SYSTEM_VOLUME, -1)
     }
 
+    /**
+     * Output the engine plays to right now (an [OutputProfilePreferences] category), kept in
+     * memory so the per-output settings below read and write that output's value. Set by the
+     * engine on every output change.
+     */
+    @Volatile
+    var currentOutputCategory: String = OutputProfilePreferences.CATEGORY_SPEAKER
+
+    /** System STREAM_MUSIC index DVC replaced on [category], or -1. Android keeps one per output. */
+    fun getDvcSavedSystemVolumeFor(category: String): Int =
+        SharedPreferences.getSharedPreferences().getInt("${DVC_SAVED_SYSTEM_VOLUME}_$category", -1)
+
+    fun setDvcSavedSystemVolumeFor(category: String, index: Int) {
+        SharedPreferences.getSharedPreferences().edit { putInt("${DVC_SAVED_SYSTEM_VOLUME}_$category", index) }
+    }
+
+    /** The DVC step last used on [category], or -1 when it was never used there. */
+    fun getDvcVolumeFor(category: String): Int {
+        val v = SharedPreferences.getSharedPreferences().getInt("${DVC_VOLUME}_$category", -1)
+        return if (v < 0) -1 else v.coerceIn(0, 100)
+    }
+
+    fun setDvcVolumeFor(category: String, step: Int) {
+        SharedPreferences.getSharedPreferences().edit { putInt("${DVC_VOLUME}_$category", step.coerceIn(0, 100)) }
+    }
+
     // --------------------------------------------------------------------------------------------- //
 
     fun setFadeInDuration(ms: Int) {
@@ -470,7 +496,8 @@ object PlaybackPreferences {
     /** True for every key that changes the DVC state or gain. */
     fun isDvcKey(key: String?): Boolean {
         return key == DVC_ENABLED || key == DVC_BLUETOOTH || key == DVC_VOLUME || key == DVC_MAX_BOOST_DB ||
-                key == DVC_SMOOTH_EQ || key == NO_DVC_HEADROOM_DB || key == NO_DVC_HEADROOM_BYPASS
+                key == DVC_SMOOTH_EQ || key == NO_DVC_HEADROOM_DB || key == NO_DVC_HEADROOM_AUTO ||
+                key?.startsWith(NO_DVC_HEADROOM_BYPASS) == true
     }
 
     /** The two extra media-notification buttons, `NotificationButtons.*` (core.playback). */
@@ -508,8 +535,37 @@ object PlaybackPreferences {
      */
     const val NO_DVC_HEADROOM_DB = "no_dvc_headroom_db"
 
-    /** Tenths-of-a-dB choices for the UI selector (0.0 .. -12.0 dB). */
-    val NO_DVC_HEADROOM_CHOICES_X10 = intArrayOf(0, -15, -30, -45, -60, -90, -120)
+    /** Choice value meaning [NO_DVC_HEADROOM_AUTO] in [NO_DVC_HEADROOM_CHOICES_X10]. */
+    const val NO_DVC_HEADROOM_AUTO_X10 = 1
+
+    /** Tenths-of-a-dB choices for the UI selector (0.0 .. -12.0 dB), plus Auto. */
+    val NO_DVC_HEADROOM_CHOICES_X10 = intArrayOf(0, NO_DVC_HEADROOM_AUTO_X10, -15, -30, -45, -60, -90, -120)
+
+    /**
+     * Boolean, default false. Instead of a fixed amount, lower the level by exactly the largest
+     * boost the EQ and tone controls add (up to 12 dB), so they can't push it past full scale.
+     */
+    const val NO_DVC_HEADROOM_AUTO = "no_dvc_headroom_auto"
+
+    fun isNoDvcHeadroomAuto(): Boolean =
+        SharedPreferences.getSharedPreferences().getBoolean(NO_DVC_HEADROOM_AUTO, false)
+
+    fun setNoDvcHeadroomAuto(auto: Boolean) {
+        SharedPreferences.getSharedPreferences().edit { putBoolean(NO_DVC_HEADROOM_AUTO, auto) }
+    }
+
+    /** The headroom choice as [NO_DVC_HEADROOM_CHOICES_X10] lists it. */
+    fun getNoDvcHeadroomChoiceX10(): Int =
+        if (isNoDvcHeadroomAuto()) NO_DVC_HEADROOM_AUTO_X10 else (getNoDvcHeadroomDb() * 10f).toInt()
+
+    fun setNoDvcHeadroomChoiceX10(choice: Int) {
+        if (choice == NO_DVC_HEADROOM_AUTO_X10) {
+            setNoDvcHeadroomAuto(true)
+        } else {
+            setNoDvcHeadroomAuto(false)
+            setNoDvcHeadroomDb(choice / 10f)
+        }
+    }
 
     fun getNoDvcHeadroomDb(): Float {
         return SharedPreferences.getSharedPreferences().getFloat(NO_DVC_HEADROOM_DB, 0f).coerceIn(-12f, 0f)
@@ -520,16 +576,24 @@ object PlaybackPreferences {
     }
 
     /**
-     * Boolean, default false. Disables [NO_DVC_HEADROOM_DB] attenuation for the active output,
-     * matching Poweramp's per-output "No Headroom Gain" switch.
+     * Boolean per output, default false. Disables the headroom reduction on that output, like
+     * Poweramp's per-output "No Headroom Gain" switch. The bare key is the old global value,
+     * still read for an output that has no value of its own.
      */
     const val NO_DVC_HEADROOM_BYPASS = "no_dvc_headroom_bypass"
 
-    fun isNoDvcHeadroomBypass(): Boolean {
-        return SharedPreferences.getSharedPreferences().getBoolean(NO_DVC_HEADROOM_BYPASS, false)
+    fun noDvcHeadroomBypassKey(category: String) = "${NO_DVC_HEADROOM_BYPASS}_$category"
+
+    fun isNoDvcHeadroomBypassFor(category: String): Boolean {
+        val prefs = SharedPreferences.getSharedPreferences()
+        val key = noDvcHeadroomBypassKey(category)
+        return if (prefs.contains(key)) prefs.getBoolean(key, false) else prefs.getBoolean(NO_DVC_HEADROOM_BYPASS, false)
     }
 
+    /** For the output in use now ([currentOutputCategory]). */
+    fun isNoDvcHeadroomBypass(): Boolean = isNoDvcHeadroomBypassFor(currentOutputCategory)
+
     fun setNoDvcHeadroomBypass(bypass: Boolean) {
-        SharedPreferences.getSharedPreferences().edit { putBoolean(NO_DVC_HEADROOM_BYPASS, bypass) }
+        SharedPreferences.getSharedPreferences().edit { putBoolean(noDvcHeadroomBypassKey(currentOutputCategory), bypass) }
     }
 }

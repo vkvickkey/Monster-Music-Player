@@ -94,17 +94,18 @@
     <!-- Device volume control -->
     <string name="dvc">Device volume control</string>
     <string name="dvc_enabled">Use MadMax volume</string>
-    <string name="dvc_enabled_summary">The volume keys change MadMax\'s own volume in fine steps while the system volume stays at maximum, for cleaner level control. Not on Bluetooth unless enabled below.</string>
+    <string name="dvc_enabled_summary">The volume keys change MadMax\'s own volume in fine steps while the system volume stays at maximum, for cleaner level control. Not on Bluetooth unless enabled below. Each output (speaker, wired, Bluetooth, USB) keeps its own MadMax volume, and gets its own system volume back when this is turned off.</string>
     <string name="dvc_bluetooth">MadMax volume on Bluetooth</string>
     <string name="dvc_bluetooth_summary">Also use MadMax\'s own volume on Bluetooth outputs. Leave off if the headphones have their own absolute volume.</string>
     <string name="dvc_max_boost">Volume boost</string>
     <string name="dvc_max_boost_summary">Extra gain above 100 % with MadMax volume. Can clip loud tracks; turn on the output limiter to catch peaks.</string>
     <string name="db_plus_value">+%1$d dB</string>
     <string name="no_dvc_headroom_gain">No DVC headroom gain</string>
-    <string name="no_dvc_headroom_gain_summary">Volume reduction applied when MadMax volume (DVC) is off and the equalizer is on, to prevent clipping (Poweramp typical: -6.0 dB).</string>
+    <string name="no_dvc_headroom_gain_summary">Volume reduction before the equalizer while MadMax volume (DVC) is off, so boosts don\'t clip. Auto lowers it by exactly the largest boost the equalizer, preamp and tone add (up to 12 dB); a fixed amount applies only while the equalizer is on.</string>
+    <string name="no_dvc_headroom_auto">Auto (equalizer boost)</string>
     <string name="no_dvc_headroom_value">%1$.1f dB</string>
     <string name="no_headroom_gain">No headroom gain (this output)</string>
-    <string name="no_headroom_gain_summary">Skip No DVC headroom reduction on this output. May distort with high EQ or tone boosts. Saved per output when Per-Output Profiles is on.</string>
+    <string name="no_headroom_gain_summary">Skip the headroom reduction on the output in use now; each output keeps its own setting. May distort with high EQ or tone boosts.</string>
     <string name="bt_disable_absvol_title">Bluetooth Absolute Volume</string>
     <string name="bt_disable_absvol_summary">Open Developer options to toggle Disable Absolute Volume for Bluetooth DVC.</string>
     <string name="bt_codec_disconnected">No active Bluetooth codec</string>

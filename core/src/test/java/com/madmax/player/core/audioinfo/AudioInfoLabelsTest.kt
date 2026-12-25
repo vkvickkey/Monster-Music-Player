@@ -69,7 +69,9 @@ class AudioInfoLabelsTest {
 
     @Test
     fun volumeControlNamesWhoControlsTheVolume() {
-        assertEquals("USB DAC volume", L.volumeControl(dvc = true, bluetooth = false, dvcOnBluetooth = false, usbDirect = true))
+        // DVC's gain still runs before the USB driver.
+        assertEquals("DVC, then USB volume", L.volumeControl(dvc = true, bluetooth = false, dvcOnBluetooth = false, usbDirect = true))
+        assertEquals("USB DAC volume", L.volumeControl(dvc = false, bluetooth = false, dvcOnBluetooth = false, usbDirect = true))
         assertEquals("No DVC", L.volumeControl(dvc = false, bluetooth = false, dvcOnBluetooth = false, usbDirect = false))
         assertEquals("No DVC (Bluetooth absolute volume)",
                 L.volumeControl(dvc = true, bluetooth = true, dvcOnBluetooth = false, usbDirect = false))
@@ -84,7 +86,15 @@ class AudioInfoLabelsTest {
                 L.volumeControl(dvc = true, bluetooth = false, dvcOnBluetooth = false, usbDirect = false, levels = 150))
         // The DAC's own volume: Android's steps don't describe it.
         assertEquals("USB DAC volume",
-                L.volumeControl(dvc = true, bluetooth = false, dvcOnBluetooth = false, usbDirect = true, levels = 15))
+                L.volumeControl(dvc = false, bluetooth = false, dvcOnBluetooth = false, usbDirect = true, levels = 15))
+    }
+
+    @Test
+    fun volumeControlSaysWhenUntouchedOutputSkipsDvc() {
+        assertEquals("No DVC (untouched output)",
+                L.volumeControl(dvc = true, bluetooth = false, dvcOnBluetooth = false, usbDirect = false, untouched = true))
+        assertEquals("USB DAC volume (DVC skipped: untouched output)",
+                L.volumeControl(dvc = true, bluetooth = false, dvcOnBluetooth = false, usbDirect = true, untouched = true))
     }
 
     @Test

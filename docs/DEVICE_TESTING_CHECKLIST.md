@@ -584,3 +584,19 @@ Built and unit-tested only. Nothing here has been tried on a phone.
 - [ ] Settings › Output sample rate on Bluetooth or a DAC that reports its rates: only those rates (plus Follow Track and the current choice) are listed.
 - [ ] Audio Info › Resampler never shows "Output stream opened at …" in normal use; if it does, note the output and rates.
 
+## 44. ReplayGain timing and DVC per output (2026-12-25)
+
+Built and unit-tested only. Nothing here has been tried on a phone.
+
+- [ ] Auto ReplayGain on, fresh app start, play a tagged quiet track: it starts at its final level; no jump in the first second.
+- [ ] Gapless album where the tracks' gains differ: each track's level changes exactly at its start, with no click; Audio Info shows the new track's gain.
+- [ ] Shuffle or reorder the queue while a track plays: the next track still starts at its own gain.
+- [ ] A track with a positive gain tag but no peak tag (peak protection on): loud passages don't distort; it plays a little quieter than the tag asks if it would clip.
+- [ ] Bit-perfect on: Audio Info shows 0 dB ReplayGain.
+- [ ] Turn DVC on with the system volume low: no loud burst; the level settles near where it was.
+- [ ] DVC on, speaker at one level, headphones at another: unplug and replug; each output returns to its own MadMax volume.
+- [ ] DVC on with Bluetooth excluded: move from speaker to Bluetooth, turn DVC off, go back to the speaker: the speaker's original system volume comes back (not stuck at max).
+- [ ] DVC off, No DVC headroom = Auto, EQ with +6 dB boost: the level drops by about 6 dB; with a flat EQ nothing changes.
+- [ ] No headroom gain switched on for headphones only: the speaker still gets the headroom.
+- [ ] USB DAC (driver path) with DVC on: Audio Info › Volume says "DVC, then USB volume" and the volume keys change the level.
+

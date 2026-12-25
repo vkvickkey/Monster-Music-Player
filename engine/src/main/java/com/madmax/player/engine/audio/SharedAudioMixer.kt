@@ -619,7 +619,7 @@ class SharedAudioMixer(
                 beginRateSwitch(s)
                 return
             }
-            s.append(outRate, outChannels, gainFor(s))
+            s.append(outRate, outChannels, gainFor(s), !bitPerfect)
             if (s.engine != resamplerEngineInUse) resamplerEngineInUse = s.engine
         }
     }
@@ -631,13 +631,16 @@ class SharedAudioMixer(
     private fun drainEndedSources() {
         for (i in sources.indices) {
             val s = sources[i]
-            if (s.sink.isActive && !s.holding && s.hasTail && s.sink.isDrained()) s.drainTail(gainFor(s))
+            if (s.sink.isActive && !s.holding && s.hasTail && s.sink.isDrained()) s.drainTail(gainFor(s), !bitPerfect)
         }
     }
 
-    /** Bit-perfect playback must reach the output untouched: no software volume or RG. */
+    /**
+     * Software volume (audio-focus ducking) for [s]; bit-perfect playback must reach the output
+     * untouched. ReplayGain is applied separately, per track and ramped ([Source.rg]).
+     */
     private fun gainFor(s: Source): Float =
-        if (bitPerfect) 1f else s.sink.softwareVolume * s.sink.replayGainLinear
+        if (bitPerfect) 1f else s.sink.softwareVolume
 
     /**
      * True when [s] just read the first block of a track whose hardware rate or channel count
@@ -661,7 +664,7 @@ class SharedAudioMixer(
     private fun beginRateSwitch(s: Source) {
         // The old track's last milliseconds are still in the resampler: play them at the old rate
         // before the output reopens.
-        s.drainTail(gainFor(s))
+        s.drainTail(gainFor(s), !bitPerfect)
         s.holding = true
         rateSwitchSource = s
         drainStartMs = 0L
@@ -698,7 +701,7 @@ class SharedAudioMixer(
             hardwareFlush()
             return
         }
-        s.append(outRate, outChannels, gainFor(s))
+        s.append(outRate, outChannels, gainFor(s), !bitPerfect)
     }
 
     /** Gives up on a pending rate switch and converts the held block to the open rate instead. */
@@ -707,7 +710,7 @@ class SharedAudioMixer(
         rateSwitchSource = null
         if (s.holding) {
             s.holding = false
-            s.append(outRate, outChannels, gainFor(s))
+            s.append(outRate, outChannels, gainFor(s), !bitPerfect)
         }
     }
 
@@ -908,6 +911,9 @@ class SharedAudioMixer(
         /** Some DoP samples in [ready] went through a resampler, channel matrix or gain. */
         var readyDopAltered = false
 
+        /** This source's ReplayGain, applied after the resampler. */
+        val rg = ReplayGainRamp()
+
         /** Gain this source plays at right now; sources without a running envelope are at unity. */
         fun effectiveGain(): Float = if (envelope.active) envelope.currentGain else 1f
 
@@ -937,17 +943,23 @@ class SharedAudioMixer(
             holding = false
             hasTail = false
             resampler?.reset()
+            rg.reset()
         }
 
         /** Writes the resampler's remaining output (the end of the audio fed so far) into [ready]. */
-        fun drainTail(volume: Float) {
+        fun drainTail(volume: Float, rgOn: Boolean) {
             val res = resampler ?: return
             if (!hasTail) return
             hasTail = false
             val max = res.maxDrainFrames()
             if (max <= 0) return
             ensureCapacity((readyFrames + max) * dstChannels)
+            val before = readyFrames
             readyFrames += res.drain(ready, readyFrames * dstChannels, max, volume)
+            // The tail belongs to the audio read before it, so it keeps that audio's gain.
+            if (rgOn && !readyDop && readyFrames > before) {
+                rg.processHeld(ready, before * dstChannels, readyFrames - before, dstChannels, dstRate)
+            }
         }
 
         /** True when [block] holds audio in a different format from the previous blocks. */
@@ -973,10 +985,10 @@ class SharedAudioMixer(
             }
         }
 
-        private fun reconfigure(outRate: Int, outChannels: Int, volume: Float) {
+        private fun reconfigure(outRate: Int, outChannels: Int, volume: Float, rgOn: Boolean) {
             // A settings change or a new source rate into the same output: finish the old filter
             // first, so its last milliseconds are heard instead of cut off.
-            if (resampler != null && outRate == dstRate && outChannels == dstChannels) drainTail(volume)
+            if (resampler != null && outRate == dstRate && outChannels == dstChannels) drainTail(volume, rgOn)
             hasTail = false
             resamplerVersion = AudioPreferences.resamplerVersion
             srcRate = block.sampleRate
@@ -1006,12 +1018,28 @@ class SharedAudioMixer(
             }
         }
 
-        fun append(outRate: Int, outChannels: Int, volume: Float) {
+        /**
+         * Converts [block] into [ready]: channel matrix, resampler with [volume], then this
+         * track's ReplayGain when [rgOn] (never for DoP, which must reach the DAC unchanged).
+         */
+        fun append(outRate: Int, outChannels: Int, volume: Float, rgOn: Boolean) {
             if (block.sampleRate != srcRate || block.channels != srcChannels
                     || outRate != dstRate || outChannels != dstChannels
                     || resamplerVersion != AudioPreferences.resamplerVersion) {
-                reconfigure(outRate, outChannels, volume)
+                reconfigure(outRate, outChannels, volume, rgOn)
             }
+            val before = readyFrames
+            convertBlock(outChannels, volume)
+            val added = readyFrames - before
+            if (!rgOn || block.dop) {
+                rg.reset()
+            } else if (added > 0) {
+                rg.process(ready, before * outChannels, added, outChannels, outRate,
+                        block.gain.linear, block.gain.clipGuard, block.track)
+            }
+        }
+
+        private fun convertBlock(outChannels: Int, volume: Float) {
 
             val frames = block.frames
             val src: FloatArray

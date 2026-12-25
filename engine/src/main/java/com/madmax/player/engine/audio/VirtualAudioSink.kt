@@ -1,6 +1,7 @@
 package com.madmax.player.engine.audio
 
 import android.media.AudioDeviceInfo
+import android.os.SystemClock
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.AuxEffectInfo
 import androidx.media3.common.C
@@ -46,6 +47,12 @@ class VirtualAudioSink(
             val gap: Boolean = false
     ) {
         var offsetFrames = 0
+
+        /** ReplayGain of the track these samples belong to, fixed when they arrived. */
+        var gain = TrackGain.UNITY
+
+        /** [TrackGainCursor.track] when these samples arrived. */
+        var track = 0
     }
 
     /** Reusable holder the mixer reads into so no allocation happens per read. */
@@ -58,6 +65,12 @@ class VirtualAudioSink(
 
         /** True when the block is DoP and must reach the DAC bit for bit. */
         var dop = false
+
+        /** ReplayGain of the track this block belongs to. */
+        var gain = TrackGain.UNITY
+
+        /** Changes when the block starts a new track or follows a flush. */
+        var track = 0
     }
 
     private val lock = Any()
@@ -111,13 +124,25 @@ class VirtualAudioSink(
         private set
 
     /**
-     * Linear ReplayGain of the track currently feeding this sink. Kept apart from
-     * [softwareVolume] so ExoPlayer's audio-focus ducking via [setVolume] never overwrites it,
-     * and deliberately not reset by [flush] so a seek within the same track keeps its gain.
-     * Applied per source by the mixer, which lets an outgoing track fade with its own gain.
+     * Which track's ReplayGain each decoded buffer carries. The gain travels with the samples to
+     * the mixer, so a gapless track gets its own gain from its first sample, and the outgoing
+     * track of a crossfade keeps its own. Kept apart from [softwareVolume] so audio-focus ducking
+     * via [setVolume] never overwrites it.
      */
-    @Volatile
-    var replayGainLinear = 1.0f
+    private val gainCursor = TrackGainCursor()
+
+    /**
+     * Sets the gains of the track that is playing and of the next one (null while one is still
+     * being looked up: its first buffer then waits up to [MAX_GAIN_WAIT_MS]). Main thread.
+     */
+    fun setTrackGains(current: TrackGain?, next: TrackGain?) {
+        gainCursor.gains = TrackGains(current, next)
+    }
+
+    /** The player moved on to the next track by itself (gapless or repeat). Main thread. */
+    fun onPlayingTrackAdvanced() {
+        synchronized(lock) { gainCursor.onPlayingAdvanced() }
+    }
 
     val isActive: Boolean
         get() = isPlaying && !isMuted
@@ -159,6 +184,8 @@ class VirtualAudioSink(
         block.sampleRate = chunk.sampleRate
         block.channels = chunk.channels
         block.dop = chunk.dop
+        block.gain = chunk.gain
+        block.track = chunk.track
 
         chunk.offsetFrames += frames
         if (chunk.offsetFrames >= chunk.frames) {
@@ -312,14 +339,18 @@ class VirtualAudioSink(
     }
 
     /** Must be called with [lock] held. Queues [AudioPreferences.getTrackGapMs] of silence. */
-    private fun queueGap() {
+    private fun queueGap(gain: TrackGain, track: Int) {
         gapPending = false
         val rate = cfgSampleRate
         val channels = cfgChannels
         if (rate <= 0 || channels <= 0) return
         val frames = (rate.toLong() * AudioPreferences.getTrackGapMs() / 1000).toInt()
         if (frames <= 0) return
-        queue.addLast(Chunk(FloatArray(frames * channels), frames, rate, channels, gap = true))
+        queue.addLast(Chunk(FloatArray(frames * channels), frames, rate, channels, gap = true).also {
+            // Silence before the next track: give it that track's gain so no ramp starts in it.
+            it.gain = gain
+            it.track = track
+        })
         queuedUs += frames * 1_000_000.0 / rate
     }
 
@@ -343,6 +374,11 @@ class VirtualAudioSink(
             // Back pressure on duration, not on chunk count, so it is independent of the
             // buffer size the decoder happens to use.
             if (queuedUs >= MAX_QUEUED_US) return false
+
+            // A track's first sample waits (briefly) until its ReplayGain is known, so it never
+            // starts at the wrong level and then jumps.
+            val gain = gainCursor.gainForNewBuffer(SystemClock.uptimeMillis(), MAX_GAIN_WAIT_MS)
+                ?: return false
 
             var currentBuffer = if (swapBytesBytesPerSample > 0) swapToLittleEndian(buffer) else buffer
             for (p in activeProcessors) {
@@ -368,7 +404,10 @@ class VirtualAudioSink(
             }
 
             if (chunk != null) {
-                if (gapPending) queueGap()
+                chunk.gain = gain
+                chunk.track = gainCursor.track
+                gainCursor.onQueued()
+                if (gapPending) queueGap(gain, chunk.track)
                 val durationUs = chunk.frames * 1_000_000.0 / chunk.sampleRate
                 submittedUs += durationUs
                 queuedUs += durationUs
@@ -540,6 +579,7 @@ class VirtualAudioSink(
             gapPending = false
             endOfStream = false
             isMuted = false
+            gainCursor.onFlush()
             flushGeneration++
             for (p in activeProcessors) p.flush()
         }
@@ -563,9 +603,20 @@ class VirtualAudioSink(
 
     override fun setPreferredDevice(audioDeviceInfo: AudioDeviceInfo?) {}
 
+    /**
+     * Both Media3 audio renderers call this when they move on to the next stream (and once for
+     * the first one, before any audio), right before that stream's first buffer.
+     */
+    override fun setOutputStreamOffsetUs(outputStreamOffsetUs: Long) {
+        synchronized(lock) { gainCursor.onStreamChange() }
+    }
+
     companion object {
         /** Maximum amount of decoded audio parked in the queue. */
         private const val MAX_QUEUED_US = 1_000_000L
+
+        /** Longest a track's first buffer waits for its ReplayGain lookup before playing at unity. */
+        const val MAX_GAIN_WAIT_MS = 300L
         private const val MAX_DRIFT_US = 200_000L
         private const val MAX_CHANNELS = 8
     }

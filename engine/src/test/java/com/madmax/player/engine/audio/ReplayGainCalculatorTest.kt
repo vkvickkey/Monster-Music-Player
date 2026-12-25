@@ -113,4 +113,15 @@ class ReplayGainCalculatorTest {
         assertEquals(Mode.TRACK, ReplayGainCalculator.modeOf("track"))
         assertEquals(Mode.TRACK, ReplayGainCalculator.modeOf(null))
     }
+
+    @Test
+    fun peakKnown_saysWhetherTheChosenTagHadAPeak() {
+        val withPeak = ReplayGainCalculator.compute(Tags(trackGain = "+4 dB", trackPeak = "0.5"), Settings())
+        assertTrue(withPeak.peakKnown)
+        val noPeak = ReplayGainCalculator.compute(Tags(trackGain = "+4 dB"), Settings())
+        assertFalse(noPeak.peakKnown)
+        assertEquals(4f, noPeak.gainDb, 1e-4f)
+        val untagged = ReplayGainCalculator.compute(Tags(), Settings(untaggedDb = 2f))
+        assertFalse(untagged.peakKnown)
+    }
 }
