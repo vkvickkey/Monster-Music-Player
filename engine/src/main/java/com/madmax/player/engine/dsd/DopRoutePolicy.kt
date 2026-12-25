@@ -15,7 +15,25 @@ object DopRoutePolicy {
     /** DSD output setting: DoP through MadMax's USB driver when possible, PCM otherwise. */
     const val MODE_DOP = 1
 
-    val MODES = intArrayOf(MODE_PCM, MODE_DOP)
+    /**
+     * DSD output setting: native DSD (the DAC's raw DSD alt-setting) when the DAC offers one,
+     * else DoP, else PCM. Inside MadMax it travels as DoP; the USB driver repacks it.
+     */
+    const val MODE_NATIVE = 2
+
+    val MODES = intArrayOf(MODE_PCM, MODE_DOP, MODE_NATIVE)
+
+    /**
+     * Rate (32-bit DSD words per second) to open the DAC's native DSD alt-setting at for DoP at
+     * [dopRate], or 0 when native DSD is not used: it must be asked for, the DAC must offer it and
+     * the stream must be mono or stereo DoP.
+     */
+    fun nativeWordRate(mode: Int, dacHasNativeDsd: Boolean, dopRate: Int, channels: Int): Int =
+        if (mode == MODE_NATIVE && dacHasNativeDsd && channels in 1..2 && dopRate > 0 && dopRate % 2 == 0) {
+            dopRate / 2
+        } else {
+            0
+        }
 
     /** Highest DoP frame rate offered (DSD256 = 705.6 kHz). */
     const val MAX_DOP_RATE = 768_000
@@ -44,7 +62,7 @@ object DopRoutePolicy {
      * plays as PCM instead (shown in Audio Info).
      */
     fun whyNotDop(c: Conditions, dsdRate: Int, channels: Int): String? = when {
-        c.mode != MODE_DOP -> "DSD output is set to PCM"
+        c.mode == MODE_PCM || c.mode !in MODES -> "DSD output is set to PCM"
         !c.usbExclusiveActive -> "DoP needs MadMax's USB DAC driver"
         !c.bitPerfectEnabled -> "DoP needs Bit-Perfect on"
         c.usbBitDepthSetting == 16 -> "DoP needs 24- or 32-bit USB output"

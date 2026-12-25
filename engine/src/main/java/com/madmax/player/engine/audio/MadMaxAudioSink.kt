@@ -24,6 +24,7 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink
 import com.madmax.player.engine.dsd.DopDetector
 import com.madmax.player.engine.managers.PlaybackVolumeManager
 import com.madmax.player.engine.dsd.DopRoute
+import com.madmax.player.engine.dsd.DopRoutePolicy
 import com.madmax.player.engine.dsd.DsdRemaster
 import com.madmax.player.engine.output.OutputDitherSetting
 import com.madmax.player.engine.processors.AAudioOutputProcessor
@@ -617,6 +618,12 @@ class MadMaxAudioSink(
         /** The block being pushed carries DoP (no dither may touch it). */
         private var blockIsDop = false
 
+        /** The DAC runs its native (raw) DSD alt-setting; the driver repacks the DoP pushed. */
+        private var nativeDsdOn = false
+
+        /** Whether the DAC offers native DSD for this channel count; null until asked. */
+        private var dacHasNativeDsd: Boolean? = null
+
         /** Whether the last block long enough to judge was DoP already (a DoP track). */
         private var lastBlockWasDop = false
 
@@ -672,6 +679,7 @@ class MadMaxAudioSink(
                         for (i in 0 until m) d[i] *= usbGain
                     }
                     remasterIfWanted(block.data, m)
+                    syncNativeDsd(blockIsDop || remastering)
                     if (needsWarmup) {
                         needsWarmup = false
                         driver.pushWarmupSilence(sampleRate, channelCount)
@@ -700,6 +708,44 @@ class MadMaxAudioSink(
             stallSinceMs = 0L
             buffer.position(buffer.limit())
             return true
+        }
+
+        /**
+         * Native DSD (Settings > DSD output > Native): while DoP goes to a DAC that offers a raw
+         * DSD alt-setting, the DAC is switched to it at the DoP rate / 2 (one 32-bit word per two
+         * DoP frames) and the driver repacks the DoP; when the audio stops being DoP it goes back
+         * to the PCM alt-setting. Only at those changes, so normally once per DSD track.
+         */
+        private fun syncNativeDsd(dop: Boolean) {
+            if (!dop && !nativeDsdOn) return
+            val native = DopRoute.wantsNative()
+            if (!native && !nativeDsdOn) {
+                DopRoute.recordNative("")
+                return
+            }
+            val has = dacHasNativeDsd ?: driver.hasNativeDsd(channelCount).also { dacHasNativeDsd = it }
+            val mode = if (native) DopRoutePolicy.MODE_NATIVE else DopRoutePolicy.MODE_DOP
+            val wordRate = if (dop) DopRoutePolicy.nativeWordRate(mode, has, sampleRate, channelCount) else 0
+            if (native && dop && !has) DopRoute.recordNative("Native DSD: the DAC offers no raw DSD mode, sent as DoP")
+            val want = wordRate > 0
+            if (want == nativeDsdOn) return
+
+            driver.stopStream()
+            val ok = want && driver.negotiateFormat(wordRate, 32, channelCount, nativeDsd = true)
+            if (!ok) {
+                // Back to (or stay on) the PCM alt-setting, which carries DoP as before.
+                driver.negotiateFormat(sampleRate, usbRequestBitDepth(), channelCount)
+                if (want) {
+                    dacHasNativeDsd = false
+                    DopRoute.recordNative("Native DSD: the DAC refused its raw DSD mode, sent as DoP")
+                }
+            } else {
+                DopRoute.recordNative("Native DSD: on, DSD${wordRate * 32 / (if (wordRate % 11_025 == 0) 44_100 else 48_000)} " +
+                        "as $wordRate Hz × 32-bit raw words (big-endian)")
+            }
+            nativeDsdOn = ok
+            if (!isPaused) driver.startStream()
+            Log.i(TAG, "Native DSD ${if (ok) "on at $wordRate words/s" else "off"} ($sampleRate Hz DoP, $channelCount ch)")
         }
 
         /**

@@ -235,6 +235,14 @@ static int score_alt_setting(const UacAltSetting &alt, const UacFormatRequest &r
     if (alt.bFormatType != FORMAT_TYPE_I)
         return 0; // We only handle PCM Type I.
 
+    // A raw-data (native DSD) alt-setting turns PCM into loud noise, and a PCM one turns DSD
+    // words into noise: each request only ever gets its own kind.
+    const bool rawDsd = uac_alt_is_raw_dsd(alt);
+    if (rawDsd != req.nativeDsd)
+        return 0;
+    if (req.nativeDsd && (alt.bSubslotSize != 4 || alt.bNrChannels != req.channels))
+        return 0;
+
     int score = 0;
 
     // Bit depth match is critical: playing 24-bit audio through a 16-bit alt-setting

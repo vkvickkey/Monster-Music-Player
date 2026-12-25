@@ -69,5 +69,46 @@ class DsdPcmDecimatorTest {
         for (i in 0 until na * 2) assertEquals(a[i], b[i], 0f)
     }
 
+    /** Level in dB of a [freq] tone at [inRate] after [factor] decimation, measured at [measureFreq]. */
+    private fun gainDb(factor: Int, inRate: Int, freq: Double, measureFreq: Double): Double {
+        val d = DsdPcmDecimator(1, factor)
+        val n = inRate / 5
+        val input = FloatArray(n) { (0.5 * sin(2 * PI * freq * it / inRate)).toFloat() }
+        val out = FloatArray(d.maxOutputFrames(n))
+        val got = d.process(input, n, out)
+        val outRate = inRate / factor
+        var s = 0.0
+        var c = 0.0
+        val from = got / 4
+        for (f in from until got) {
+            s += out[f] * sin(2 * PI * measureFreq * f / outRate)
+            c += out[f] * kotlin.math.cos(2 * PI * measureFreq * f / outRate)
+        }
+        val amp = sqrt(s * s + c * c) / ((got - from) / 2.0)
+        return 20 * kotlin.math.log10(maxOf(amp, 1e-12) / 0.5)
+    }
+
+    @Test
+    fun passbandIsFlatAndNothingAliases() {
+        for (factor in intArrayOf(2, 8)) {
+            val inRate = 176_400 * factor
+            for (f in doubleArrayOf(1_000.0, 20_000.0, 40_000.0)) {
+                val g = gainDb(factor, inRate, f, f)
+                assertTrue("÷$factor $f Hz: $g dB", abs(g) < 0.001)
+            }
+            // A tone just past the output's Nyquist frequency would fold to 176.4k - f.
+            for (f in doubleArrayOf(90_000.0, 120_000.0, 170_000.0)) {
+                val g = gainDb(factor, inRate, f, 176_400 - f)
+                assertTrue("÷$factor $f Hz alias: $g dB", g < -110)
+            }
+        }
+    }
+
+    @Test
+    fun intermediateStagesAreHalfBand() {
+        val d = DsdPcmDecimator(2, 8)
+        assertEquals(3, d.stageTaps.size)
+    }
+
     private fun abs(x: Double) = kotlin.math.abs(x)
 }

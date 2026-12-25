@@ -9,14 +9,14 @@ import androidx.media3.extractor.Extractor
 import androidx.media3.extractor.ExtractorsFactory
 import com.madmax.player.core.ffmpeg.FfmpegFormats
 import com.madmax.player.core.ffmpeg.FfmpegSupport
-import com.madmax.player.engine.dsd.DopRoute
 import com.madmax.player.engine.extractors.AiffExtractor
-import com.madmax.player.engine.extractors.DsdDopExtractor
+import com.madmax.player.engine.extractors.DsdExtractor
 
 /**
  * Media3's extractors plus MadMax's own: [AiffExtractor], and [FfmpegExtractor] for formats
- * Media3 cannot open (only when this build includes the FFmpeg demuxer). With DSD output set to
- * DoP, [DsdDopExtractor] goes first and claims DSF/DSDIFF files whenever DoP can be used.
+ * Media3 cannot open (only when this build includes the FFmpeg demuxer). For local files
+ * [DsdExtractor] goes first and plays uncompressed DSF/DSDIFF itself: as DoP when that can be
+ * used, else converted to PCM by MadMax's own DSD converter. FFmpeg keeps DST-compressed DSDIFF.
  */
 @UnstableApi
 class AppExtractorsFactory(context: Context) : ExtractorsFactory {
@@ -30,10 +30,11 @@ class AppExtractorsFactory(context: Context) : ExtractorsFactory {
 
     override fun createExtractors(uri: Uri, responseHeaders: Map<String, List<String>>): Array<Extractor> {
         val chosen = chooseExtractors(uri, responseHeaders)
-        if (uri.scheme !in LOCAL_SCHEMES || !DopRoute.isWanted()) return chosen
-        // Sniffing is skipped when the list has one entry, so the DoP extractor is only ever
-        // added in front: if it declines the file, the usual extractors decode it to PCM.
-        return arrayOf<Extractor>(DsdDopExtractor()) + chosen
+        if (uri.scheme !in LOCAL_SCHEMES) return chosen
+        // Sniffing is skipped when the list has one entry, so the DSD extractor is only ever
+        // added in front: if it declines the file (not DSD, or DST-compressed), the usual
+        // extractors take it.
+        return arrayOf<Extractor>(DsdExtractor()) + chosen
     }
 
     private fun chooseExtractors(uri: Uri, responseHeaders: Map<String, List<String>>): Array<Extractor> {

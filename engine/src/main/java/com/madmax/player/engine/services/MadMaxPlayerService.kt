@@ -58,6 +58,7 @@ import com.madmax.player.engine.audio.ReplayGainCalculator
 import com.madmax.player.engine.audio.SharedAudioMixer
 import com.madmax.player.engine.audio.TrackGain
 import com.madmax.player.engine.dsd.DopRoute
+import com.madmax.player.engine.extractors.DsdExtractor
 import com.madmax.player.engine.managers.AudioPipelineManager
 import com.madmax.player.engine.managers.setAudioSource
 import com.madmax.player.engine.managers.AudioProcessorManager
@@ -1982,6 +1983,10 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
 
         // Decoder info
         val decoderLabel = when {
+            // DSF/DFF read by MadMax itself (no codec runs: the extractor already made PCM).
+            inputFormat?.codecs == DsdExtractor.CODECS_DSD_PCM ->
+                "MadMax DSD converter (1-bit DSD to PCM, ${com.madmax.player.engine.dsd.DsdFilterDesign.STOPBAND_DB.toInt()} dB filters)"
+            inputFormat?.codecs == DsdExtractor.CODECS_DOP -> "MadMax DoP packer (DSD bits untouched)"
             currentDecoderName.contains("ffmpeg", ignoreCase = true) -> "MadMax Native FFmpeg Decoder ($currentDecoderName)"
             currentDecoderName.contains("c2.", ignoreCase = true) -> currentDecoderName
             currentDecoderName != "Unknown" -> currentDecoderName
@@ -2256,8 +2261,11 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 // The DoP decision for the last DSD file sits with the bit-perfect state it needs.
                 bitPerfectStatus = listOf(
                         playerManager.sharedMixer.outputPolicy?.bitPerfectStatus.orEmpty(),
-                        if (DopRoute.isWanted()) DopRoute.status else "",
-                        DopRoute.remasterStatus
+                        // Only while a DSD file plays: the decision is about the last one opened.
+                        if (inputFormat?.codecs == DsdExtractor.CODECS_DOP ||
+                                inputFormat?.codecs == DsdExtractor.CODECS_DSD_PCM) DopRoute.status else "",
+                        DopRoute.remasterStatus,
+                        DopRoute.nativeStatus
                 ).filter { it.isNotBlank() }.joinToString("\n"),
                 chainSummary = fidelity.chain,
                 fidelityScore = fidelity.score,
@@ -2476,6 +2484,12 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
         } catch (e: Throwable) {
             null
         } ?: return "USB DAC: no format negotiated"
+        if (f.nativeDsd) {
+            val dsdRate = f.sampleRate * 32
+            val family = if (dsdRate % 44_100 == 0) 44_100 else 48_000
+            return "USB DAC negotiated: native DSD${dsdRate / family} (raw data, ${f.sampleRate} Hz × 32-bit words, " +
+                    "${f.channels} ch), repacked from DoP · no dither"
+        }
         val slot = if (f.subslotBytes * 8 != f.bitResolution) " in ${f.subslotBytes * 8}-bit slots" else ""
         val info = try {
             UsbDacDriver.getInstance(this).streamInfo()

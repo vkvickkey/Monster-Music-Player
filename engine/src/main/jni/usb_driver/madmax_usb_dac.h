@@ -43,7 +43,12 @@ Java_com_madmax_player_engine_usb_UsbDacDriver_nativeInitUsb(
 JNIEXPORT jboolean JNICALL
 Java_com_madmax_player_engine_usb_UsbDacDriver_nativeNegotiateFormat(
         JNIEnv *env, jobject thiz,
-        jint sampleRate, jint bitDepth, jint channels, jboolean strictRate);
+        jint sampleRate, jint bitDepth, jint channels, jboolean strictRate, jboolean nativeDsd);
+
+/** True when the DAC has a UAC2 raw-data (native DSD) alt-setting for [channels]. */
+JNIEXPORT jboolean JNICALL
+Java_com_madmax_player_engine_usb_UsbDacDriver_nativeHasNativeDsd(
+        JNIEnv *env, jobject thiz, jint channels);
 
 /** Standard rates the DAC accepts (descriptors or UAC2 RANGE); empty when it doesn't say. */
 JNIEXPORT jintArray JNICALL

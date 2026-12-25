@@ -161,6 +161,14 @@ private:
     void convertAndPack(const float *src, uint8_t *dst, int frames);
 
     /**
+     * Native DSD: turns 2 × [frames] DoP frames of [src] into [frames] raw DSD frames of 32 bits
+     * per channel, big-endian, oldest bit first (DSD_U32_BE). A DoP sample without a valid
+     * marker becomes DSD silence, so nothing but DSD ever reaches a raw DSD input. Kotlin mirror:
+     * engine/dsd/NativeDsdPacker.kt, unit-tested.
+     */
+    void packNativeDsd(const float *src, uint8_t *dst, int frames);
+
+    /**
      * Dither for the integer samples sent to the DAC (USB callback thread only), at the DAC's
      * real depth: 16 bits, or 24 bits in a 3- or 4-byte slot. [ditherType_] is the user's type,
      * or -1 when off (also off for DoP and bit-perfect: set by Kotlin, and DoP is checked here too).
@@ -214,6 +222,12 @@ private:
     int dopRun_ = 0;
 
 public:
+    /**
+     * Native DSD mode: the stream runs on the DAC's raw DSD alt setting at the DoP rate / 2 and
+     * expects DoP from the ring buffer, which it repacks (see [packNativeDsd]). Set before start.
+     */
+    void setNativeDsd(bool on) { nativeDsd_ = on; }
+
     /** Dither type for the conversion (core Dither.TYPE_*), or -1 for none. Any thread. */
     void setDither(int type) { ditherType_.store(type >= 0 ? type : -1, std::memory_order_relaxed); }
 
@@ -226,6 +240,7 @@ public:
 
 private:
     std::atomic<int> ditherType_{-1};
+    bool nativeDsd_ = false;
 
     /**
      * The sample rate negotiated with the DAC, used to calculate the exact number

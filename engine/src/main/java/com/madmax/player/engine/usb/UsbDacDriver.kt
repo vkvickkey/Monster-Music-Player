@@ -357,12 +357,13 @@ class UsbDacDriver private constructor(private val context: Context) {
      * @param bitDepth   Desired bit depth (e.g. 16, 24, 32).
      * @param channels   Number of output channels.
      */
-    fun negotiateFormat(requestedRate: Int, requestedBits: Int, channels: Int): Boolean = synchronized(streamLock) {
+    fun negotiateFormat(requestedRate: Int, requestedBits: Int, channels: Int,
+                        nativeDsd: Boolean = false): Boolean = synchronized(streamLock) {
         if (connection == null) {
             Log.d(TAG, "negotiateFormat skipped — no DAC connected")
             return@synchronized false
         }
-        lastRequest = intArrayOf(requestedRate, requestedBits, channels)
+        lastRequest = intArrayOf(requestedRate, requestedBits, channels, if (nativeDsd) 1 else 0)
         idle = false
         // USB 1.1 compatibility caps the word length at 24 bits here. The rate is capped where
         // it is chosen (OutputPolicy.resolveRate), so the audio is resampled to match; capping
@@ -382,7 +383,8 @@ class UsbDacDriver private constructor(private val context: Context) {
 
         // Strict: refuse a rate the DAC didn't really switch to. After a few refusals the DAC
         // may simply misreport, so it is trusted from then on.
-        val ok = nativeNegotiateFormat(sampleRate, bitDepth, channels, rejectedRates.size < MAX_RATE_REFUSALS)
+        val ok = nativeNegotiateFormat(sampleRate, bitDepth, channels,
+                rejectedRates.size < MAX_RATE_REFUSALS, nativeDsd)
         if (ok) {
             Log.i(TAG, "Format negotiation succeeded — call startStream() to begin playback")
             // The native negotiator resets volume to unity (0 dB). Re-apply the
@@ -465,7 +467,7 @@ class UsbDacDriver private constructor(private val context: Context) {
         if (idle && request != null) {
             // Back from idle: the DAC is on its zero-bandwidth setting, program the format again.
             idle = false
-            negotiateFormat(request[0], request[1], request[2])
+            negotiateFormat(request[0], request[1], request[2], request.getOrElse(3) { 0 } == 1)
         }
         nativeStartStream()
     }
@@ -547,7 +549,23 @@ class UsbDacDriver private constructor(private val context: Context) {
      * @param channels   Number of output channels (1 = mono, 2 = stereo).
      * @return `true` if format negotiation succeeded and the DAC is ready to stream.
      */
-    private external fun nativeNegotiateFormat(sampleRate: Int, bitDepth: Int, channels: Int, strictRate: Boolean): Boolean
+    private external fun nativeNegotiateFormat(sampleRate: Int, bitDepth: Int, channels: Int,
+                                               strictRate: Boolean, nativeDsd: Boolean): Boolean
+
+    /**
+     * True when the DAC offers a native (raw) DSD alt-setting for [channels]: UAC2, raw-data
+     * format, 32-bit slots. From its descriptors only.
+     */
+    fun hasNativeDsd(channels: Int): Boolean = synchronized(streamLock) {
+        if (connection == null) return@synchronized false
+        try {
+            nativeHasNativeDsd(channels)
+        } catch (e: UnsatisfiedLinkError) {
+            false
+        }
+    }
+
+    private external fun nativeHasNativeDsd(channels: Int): Boolean
 
     /**
      * Allocates the isochronous URB pool and spawns the high-priority USB event
@@ -687,11 +705,21 @@ class UsbDacDriver private constructor(private val context: Context) {
         } catch (e: UnsatisfiedLinkError) {
             null
         } ?: return null
-        return if (v.size >= 4) ActiveFormat(v[0], v[1], v[2], v[3]) else null
+        return if (v.size >= 4) ActiveFormat(v[0], v[1], v[2], v[3], v.getOrElse(4) { 0 } == 1) else null
     }
 
-    /** See [activeFormat]. */
-    data class ActiveFormat(val sampleRate: Int, val bitResolution: Int, val subslotBytes: Int, val channels: Int)
+    /**
+     * See [activeFormat]. With [nativeDsd] the DAC runs its raw DSD alt-setting at [sampleRate]
+     * 32-bit words per second, and takes DoP at [pipelineRate] from MadMax, which it repacks.
+     */
+    data class ActiveFormat(val sampleRate: Int, val bitResolution: Int, val subslotBytes: Int,
+                            val channels: Int, val nativeDsd: Boolean = false) {
+        /** Frame rate MadMax pushes at: the DoP rate in native DSD mode (2 DoP frames per word). */
+        val pipelineRate: Int get() = if (nativeDsd) sampleRate * 2 else sampleRate
+
+        /** Bits per pushed sample that reach the DAC: DoP's 24 in native DSD mode. */
+        val pipelineBits: Int get() = if (nativeDsd) 24 else bitResolution
+    }
 
     companion object {
         private const val TAG = "UsbDacDriver"

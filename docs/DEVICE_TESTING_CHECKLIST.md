@@ -650,3 +650,20 @@ Built and unit-tested only. Nothing here has been tried on a phone.
 - [ ] Bit-perfect on: Audio Info says "dither: off (bit-perfect)"; the DAC's bit-perfect indicator (if it has one) stays lit.
 - [ ] Turning Dither off: Audio Info says "dither: off" on every route.
 - [ ] Float64 equalizer on with a long parametric EQ: no click when switching it on and off while playing; "Float64 EQ" shows in the active effects; CPU use stays reasonable.
+
+## 48. DSD to PCM converter and native DSD (2026-12-25)
+
+Built and unit-tested only. Nothing here has been tried on a phone or a DAC.
+
+- [ ] DSF (DSD64) with DSD output PCM: plays at 176.4 kHz; Audio Info's decoder says "MadMax DSD converter".
+- [ ] Same file at DSD to PCM rate 88.2 kHz: plays at 88.2 kHz, level the same as before.
+- [ ] DFF (uncompressed) DSD64 and a DSD128 file: play; seeking is quick and clean.
+- [ ] DSD256 and DSD512 files: play without stutter (CPU and battery acceptable).
+- [ ] A 48 kHz-family DSD file (3.072 MHz): plays at 192 or 96 kHz.
+- [ ] DST-compressed DFF: still plays (through FFmpeg).
+- [ ] A DSD file sounds as loud as the FLAC of the same master (no level jump compared with the old build).
+- [ ] DoP still works as before on a DSD DAC (DSD output: DoP).
+- [ ] Native DSD on a DSD DAC that has a native mode (volume low first): the DAC shows DSD, Audio Info says "native DSD64 (raw data ...)", the music is clean.
+- [ ] Native DSD on a DAC without a native mode: Audio Info says it was sent as DoP.
+- [ ] Native DSD, then a PCM track after a DSD track (gapless): the PCM plays normally, no noise burst.
+- [ ] 32-bit PCM on a DSD DAC that has a native DSD mode: plays as PCM (never noise).

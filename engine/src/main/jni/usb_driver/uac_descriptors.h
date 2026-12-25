@@ -278,4 +278,14 @@ struct UacFormatRequest {
     uint32_t sampleRate; // e.g. 48000, 96000
     uint8_t bitDepth;    // e.g. 16, 24, 32
     uint8_t channels;    // e.g. 2
+    /**
+     * Native DSD: only a UAC2 alt-setting whose bmFormats has the raw-data bit (and no PCM bit),
+     * with 4-byte slots, is acceptable. sampleRate is then the 32-bit word rate (DSD rate / 32).
+     */
+    bool nativeDsd;
 };
+
+/** True for a UAC2 alt-setting that carries raw (non-PCM) data: native DSD on DSD DACs. */
+inline bool uac_alt_is_raw_dsd(const UacAltSetting &alt) {
+    return (alt.formatTag & UAC2_FORMAT_DSD) != 0 && (alt.formatTag & UAC2_FORMAT_PCM) == 0;
+}

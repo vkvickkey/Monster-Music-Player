@@ -47,6 +47,12 @@ object AudioPreferences {
 
     /** DSD files go out as DoP through MadMax's USB DAC driver when the path is bit-exact. */
     const val DSD_OUTPUT_DOP = 1
+
+    /**
+     * Like [DSD_OUTPUT_DOP], but on the DAC's native (raw) DSD alt-setting when it offers one.
+     * Off by default: not tried on a DAC yet.
+     */
+    const val DSD_OUTPUT_NATIVE = 2
     const val RESAMPLER_QUALITY = "resampler_quality"
     const val RESAMPLER_CUTOFF = "resampler_cutoff"
     const val RESAMPLER_TYPE = "resampler_type"
@@ -431,10 +437,10 @@ object AudioPreferences {
         }
     }
 
-    /** [DSD_OUTPUT_PCM] or [DSD_OUTPUT_DOP]. */
+    /** [DSD_OUTPUT_PCM], [DSD_OUTPUT_DOP] or [DSD_OUTPUT_NATIVE]. */
     fun getDsdOutputMode(): Int {
         val mode = SharedPreferences.getSharedPreferences().getInt(DSD_OUTPUT_MODE, DSD_OUTPUT_PCM)
-        return if (mode == DSD_OUTPUT_DOP) DSD_OUTPUT_DOP else DSD_OUTPUT_PCM
+        return if (mode == DSD_OUTPUT_DOP || mode == DSD_OUTPUT_NATIVE) mode else DSD_OUTPUT_PCM
     }
 
     /** Rate DSD is converted to when it plays as PCM: one of [DSD_PCM_RATES]. */
@@ -463,7 +469,7 @@ object AudioPreferences {
 
     fun setDsdOutputMode(mode: Int) {
         SharedPreferences.getSharedPreferences().edit {
-            putInt(DSD_OUTPUT_MODE, if (mode == DSD_OUTPUT_DOP) DSD_OUTPUT_DOP else DSD_OUTPUT_PCM)
+            putInt(DSD_OUTPUT_MODE, if (mode == DSD_OUTPUT_DOP || mode == DSD_OUTPUT_NATIVE) mode else DSD_OUTPUT_PCM)
         }
     }
 

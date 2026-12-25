@@ -15,24 +15,33 @@ import androidx.media3.extractor.SeekPoint
 import androidx.media3.extractor.TrackOutput
 import com.madmax.player.engine.dsd.DopRoute
 import com.madmax.player.engine.dsd.DopStreamReader
+import com.madmax.player.engine.dsd.DsdPcmStreamReader
+import com.madmax.player.engine.dsd.DsdUnitReader
+import com.madmax.player.preferences.AudioPreferences
 import com.madmax.player.engine.dsd.DsdFormat
 import com.madmax.player.engine.dsd.DsdStreamInfo
 
 /**
- * Plays DSF and DSDIFF files as DoP: the DSD bits are packed, untouched, into 24-bit PCM at the
- * DSD rate / 16 for a DSD DAC on MadMax's USB driver. Needs no FFmpeg.
+ * Plays uncompressed DSF and DSDIFF files, without FFmpeg, in one of two ways decided when the
+ * file is opened:
+ *  - DoP, when [DopRoute] allows it right now: the DSD bits are packed, untouched, into 24-bit PCM
+ *    at the DSD rate / 16 for a DSD DAC on MadMax's USB driver. Once playing, the mixer keeps
+ *    checking and silences DoP rather than let it reach an output that would turn it into noise.
+ *  - Otherwise PCM, converted by MadMax's own DSD to PCM converter ([DsdPcmStreamReader]) at the
+ *    DSD to PCM rate setting.
  *
- * [sniff] only claims a file when [DopRoute] allows DoP for it right now; otherwise the next
- * extractor (FFmpeg) decodes it to PCM as before. Once playing, the mixer keeps checking and
- * silences DoP rather than let it reach an output that would turn it into noise.
+ * DST-compressed DSDIFF is left to the next extractor (FFmpeg).
  */
 @UnstableApi
-class DsdDopExtractor : Extractor {
+class DsdExtractor : Extractor {
 
     private lateinit var extractorOutput: ExtractorOutput
     private var trackOutput: TrackOutput? = null
     private var info: DsdStreamInfo? = null
-    private var reader: DopStreamReader? = null
+    private var reader: DsdUnitReader? = null
+
+    /** Decided in [sniff]: DoP, or PCM by MadMax's converter. */
+    private var asDop = false
 
     private var raw = ByteArray(0)
     private var rawFill = 0
@@ -47,7 +56,8 @@ class DsdDopExtractor : Extractor {
 
     override fun sniff(input: ExtractorInput): Boolean {
         val header = peekHeader(input) ?: return false
-        return DopRoute.whyNotDop(header) == null
+        asDop = DopRoute.isWanted() && DopRoute.whyNotDop(header) == null
+        return true
     }
 
     override fun init(output: ExtractorOutput) {
@@ -96,7 +106,7 @@ class DsdDopExtractor : Extractor {
 
     override fun release() {}
 
-    private fun emit(track: TrackOutput, r: DopStreamReader, length: Int) {
+    private fun emit(track: TrackOutput, r: DsdUnitReader, length: Int) {
         val n = r.pack(raw, length, dataPosition, out)
         if (n > 0) {
             sampleData.reset(out, n)
@@ -111,18 +121,21 @@ class DsdDopExtractor : Extractor {
         val stream = peekHeader(input)
                 ?: throw ParserException.createForMalformedContainer("Not a DSF/DSDIFF file", null)
         input.resetPeekPosition()
-        val r = DopStreamReader(stream)
+        val dop = asDop
+        val pcm = if (dop) null else DsdPcmStreamReader(stream, AudioPreferences.getDsdPcmRate())
+        val r: DsdUnitReader = pcm ?: DopStreamReader(stream)
         info = stream
         reader = r
         raw = ByteArray(r.unitBytes)
         out = ByteArray(r.maxOutputBytes)
+        if (pcm != null) DopRoute.recordPcm(stream, pcm.outputRate)
 
         val format = Format.Builder()
                 .setContainerMimeType(if (stream.container == "DSF") MIME_DSF else MIME_DFF)
                 .setSampleMimeType(MimeTypes.AUDIO_RAW)
-                .setCodecs(CODECS_DOP)
-                .setPcmEncoding(C.ENCODING_PCM_24BIT)
-                .setSampleRate(stream.dopPcmRate)
+                .setCodecs(if (dop) CODECS_DOP else CODECS_DSD_PCM)
+                .setPcmEncoding(if (dop) C.ENCODING_PCM_24BIT else C.ENCODING_PCM_FLOAT)
+                .setSampleRate(pcm?.outputRate ?: stream.dopPcmRate)
                 .setChannelCount(stream.channels)
                 .setAverageBitrate(stream.dsdRate * stream.channels)
                 .setMaxInputSize(r.maxOutputBytes)
@@ -137,7 +150,7 @@ class DsdDopExtractor : Extractor {
         return Extractor.RESULT_CONTINUE
     }
 
-    private fun seekMapFor(stream: DsdStreamInfo, r: DopStreamReader): SeekMap {
+    private fun seekMapFor(stream: DsdStreamInfo, r: DsdUnitReader): SeekMap {
         val durationUs = r.durationUs
         if (durationUs <= 0) return SeekMap.Unseekable(C.TIME_UNSET)
         return object : SeekMap {
@@ -150,7 +163,7 @@ class DsdDopExtractor : Extractor {
         }
     }
 
-    /** Parses the header from peeked bytes, or null when this is not a DSD file DoP can carry. */
+    /** Parses the header from peeked bytes, or null when this is not an uncompressed DSD file. */
     private fun peekHeader(input: ExtractorInput): DsdStreamInfo? {
         val buf = ByteArray(HEADER_BYTES)
         // Check the magic first so sniffing every other file stays cheap.
@@ -179,6 +192,9 @@ class DsdDopExtractor : Extractor {
     companion object {
         /** Format.codecs of a DoP track, so Audio Info can tell it from PCM. */
         const val CODECS_DOP = "dop"
+
+        /** Format.codecs of DSD converted to PCM by MadMax's converter. */
+        const val CODECS_DSD_PCM = "dsd-madmax"
 
         private const val MIME_DSF = "audio/x-dsf"
         private const val MIME_DFF = "audio/x-dff"

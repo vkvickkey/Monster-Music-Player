@@ -687,9 +687,13 @@ internal fun BasePreferenceFragment.buildEngineSection(section: String?): List<P
 
     val dsdOutputPopup = choicePopup(
             R.string.dsd_output, R.string.dsd_output_summary,
-            intArrayOf(AudioPreferences.DSD_OUTPUT_PCM, AudioPreferences.DSD_OUTPUT_DOP),
+            intArrayOf(AudioPreferences.DSD_OUTPUT_PCM, AudioPreferences.DSD_OUTPUT_DOP, AudioPreferences.DSD_OUTPUT_NATIVE),
             {
-                getString(if (it == AudioPreferences.DSD_OUTPUT_DOP) R.string.dsd_output_dop else R.string.dsd_output_pcm)
+                getString(when (it) {
+                    AudioPreferences.DSD_OUTPUT_DOP -> R.string.dsd_output_dop
+                    AudioPreferences.DSD_OUTPUT_NATIVE -> R.string.dsd_output_native
+                    else -> R.string.dsd_output_pcm
+                })
             },
             AudioPreferences::getDsdOutputMode, AudioPreferences::setDsdOutputMode)
 

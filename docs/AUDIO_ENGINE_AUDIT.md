@@ -33,6 +33,56 @@ dithers now (every route takes float; the Dither row is no longer listed as acti
 applied to a bit-perfect stream or DoP. The service's unused renderers factory still builds an old-style
 chain; no player uses it.
 
+## Batch G, DSD to PCM filter and native DSD (built and unit-tested 2026-12-25, not device-tested)
+
+**DSD to PCM, before:** FFmpeg's DSD decoder (a short 8:1 filter to DSD rate / 8), then MadMax's second
+stage: a Kaiser filter about 70 dB down, -6 dB at the output's Nyquist frequency, so the band just above it
+folded back into the top octave.
+
+**Now:** MadMax reads uncompressed DSF/DSDIFF itself (`DsdExtractor`, no FFmpeg needed) and converts the bits
+with its own converter (`dsd/DsdBitDecoder`):
+
+- Stage 1 filters the 1-bit stream and divides by 8 in one step. A DSD bit is +1 or -1, so each byte of
+  history is a table lookup (256 entries per 8 taps): about 128 taps at DSD64 for 16 lookups per sample. It
+  keeps the band up to the output's Nyquist frequency free of aliases with 120 dB of rejection.
+- Then halving stages (`dsd/DsdPcmDecimator`): every stage but the last is a half-band filter (every other
+  tap is zero and skipped); the last is flat (well under 0.001 dB) to 0.2268 x the output rate (40 kHz at
+  176.4 kHz, 20 kHz at 88.2 kHz) and 120 dB down at the output's Nyquist frequency. Nothing folds back, and
+  DSD's ultrasonic noise is removed. All Kaiser-windowed linear-phase FIRs (`dsd/DsdFilterDesign`, MadMax's
+  own design from the textbook formulas).
+- Output 88.2 or 176.4 kHz (the DSD to PCM rate setting), 96 or 192 kHz for the 48 kHz DSD family. DSD64 to
+  DSD512. Same level as before (full modulation = full scale). Seeking restarts the filters on DSD silence.
+- DST-compressed DSDIFF still goes through FFmpeg, now followed by the new halving stages.
+- Audio Info names the decoder ("MadMax DSD converter ...") and, for a DSD file, says what happened to it
+  ("DSD64 -> PCM 176.4 kHz by MadMax's DSD converter (120 dB alias-free filter); not DoP: ...").
+
+**Native DSD (new DSD output choice, off by default, experimental):** "Native DSD over USB when the DAC
+offers it, else DoP". Same conditions as DoP (bit-perfect, nothing that changes samples). Inside MadMax
+the stream stays DoP, so every DoP safety check still applies. When DoP reaches the USB sink and the DAC's
+descriptors offer a UAC2 alt-setting with the raw-data format bit (and no PCM bit) in 32-bit slots, the sink
+switches the DAC to it at the DoP rate / 2 (DSD64: 88.2 kHz words) and the USB driver repacks each two DoP
+frames into one 32-bit big-endian word per channel, oldest bit first (DSD_U32_BE). A sample without a valid
+DoP marker goes out as DSD silence (0x69), so nothing but DSD reaches the raw input. When the audio stops
+being DoP the DAC goes back to its PCM alt-setting. Audio Info says "native DSD64 (raw data, 88200 Hz x
+32-bit words ...)" or why it used DoP. Not known: whether a given DAC wants exactly this word rate and byte
+order (XMOS-style DACs do; some others use little-endian), which is why it is opt-in and the summary says
+to lower the volume the first time.
+
+**Fixed on the way:** the USB alt-setting chooser could pick a DAC's raw DSD alt-setting for a 32-bit PCM
+request (both have 4-byte slots), which would play PCM as loud noise. PCM requests now never get a raw
+alt-setting and native DSD requests only get one.
+
+Tests: `DsdBitDecoderTest` (lookup tables equal plain bit convolution; DSD silence is silent and full
+modulation is full scale; a 1 kHz sigma-delta sine comes out within 0.05 dB at DSD64 to 176.4/88.2 kHz and
+DSD256 to 176.4 kHz; streaming in pieces equals one call; stage 1 at least 119 dB down everywhere that would
+alias), `DsdPcmDecimatorTest` (flat within 0.001 dB at 1/20/40 kHz, tones past Nyquist folded back at least
+110 dB down), `NativeDsdPackerTest` (DoP becomes the original DSD bytes in order; non-DoP becomes DSD
+silence; native word rate rules; native still needs every DoP condition; the native code keeps the same
+rules).
+
+Still open: the converter runs in Kotlin on the loading thread (fast enough in the unit tests, not measured
+on a phone at DSD512). Native DSD has not been tried on a DAC.
+
 ## Batch F, dither at the real output depth and Float64 EQ (built and unit-tested 2026-12-25, not device-tested)
 
 Where MadMax turns float into integers, and what it does there now:
@@ -311,7 +361,7 @@ Native DSP order: preamp → EQ (graphic or parametric) → bass shelf → trebl
 | **D (built 2026-12-25)** | True bit-perfect: bypass DVC, fades, headroom and software volume, or refuse with a reason. USB rate verification, async feedback, release on pause, UAC2 rate ranges. | 4 |
 | **E (built 2026-12-25)** | Global DSP bypass, all-pass filter, Nyquist guard, limiter-on default with auto headroom, atomic coefficient updates. Night Mode before the limiter; look-ahead limiter. | 9 |
 | **F (built 2026-12-25)** | Dither where MadMax converts to integers (AAudio/Oboe/OpenSL ES and USB) at the real output depth, never on 32-bit, DoP or bit-perfect, with no double dither. Optional Float64 EQ cascade. | 7, 9 |
-| G | Better DSD → PCM filter, native DSD where the DAC supports it. | 9 |
+| **G (built 2026-12-25)** | MadMax's own DSD → PCM converter (120 dB, alias-free), no FFmpeg for uncompressed DSD. Native DSD (UAC2 raw data, DSD_U32_BE) where the DAC offers it, opt-in. PCM never sent to a raw DSD alt-setting. | 9 |
 | H | Audio Info: requested vs actual everywhere, real routed device, per-stage active/bypassed/unsupported with reason, refresh on settings change. Per-device profiles. "Reset audio settings". | 8, 9 |
 | I | Signal tests (sine, sweep, noise, impulse; THD+N, aliasing, bit-exact) and the device checklist on speaker, wired, Bluetooth and USB DAC. | all |
 

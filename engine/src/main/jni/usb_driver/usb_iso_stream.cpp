@@ -116,6 +116,7 @@ void UsbIsoStream::convertAndPack(const float *src, uint8_t *dst, int frames) {
 // ------------------------------------------------------------------ //
 
 namespace {
+constexpr int DSD_IDLE_BYTE = 0x69;    // DSD silence byte: four ones, four zeros
 constexpr int DOP_MARKER_A = 0x05;
 constexpr int DOP_MARKER_B = 0xFA;
 constexpr int DOP_IDLE_BYTES = 0x6969; // DSD silence: equal ones and zeros
@@ -134,6 +135,31 @@ void UsbIsoStream::trackDopMarkers(const float *buf, int frames) {
             dopRun_ = isMarker ? 1 : 0;
         }
         dopLastMarker_ = isMarker ? top : 0;
+    }
+}
+
+void UsbIsoStream::packNativeDsd(const float *src, uint8_t *dst, int frames) {
+    for (int f = 0; f < frames; f++) {
+        const float *first = src + (2 * f) * channels_;
+        const float *second = first + channels_;
+        for (int c = 0; c < channels_; c++) {
+            // The 16 DSD bits of each DoP sample, oldest byte first; idle when it isn't DoP.
+            uint8_t bytes[4];
+            const float *halves[2] = {first, second};
+            for (int h = 0; h < 2; h++) {
+                const double x = static_cast<double>(halves[h][c]);
+                const auto s24 = static_cast<int32_t>(std::lround(x * SCALE_24));
+                const int marker = (s24 >> 16) & 0xFF;
+                const bool valid = std::isfinite(x) && (marker == DOP_MARKER_A || marker == DOP_MARKER_B);
+                bytes[2 * h] = valid ? static_cast<uint8_t>((s24 >> 8) & 0xFF) : DSD_IDLE_BYTE;
+                bytes[2 * h + 1] = valid ? static_cast<uint8_t>(s24 & 0xFF) : DSD_IDLE_BYTE;
+            }
+            dst[0] = bytes[0];
+            dst[1] = bytes[1];
+            dst[2] = bytes[2];
+            dst[3] = bytes[3];
+            dst += 4;
+        }
     }
 }
 
@@ -224,13 +250,15 @@ void UsbIsoStream::fillTransferBuffer(libusb_transfer *transfer) {
             const int MAX_SAMPLES = 2048;
             float scratch[MAX_SAMPLES]{};
 
-            int samplesNeeded = framesInPkt * channels_;
+            // Native DSD: each 32-bit DSD frame is made of two DoP frames from the ring buffer.
+            const int dopPerFrame = nativeDsd_ ? 2 : 1;
+            int samplesNeeded = framesInPkt * channels_ * dopPerFrame;
 
             // Hardware clamp to prevent stack corruption
             if (samplesNeeded > MAX_SAMPLES) {
                 LOGE("CRITICAL: samplesNeeded (%d) exceeds scratch buffer (%d). Truncating.",
                      samplesNeeded, MAX_SAMPLES);
-                samplesNeeded = MAX_SAMPLES;
+                samplesNeeded = MAX_SAMPLES - MAX_SAMPLES % (channels_ * dopPerFrame);
             }
 
             const uint32_t got = ringBuffer_.read(scratch, static_cast<uint32_t>(samplesNeeded));
@@ -243,8 +271,12 @@ void UsbIsoStream::fillTransferBuffer(libusb_transfer *transfer) {
                 fillDopSilence(scratch + realFrames * channels_, padFrames);
             }
 
-            // Convert float → packed PCM
-            convertAndPack(scratch, bufferPtr, samplesNeeded / channels_);
+            // Convert float → packed PCM, or DoP → raw DSD
+            if (nativeDsd_) {
+                packNativeDsd(scratch, bufferPtr, samplesNeeded / channels_ / 2);
+            } else {
+                convertAndPack(scratch, bufferPtr, samplesNeeded / channels_);
+            }
         }
 
         bufferPtr += pkt.length;

@@ -22,10 +22,10 @@ object DopRoute {
         private set
 
     fun conditions(): DopRoutePolicy.Conditions = DopRoutePolicy.Conditions(
-            mode = if (AudioPreferences.getDsdOutputMode() == AudioPreferences.DSD_OUTPUT_DOP) {
-                DopRoutePolicy.MODE_DOP
-            } else {
-                DopRoutePolicy.MODE_PCM
+            mode = when (AudioPreferences.getDsdOutputMode()) {
+                AudioPreferences.DSD_OUTPUT_NATIVE -> DopRoutePolicy.MODE_NATIVE
+                AudioPreferences.DSD_OUTPUT_DOP -> DopRoutePolicy.MODE_DOP
+                else -> DopRoutePolicy.MODE_PCM
             },
             usbExclusiveActive = UsbDacManager.isActive,
             bitPerfectEnabled = AudioPreferences.isBitPerfectEnabled(),
@@ -40,8 +40,20 @@ object DopRoute {
             channelSwap = AudioPreferences.isChannelSwapEnabled()
     )
 
-    /** True when the user asked for DoP at all; cheap, for the extractor factory. */
-    fun isWanted(): Boolean = AudioPreferences.getDsdOutputMode() == AudioPreferences.DSD_OUTPUT_DOP
+    /** True when the user asked for DoP (or native DSD, which travels as DoP inside MadMax). */
+    fun isWanted(): Boolean = AudioPreferences.getDsdOutputMode() != AudioPreferences.DSD_OUTPUT_PCM
+
+    /** True when the user asked for native DSD where the DAC offers it. */
+    fun wantsNative(): Boolean = AudioPreferences.getDsdOutputMode() == AudioPreferences.DSD_OUTPUT_NATIVE
+
+    /** Last native DSD decision, for Audio Info; empty when native DSD isn't asked for. */
+    @Volatile
+    var nativeStatus: String = ""
+
+    fun recordNative(status: String) {
+        if (status != nativeStatus) Log.i(TAG, status)
+        nativeStatus = status
+    }
 
     /** Null when [info] may start as DoP, else why it plays as PCM. Records the result in [status]. */
     fun whyNotDop(info: DsdStreamInfo): String? {
@@ -53,6 +65,18 @@ object DopRoute {
         }
         Log.i(TAG, status)
         return reason
+    }
+
+    /**
+     * Records that [info] plays as PCM through MadMax's own converter at [outputRate], keeping the
+     * reason DoP was not used (when DoP was asked for), for Audio Info.
+     */
+    fun recordPcm(info: DsdStreamInfo, outputRate: Int) {
+        val why = if (isWanted()) status.substringAfter("→ PCM (", "").substringBefore(')') else ""
+        status = "${info.rateName} → PCM ${outputRate / 1000.0} kHz by MadMax's DSD converter " +
+                "(${DsdFilterDesign.STOPBAND_DB.toInt()} dB alias-free filter)" +
+                if (why.isNotEmpty()) "; not DoP: $why" else ""
+        Log.i(TAG, status)
     }
 
     /** Last remastering decision, for Audio Info. Empty while remastering is off. */
@@ -87,8 +111,8 @@ object DopRoute {
             Log.e(TAG, "USB format query failed", e)
             null
         } ?: return false
-        if (format.sampleRate != rate) return false
-        return DopRoutePolicy.shouldRemaster(setting, true, format.sampleRate, format.bitResolution, channels)
+        if (format.pipelineRate != rate) return false
+        return DopRoutePolicy.shouldRemaster(setting, true, format.pipelineRate, format.pipelineBits, channels)
     }
 
     /**
@@ -105,6 +129,6 @@ object DopRoute {
             null
         } ?: return false
         if (format.channels != channels) return false
-        return DopRoutePolicy.isSafeToPlay(c, dopRate, format.sampleRate, format.bitResolution)
+        return DopRoutePolicy.isSafeToPlay(c, dopRate, format.pipelineRate, format.pipelineBits)
     }
 }

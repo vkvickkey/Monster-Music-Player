@@ -66,6 +66,10 @@ static int g_cached_sample_rate = 0;
 static int g_cached_bit_depth = 0;
 static int g_cached_channels = 0;
 
+/** The active alt-setting is the DAC's raw (native) DSD one; the stream repacks DoP. */
+static bool g_native_dsd = false;
+static bool g_cached_native_dsd = false;
+
 /** The rate the DAC reported back after the last rate change (0 when it doesn't answer). */
 static int g_confirmed_sample_rate = 0;
 
@@ -79,6 +83,8 @@ static void reset_format_state() {
     g_cached_sample_rate = 0;
     g_cached_bit_depth = 0;
     g_cached_channels = 0;
+    g_cached_native_dsd = false;
+    g_native_dsd = false;
     g_confirmed_sample_rate = 0;
 }
 
@@ -318,7 +324,7 @@ static bool ensure_device_parsed() {
 JNIEXPORT jboolean JNICALL
 Java_com_madmax_player_engine_usb_UsbDacDriver_nativeNegotiateFormat(
         JNIEnv * /*env*/, jobject /*thiz*/,
-        jint sampleRate, jint bitDepth, jint channels, jboolean strictRate) {
+        jint sampleRate, jint bitDepth, jint channels, jboolean strictRate, jboolean nativeDsd) {
 
     if (g_usb_handle == nullptr) {
         LOGE("nativeNegotiateFormat called but no device is open");
@@ -334,8 +340,10 @@ Java_com_madmax_player_engine_usb_UsbDacDriver_nativeNegotiateFormat(
     // (notably the HiBy FC3) return "Entity not found" when asked to
     // re-activate an already-active alt-setting via libusb_set_interface_alt_setting.
     // Reusing the cached state avoids that error and makes pause/resume gapless.
+    const bool wantDsd = nativeDsd == JNI_TRUE;
     if (g_active_alt_idx >= 0 && g_cached_sample_rate == sampleRate &&
-        g_cached_bit_depth == bitDepth && g_cached_channels == channels) {
+        g_cached_bit_depth == bitDepth && g_cached_channels == channels &&
+        g_cached_native_dsd == wantDsd) {
         LOGI("Format unchanged (%d Hz / %d-bit / %d ch) — reusing cached alt-setting %d",
              sampleRate, bitDepth, channels, g_active_alt_idx);
         return JNI_TRUE;
@@ -345,6 +353,7 @@ Java_com_madmax_player_engine_usb_UsbDacDriver_nativeNegotiateFormat(
     req.sampleRate = static_cast<uint32_t>(sampleRate);
     req.bitDepth = static_cast<uint8_t>(bitDepth);
     req.channels = static_cast<uint8_t>(channels);
+    req.nativeDsd = wantDsd;
 
     uint32_t confirmed = 0;
     int chosenIdx = uac_negotiate_format(g_usb_handle, &g_device_info, req, &confirmed);
@@ -369,6 +378,8 @@ Java_com_madmax_player_engine_usb_UsbDacDriver_nativeNegotiateFormat(
         g_cached_sample_rate = sampleRate;
         g_cached_bit_depth = bitDepth;
         g_cached_channels = channels;
+        g_cached_native_dsd = wantDsd;
+        g_native_dsd = wantDsd;
         uac_set_volume(g_usb_handle, &g_device_info, /*0 dB in Q8.8 =*/0x0000);
     } else {
         LOGE("Format negotiation failed — DAC cannot stream at %d Hz / %d-bit / %d ch. "
@@ -462,6 +473,7 @@ Java_com_madmax_player_engine_usb_UsbDacDriver_nativeStartStream(
 
     g_iso_stream = new UsbIsoStream();
     g_iso_stream->setDither(g_dither_type.load(std::memory_order_relaxed));
+    g_iso_stream->setNativeDsd(g_native_dsd);
 
     const bool ok = g_iso_stream->start(
             g_usb_ctx, g_usb_handle, chosen,
@@ -612,14 +624,34 @@ Java_com_madmax_player_engine_usb_UsbDacDriver_nativeGetActiveFormat(
         return nullptr;
     }
     const UacAltSetting &alt = g_device_info.altSettings[g_active_alt_idx];
-    const jint values[4] = {
+    const jint values[5] = {
             static_cast<jint>(g_negotiated_sample_rate),
             static_cast<jint>(alt.bBitResolution),
             static_cast<jint>(alt.bSubslotSize),
-            static_cast<jint>(alt.bNrChannels)};
-    jintArray out = env->NewIntArray(4);
-    if (out != nullptr) env->SetIntArrayRegion(out, 0, 4, values);
+            static_cast<jint>(alt.bNrChannels),
+            static_cast<jint>(g_native_dsd ? 1 : 0)};
+    jintArray out = env->NewIntArray(5);
+    if (out != nullptr) env->SetIntArrayRegion(out, 0, 5, values);
     return out;
+}
+
+/**
+ * True when the DAC has a native (raw) DSD alt-setting for [channels]: UAC2, raw-data format,
+ * 4-byte slots. Only that, from the descriptors; whether it plays is up to the DAC.
+ */
+JNIEXPORT jboolean JNICALL
+Java_com_madmax_player_engine_usb_UsbDacDriver_nativeHasNativeDsd(
+        JNIEnv * /*env*/, jobject /*thiz*/, jint channels) {
+    if (g_usb_handle == nullptr || !ensure_device_parsed()) return JNI_FALSE;
+    if (g_device_info.uacVersion != 2) return JNI_FALSE;
+    for (int i = 0; i < g_device_info.altSettingCount; i++) {
+        const UacAltSetting &alt = g_device_info.altSettings[i];
+        if (alt.endpointAddress != 0 && alt.bFormatType == FORMAT_TYPE_I &&
+            uac_alt_is_raw_dsd(alt) && alt.bSubslotSize == 4 && alt.bNrChannels == channels) {
+            return JNI_TRUE;
+        }
+    }
+    return JNI_FALSE;
 }
 
 /**
