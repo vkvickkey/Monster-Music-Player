@@ -501,6 +501,54 @@ int uac_negotiate_format(libusb_device_handle *handle,
     return bestIdx;
 }
 
+/**
+ * Puts [want] (1/256 dB) inside the DAC's volume range [min, max] and onto its step [res],
+ * rounding down, so the DAC never gets a value it must refuse. Unknown range: [want] as is.
+ */
+int16_t uac_fit_volume(int16_t want, int16_t min, int16_t max, int16_t res) {
+    if (min > max) return want;
+    int32_t v = want;
+    if (v < min) v = min;
+    if (v > max) v = max;
+    if (res > 0) v = min + (v - min) / res * res;
+    return static_cast<int16_t>(v);
+}
+
+/**
+ * Reads a Feature Unit's volume range: UAC1 GET_MIN / GET_MAX / GET_RES, UAC2 one RANGE request
+ * (wNumSubRanges, then MIN, MAX, RES per sub-range, 2 bytes each). Values in 1/256 dB.
+ *
+ * @return False when the DAC doesn't answer; the caller then sends the value unchanged.
+ */
+static bool read_volume_range(libusb_device_handle *handle, const UacDeviceInfo *info,
+                              uint8_t unitId, int16_t *min, int16_t *max, int16_t *res) {
+    const uint16_t wValue = static_cast<uint16_t>(FU_CS_VOLUME << 8);  // channel 0 = master
+    const uint16_t wIndex = static_cast<uint16_t>((unitId << 8) | info->acInterfaceNumber);
+    auto s16 = [](const uint8_t *q) { return static_cast<int16_t>(q[0] | (q[1] << 8)); };
+    if (info->uacVersion == 2) {
+        uint8_t buf[2 + 6 * 8] = {};
+        const int got = libusb_control_transfer(handle, 0xA1, UAC2_REQUEST_RANGE, wValue, wIndex,
+                                                buf, sizeof(buf), 1000);
+        if (got < 8) return false;
+        const int ranges = (buf[0] | (buf[1] << 8));
+        const int complete = (got - 2) / 6;
+        const int n = ranges < complete ? ranges : complete;
+        if (n <= 0) return false;
+        *min = s16(buf + 2);
+        *res = s16(buf + 6);
+        *max = s16(buf + 2 + (n - 1) * 6 + 2);
+        return true;
+    }
+    uint8_t v[2] = {};
+    if (libusb_control_transfer(handle, 0xA1, UAC_GET_MIN, wValue, wIndex, v, 2, 1000) < 2) return false;
+    *min = s16(v);
+    if (libusb_control_transfer(handle, 0xA1, UAC_GET_MAX, wValue, wIndex, v, 2, 1000) < 2) return false;
+    *max = s16(v);
+    // A DAC without a step answer gets the finest step.
+    *res = libusb_control_transfer(handle, 0xA1, UAC_GET_RES, wValue, wIndex, v, 2, 1000) < 2 ? 1 : s16(v);
+    return true;
+}
+
 void uac_set_volume(libusb_device_handle *handle,
                     const UacDeviceInfo *info,
                     int16_t volumeDb256) {
@@ -514,6 +562,20 @@ void uac_set_volume(libusb_device_handle *handle,
         const UacFeatureUnit &fu = info->featureUnits[i];
         if (!fu.hasVolume)
             continue;
+
+        // Fit the request into the DAC's own range: a DAC whose top is below 0 dB would refuse
+        // 0 dB and stay at whatever (maybe low) volume it had; the closest value it takes is its top.
+        int16_t vMin = 0, vMax = 0, vRes = 0;
+        if (read_volume_range(handle, info, fu.bUnitID, &vMin, &vMax, &vRes)) {
+            const int16_t fitted = uac_fit_volume(volumeDb256, vMin, vMax, vRes);
+            LOGI("Feature Unit %d: volume range %.2f to %.2f dB, step %.3f dB; %.2f dB asked, %.2f dB sent",
+                 fu.bUnitID, vMin / 256.0f, vMax / 256.0f, vRes / 256.0f,
+                 volumeDb256 / 256.0f, fitted / 256.0f);
+            volumeDb256 = fitted;
+        } else {
+            LOGD("Feature Unit %d: volume range not answered; sending %.2f dB as asked",
+                 fu.bUnitID, volumeDb256 / 256.0f);
+        }
 
         // Volume is a signed 16-bit value in 1/256 dB steps (Q8.8 fixed-point).
         // 0x0000 = 0 dB, 0x0100 = +1 dB, 0xFF00 = -1 dB.

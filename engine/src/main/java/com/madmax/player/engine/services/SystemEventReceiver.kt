@@ -19,6 +19,9 @@ import com.madmax.player.repository.services.AudioDatabaseService
  *  - Pause On Screen Off: pauses when the screen turns off.
  *  - Wait For Storage: when a card or USB drive is mounted and the player stopped (usually
  *    because its file was not readable yet), prepares again and resumes if it had been playing.
+ *  - Storage removed: when the card or USB drive that holds the current song is ejected or
+ *    pulled out, stops cleanly (queue and position kept) instead of failing on a read error,
+ *    and remembers whether it was playing, so Wait For Storage resumes it when it comes back.
  *  - Pause At Volume 0: pauses when the music volume is turned all the way down and resumes
  *    when it is turned up again (only if it was this option that paused).
  *  - Rescan When Storage Changes: when a card or USB drive is mounted or removed, starts a
@@ -80,6 +83,21 @@ internal class SystemEventReceiver(
         }
     }
 
+    private val ejectReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action !in EJECT_ACTIONS) return
+            val p = playerOrNull() ?: return
+            val item = p.currentMediaItem?.localConfiguration?.uri ?: return
+            if (!isOnVolume(item.scheme, item.path, intent.data?.path)) return
+            if (p.playbackState == Player.STATE_IDLE) return
+            Log.i(TAG, "Storage ${intent.action} (${intent.data}) holds the current song: stopping")
+            waitingForStorage = p.playWhenReady
+            // stop() keeps the queue and the position and closes the file on the removed drive.
+            p.pause()
+            p.stop()
+        }
+    }
+
     private val handler = Handler(Looper.getMainLooper())
 
     private val startRescan = Runnable {
@@ -103,6 +121,11 @@ internal class SystemEventReceiver(
                 IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
         val mount = IntentFilter(Intent.ACTION_MEDIA_MOUNTED).apply { addDataScheme("file") }
         ContextCompat.registerReceiver(context, mountReceiver, mount, ContextCompat.RECEIVER_EXPORTED)
+        val eject = IntentFilter().apply {
+            EJECT_ACTIONS.forEach { addAction(it) }
+            addDataScheme("file")
+        }
+        ContextCompat.registerReceiver(context, ejectReceiver, eject, ContextCompat.RECEIVER_EXPORTED)
         // System broadcast (not in the public SDK constants, but sent by every Android version).
         ContextCompat.registerReceiver(context, volumeReceiver,
                 IntentFilter(VOLUME_CHANGED_ACTION), ContextCompat.RECEIVER_EXPORTED)
@@ -124,14 +147,30 @@ internal class SystemEventReceiver(
         try {
             context.unregisterReceiver(screenReceiver)
             context.unregisterReceiver(mountReceiver)
+            context.unregisterReceiver(ejectReceiver)
             context.unregisterReceiver(volumeReceiver)
         } catch (e: IllegalArgumentException) {
             Log.w(TAG, "Receivers were not registered")
         }
     }
 
-    private companion object {
-        const val TAG = "SystemEventReceiver"
+    companion object {
+        private const val TAG = "SystemEventReceiver"
+
+        /** Sent before a drive is unmounted, when it was unmounted, and when it was pulled out. */
+        private val EJECT_ACTIONS = listOf(
+                Intent.ACTION_MEDIA_EJECT, Intent.ACTION_MEDIA_UNMOUNTED, Intent.ACTION_MEDIA_BAD_REMOVAL)
+
+        /**
+         * True when a song at [itemPath] (a `file` URI) lives on the drive mounted at
+         * [volumePath]. Content URIs can't be matched; a read error handles those.
+         */
+        fun isOnVolume(itemScheme: String?, itemPath: String?, volumePath: String?): Boolean {
+            if (itemScheme != "file" || itemPath.isNullOrEmpty() || volumePath.isNullOrEmpty()) return false
+            val volume = volumePath.trimEnd('/')
+            return volume.isNotEmpty() && itemPath.startsWith("$volume/")
+        }
+
         const val VOLUME_CHANGED_ACTION = "android.media.VOLUME_CHANGED_ACTION"
         const val EXTRA_STREAM_TYPE = "android.media.EXTRA_VOLUME_STREAM_TYPE"
         const val EXTRA_VOLUME = "android.media.EXTRA_VOLUME_STREAM_VALUE"

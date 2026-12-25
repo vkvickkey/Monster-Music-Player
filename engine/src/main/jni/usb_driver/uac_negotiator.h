@@ -31,6 +31,9 @@ int uac_negotiate_format(libusb_device_handle *handle,
  * This is a best-effort call — many DACs ignore software volume requests when
  * hardware volume knobs are present. Failure is logged but does not abort playback.
  */
+/** Fits [want] into [min, max] on the [res] grid (all 1/256 dB); see uac_negotiator.cpp. */
+int16_t uac_fit_volume(int16_t want, int16_t min, int16_t max, int16_t res);
+
 void uac_set_volume(libusb_device_handle *handle,
                     const UacDeviceInfo *info,
                     int16_t volumeDb256);

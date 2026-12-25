@@ -764,3 +764,11 @@ Built and unit-tested only. Nothing here has been tried on a phone.
 - [ ] "Silence level" slider: −80 keeps quiet fade-outs; −40 also cuts tape hiss. Applies from the next song.
 - [ ] Skip silence off: nothing is cut anywhere.
 - [ ] Resume on app start on: pause, swipe the app away (service keeps running), reopen it: playback starts. Rotating the phone while paused does not start it.
+
+## 54. Storage removal and USB volume range (2026-12-25, code only)
+
+- [ ] Play a song from an SD card or USB drive, eject it in Settings: playback stops, no error, queue and position kept.
+- [ ] Put the drive back with "Wait for storage" on: the song resumes where it stopped. With it off: it stays stopped until Play.
+- [ ] Remove a drive that holds a song that is not playing: nothing happens to playback.
+- [ ] USB DAC with a software volume: log shows "volume range … asked, … sent"; the DAC plays at full level, not stuck low.
+- [ ] USB DAC with a hardware knob only: log shows the range was not answered; playback is unchanged.

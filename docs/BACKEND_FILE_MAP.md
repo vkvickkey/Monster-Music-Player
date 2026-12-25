@@ -33,6 +33,28 @@ Short paths: `jni/` = `engine/src/main/jni/`, `eng/` = `engine/src/main/java/com
 | 19 | Audio analysis | `music/.../analysis/AudioAnalyzer.kt`, `LoudnessMeter.kt`, `TruePeakMeter.kt`, `StereoMeter.kt`, `BitDepthMeter.kt`, `SpectrogramBuilder.kt`, `AudioAnalysisResult.kt` | Integrated / momentary / short-term LUFS, loudness range, true peak, suggested gain, PLR, DR, clipping, DC offset, L/R correlation, side/mid, polarity, leading/trailing silence, upsampling and fake-bit-depth detection, spectrum, spectrogram | Nothing missing found |
 | 20 | Output capability detection | `eng/output/AudioCapabilityProbe.kt`, `eng/output/AudioAutoConfig.kt`, `eng/usb/UsbDacManager.kt`, `jni/usb_driver/uac_parser.cpp` | Rates, encodings and channel counts per output from Android and from the DAC's own descriptors; shown in Audio Info (Batches D, H) | Same as row 10 |
 
+## The development-area status table, checked against the code
+
+| Area | Table says | What the code really has | Files | Left |
+|---|---|---|---|---|
+| Playback engine | Developed | Own sink and chain on every output | rows 1, 16 | Media3 still decodes and queues |
+| Audio decoder | Developed | MediaCodec + FFmpeg | row 2 | Decoder fallback order not re-audited |
+| Native DSP | Developed | Yes | `jni/dsp/dsp-engine.cpp` | Signal test on a phone |
+| 64-bit pipeline | Missing | **Partial, not missing:** every biquad computes in double; the Float64 option runs the whole EQ + bass/treble cascade in 64-bit | row 3 | Effects, limiter and resampler I/O are 32-bit float |
+| Equalizer | Developed | Yes, with an on-phone accuracy check | row 4 | Phone run |
+| Resampler | Implemented | Three engines, quality settings, signal tests | row 6 | Audio-thread buffer growth in SoX/SWR |
+| Dithering | Implemented | TPDF, Lipshitz, F-weighted, E-weighted, three Shibata curves; noise-shaping check on the phone | row 7 | AudioTrack route can't be dithered by MadMax |
+| ReplayGain | Implemented | Track/album, preamp, fallback, peak protection, R128 | row 8 | `iTunNORM` / `RVA2` tags |
+| DVC | Implemented | Yes; leveler fix | row 9 | Phone listening test |
+| Bit-Perfect | Partial | Android 14+ and USB paths, bypass rules | row 10 | Phone tests per DAC |
+| DSD | Partial | DSF/DFF → PCM, DoP, native DSD, PCM → DSD remastering | row 11 | Phone test with a DoP DAC |
+| USB audio | Partial | Own UAC1/UAC2 driver. **Today (code only):** hardware volume now reads the DAC's own range (UAC1 GET_MIN/GET_MAX/GET_RES, UAC2 RANGE) and fits the value into it, so a DAC whose top is below 0 dB gets its top instead of refusing | `jni/usb_driver/uac_negotiator.cpp` (`read_volume_range`, `uac_fit_volume`, `uac_set_volume`) | USB latency is a 50 ms estimate |
+| Crossfade / Gapless | Developed | Yes; skip silence now keeps pauses inside songs | rows 14, 15 | Phone test |
+| Audio Focus | Partial | Calls, ducking, resume after call/loss/headset/Bluetooth/mount/app start and reopen. **Today (code only):** when the card or USB drive with the current song is ejected or pulled out, playback stops cleanly (queue and position kept) and "Wait for storage" resumes it when the drive comes back | `eng/services/SystemEventReceiver.kt`, `StorageEjectTest` | Phone test with a card or USB drive |
+| Audio analysis | Partial | **Complete in code:** every metric in row 19 | row 19 | — |
+| Tracker formats | Missing | **Missing.** No MOD/XM/IT/S3M decoder; the bundled FFmpeg is not built with libopenmpt | — | Needs libopenmpt (BSD licence) added to the native build: a new download |
+| Chromecast | Missing | **Missing.** No Cast code or dependency | — | Needs Media3 Cast + Google Play services, Play flavour only (FOSS can't use Google services): a new dependency |
+
 ## The features in Poweramp's own list, and MadMax's version
 
 | Feature | MadMax files | Notes |
