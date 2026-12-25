@@ -1,5 +1,8 @@
 package com.madmax.player.adapters.ui.lists
 
+import com.madmax.player.utils.queuedrag.QueueDragItem
+import com.madmax.player.utils.queuedrag.QueueDragSource
+
 import com.madmax.player.core.library.TrackNumbers
 import com.madmax.player.preferences.LibraryPreferences
 import android.annotation.SuppressLint
@@ -31,7 +34,7 @@ import com.bumptech.glide.Glide
  * Shows folders first (full-width), then songs below.
  * Both folder rows and song rows respect the current grid type setting.
  */
-class AdapterFolderHierarchy(contents: FolderHierarchyContents) : RecyclerView.Adapter<VerticalListViewHolder>() {
+class AdapterFolderHierarchy(contents: FolderHierarchyContents) : RecyclerView.Adapter<VerticalListViewHolder>(), QueueDragSource {
 
     private var callbacks: GeneralAdapterCallbacks? = null
 
@@ -48,6 +51,12 @@ class AdapterFolderHierarchy(contents: FolderHierarchyContents) : RecyclerView.A
     }
 
     override fun getItemCount(): Int = folderCount + songCount
+
+    override fun queueDragItem(position: Int): QueueDragItem? = if (position < folderCount) {
+        folders.getOrNull(position)?.let { QueueDragItem.Paths(it.songPaths, QueueDragItem.Order.FOLDER) }
+    } else {
+        songs.getOrNull(position - folderCount)?.let { QueueDragItem.Song(it) }
+    }
 
     override fun getItemId(position: Int): Long {
         return if (position < folderCount) {

@@ -1,5 +1,8 @@
 package com.madmax.player.adapters.ui.lists
 
+import com.madmax.player.utils.queuedrag.QueueDragItem
+import com.madmax.player.utils.queuedrag.QueueDragSource
+
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.recyclerview.widget.AsyncDifferConfig
@@ -19,7 +22,7 @@ import com.madmax.player.preferences.YearPreferences
 import com.madmax.player.repository.models.YearGroup
 import com.madmax.player.shared.utils.ViewUtils.gone
 
-class AdapterYear(initial: List<YearGroup>) : FastScrollAdapter<VerticalListViewHolder>() {
+class AdapterYear(initial: List<YearGroup>) : FastScrollAdapter<VerticalListViewHolder>(), QueueDragSource {
 
     private var callbacks: GeneralAdapterCallbacks? = null
 
@@ -85,6 +88,9 @@ class AdapterYear(initial: List<YearGroup>) : FastScrollAdapter<VerticalListView
 
     override fun getItemId(position: Int): Long = list[position].id
     override fun getItemCount(): Int = list.size
+
+    override fun queueDragItem(position: Int): QueueDragItem? =
+            list.getOrNull(position)?.let { QueueDragItem.Paths(it.songPaths, QueueDragItem.Order.YEAR) }
     override fun getItemViewType(position: Int): Int {
         val mode = YearPreferences.getGridSize()
         return when {

@@ -1,5 +1,8 @@
 package com.madmax.player.adapters.ui.lists
 
+import com.madmax.player.utils.queuedrag.QueueDragItem
+import com.madmax.player.utils.queuedrag.QueueDragSource
+
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.recyclerview.widget.AsyncDifferConfig
@@ -20,7 +23,7 @@ import com.madmax.player.preferences.AlbumPreferences
 import com.madmax.player.repository.models.Album
 import com.bumptech.glide.Glide
 
-class AdapterAlbums(initial: List<Album>) : FastScrollAdapter<VerticalListViewHolder>() {
+class AdapterAlbums(initial: List<Album>) : FastScrollAdapter<VerticalListViewHolder>(), QueueDragSource {
 
     private var generalAdapterCallbacks: GeneralAdapterCallbacks? = null
 
@@ -102,6 +105,9 @@ class AdapterAlbums(initial: List<Album>) : FastScrollAdapter<VerticalListViewHo
     }
 
     override fun getItemCount(): Int = albums.size
+
+    override fun queueDragItem(position: Int): QueueDragItem? =
+            albums.getOrNull(position)?.let { QueueDragItem.Paths(it.songPaths, QueueDragItem.Order.ALBUM) }
 
     override fun onViewRecycled(holder: VerticalListViewHolder) {
         super.onViewRecycled(holder)

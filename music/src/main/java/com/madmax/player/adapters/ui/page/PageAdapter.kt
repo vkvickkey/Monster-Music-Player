@@ -1,5 +1,8 @@
 package com.madmax.player.adapters.ui.page
 
+import com.madmax.player.utils.queuedrag.QueueDragItem
+import com.madmax.player.utils.queuedrag.QueueDragSource
+
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
@@ -60,7 +63,7 @@ import com.bumptech.glide.Glide
 class PageAdapter(
         private var data: PageData,
         private val pageType: PageType
-) : RecyclerView.Adapter<VerticalListViewHolder>() {
+) : RecyclerView.Adapter<VerticalListViewHolder>(), QueueDragSource {
 
     private var listener: GeneralAdapterCallbacks? = null
     private val items = mutableListOf<PageItem>()
@@ -444,6 +447,9 @@ class PageAdapter(
     }
 
     override fun getItemCount(): Int = items.size
+
+    override fun queueDragItem(position: Int): QueueDragItem? =
+            (items.getOrNull(position) as? PageItem.SongItem)?.let { QueueDragItem.Song(it.audio) }
 
     override fun onViewRecycled(holder: VerticalListViewHolder) {
         super.onViewRecycled(holder)

@@ -1,5 +1,8 @@
 package com.madmax.player.adapters.ui.lists
 
+import com.madmax.player.utils.queuedrag.QueueDragItem
+import com.madmax.player.utils.queuedrag.QueueDragSource
+
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.recyclerview.widget.AsyncDifferConfig
@@ -45,7 +48,7 @@ import com.bumptech.glide.Glide
  *
  * @author Hamza417
  */
-class AdapterSearch : FastScrollAdapter<VerticalListViewHolder>() {
+class AdapterSearch : FastScrollAdapter<VerticalListViewHolder>(), QueueDragSource {
 
     private var generalAdapterCallbacks: GeneralAdapterCallbacks? = null
 
@@ -136,6 +139,16 @@ class AdapterSearch : FastScrollAdapter<VerticalListViewHolder>() {
         get() = differ.currentList
 
     override fun getItemCount(): Int = items.size
+
+    override fun queueDragItem(position: Int): QueueDragItem? = when (val item = items.getOrNull(position)) {
+        is SearchAdapterItem.SongItem -> QueueDragItem.Song(item.audio)
+        is SearchAdapterItem.AlbumItem -> QueueDragItem.Paths(item.album.songPaths, QueueDragItem.Order.ALBUM)
+        is SearchAdapterItem.ArtistItem -> QueueDragItem.Paths(item.artist.songPaths, QueueDragItem.Order.ARTIST)
+        is SearchAdapterItem.GenreItem -> QueueDragItem.Paths(item.genre.songPaths, QueueDragItem.Order.GENRE)
+        is SearchAdapterItem.ComposerItem -> QueueDragItem.Paths(item.composer.songPaths, QueueDragItem.Order.COMPOSER)
+        is SearchAdapterItem.YearItem -> QueueDragItem.Paths(item.yearGroup.songPaths, QueueDragItem.Order.YEAR)
+        else -> null
+    }
 
     override fun getItemViewType(position: Int): Int {
         return when (items[position]) {

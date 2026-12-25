@@ -784,3 +784,16 @@ Built and unit-tested only. Nothing here has been tried on a phone.
 - [ ] Audio Info: compression "Rendered from the score (tracker module)", decoder reason names libopenmpt, input 48 kHz.
 - [ ] EQ, DVC, effects and crossfade work on modules like on any song.
 - [ ] Memory: play a 10-minute module; the app's memory stays near what a FLAC uses (no jump of 100+ MB).
+
+## 56. Drag to queue (2026-12-25, code only)
+
+- [ ] Songs list: touch a song, move right: it lifts at once and follows the finger; "Add to queue" slides in at the right edge.
+- [ ] Release on the target: "Added to queue"; the song is last in the queue; the playing song keeps playing from the same point.
+- [ ] Release anywhere else, or move back left first: the song flies back to its row; the queue is unchanged; nothing starts playing.
+- [ ] A plain tap still plays; up/down still scrolls (including a slightly sideways scroll); a long press still opens the menu.
+- [ ] Same from: album, artist, playlist, folder, genre and year pages; Favorites, Recently added/played, Most played/skipped; Search results; the folder tree (songs and sub-folders).
+- [ ] Dragging an album, artist, playlist, folder or genre row adds all its songs, in the order its page shows them.
+- [ ] Grid layout: dragging a tile right works the same.
+- [ ] The playing queue's own drag-to-reorder and swipe-to-remove are unchanged.
+- [ ] Rotate or leave the screen right after a drop: no crash.
+

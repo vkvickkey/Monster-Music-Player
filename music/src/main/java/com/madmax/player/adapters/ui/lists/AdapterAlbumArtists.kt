@@ -1,5 +1,8 @@
 package com.madmax.player.adapters.ui.lists
 
+import com.madmax.player.utils.queuedrag.QueueDragItem
+import com.madmax.player.utils.queuedrag.QueueDragSource
+
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.recyclerview.widget.AsyncDifferConfig
@@ -26,7 +29,7 @@ import com.madmax.player.repository.models.Artist
  *
  * @author Hamza417
  */
-class AdapterAlbumArtists(initial: List<Artist>) : FastScrollAdapter<VerticalListViewHolder>() {
+class AdapterAlbumArtists(initial: List<Artist>) : FastScrollAdapter<VerticalListViewHolder>(), QueueDragSource {
 
     private var generalAdapterCallbacks: GeneralAdapterCallbacks? = null
 
@@ -99,6 +102,9 @@ class AdapterAlbumArtists(initial: List<Artist>) : FastScrollAdapter<VerticalLis
     }
 
     override fun getItemCount(): Int = albumArtists.size
+
+    override fun queueDragItem(position: Int): QueueDragItem? =
+            albumArtists.getOrNull(position)?.let { QueueDragItem.Paths(it.songPaths, QueueDragItem.Order.ARTIST) }
 
     override fun getItemViewType(position: Int): Int {
         val mode = AlbumArtistPreferences.getGridSize()

@@ -1,5 +1,8 @@
 package com.madmax.player.adapters.ui.lists
 
+import com.madmax.player.utils.queuedrag.QueueDragItem
+import com.madmax.player.utils.queuedrag.QueueDragSource
+
 import com.madmax.player.core.library.TrackNumbers
 import com.madmax.player.preferences.LibraryPreferences
 import android.annotation.SuppressLint
@@ -26,7 +29,7 @@ import com.madmax.player.repository.utils.AudioUtils.getProperTitle
 import com.madmax.player.utils.AdapterUtils.addAudioQualityIcon
 import com.bumptech.glide.Glide
 
-class AdapterSongs(initial: List<Audio>) : FastScrollAdapter<VerticalListViewHolder>() {
+class AdapterSongs(initial: List<Audio>) : FastScrollAdapter<VerticalListViewHolder>(), QueueDragSource {
 
     private var generalAdapterCallbacks: GeneralAdapterCallbacks? = null
 
@@ -113,6 +116,9 @@ class AdapterSongs(initial: List<Audio>) : FastScrollAdapter<VerticalListViewHol
     }
 
     override fun getItemCount(): Int = songs.size
+
+    override fun queueDragItem(position: Int): QueueDragItem? =
+            songs.getOrNull(position)?.let { QueueDragItem.Song(it) }
 
     override fun onViewRecycled(holder: VerticalListViewHolder) {
         holder.itemView.clearAnimation()

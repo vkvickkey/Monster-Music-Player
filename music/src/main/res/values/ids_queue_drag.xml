@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Marks a list that already has drag-to-queue (QueueDragController). -->
+    <item name="queue_drag_controller" type="id" />
+</resources>

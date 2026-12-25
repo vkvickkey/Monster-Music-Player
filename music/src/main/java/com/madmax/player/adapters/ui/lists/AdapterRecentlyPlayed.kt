@@ -1,5 +1,8 @@
 package com.madmax.player.adapters.ui.lists
 
+import com.madmax.player.utils.queuedrag.QueueDragItem
+import com.madmax.player.utils.queuedrag.QueueDragSource
+
 import android.annotation.SuppressLint
 import android.text.format.DateUtils
 import android.view.LayoutInflater
@@ -34,7 +37,7 @@ import com.bumptech.glide.Glide
  *
  * @author Hamza417
  */
-class AdapterRecentlyPlayed(initial: List<AudioWithStat>) : FastScrollAdapter<VerticalListViewHolder>() {
+class AdapterRecentlyPlayed(initial: List<AudioWithStat>) : FastScrollAdapter<VerticalListViewHolder>(), QueueDragSource {
 
     private var generalAdapterCallbacks: GeneralAdapterCallbacks? = null
 
@@ -118,6 +121,9 @@ class AdapterRecentlyPlayed(initial: List<AudioWithStat>) : FastScrollAdapter<Ve
     }
 
     override fun getItemCount(): Int = songs.size
+
+    override fun queueDragItem(position: Int): QueueDragItem? =
+            songs.getOrNull(position)?.let { QueueDragItem.Song(it.audio) }
 
     override fun onViewRecycled(holder: VerticalListViewHolder) {
         holder.itemView.clearAnimation()

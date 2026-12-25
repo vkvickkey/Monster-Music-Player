@@ -13,6 +13,7 @@ import android.text.style.StyleSpan
 import android.util.Log
 import android.view.View
 import android.widget.ImageView
+import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,6 +29,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.madmax.player.R
+import com.madmax.player.utils.queuedrag.QueueDragController
+import com.madmax.player.utils.queuedrag.QueueDragItem
 import com.madmax.player.adapters.player.AdapterBookmarkTimestamps
 import com.madmax.player.callbacks.MiniPlayerCallbacks
 import com.madmax.player.databinding.DialogAlbumMenuBinding
@@ -148,6 +151,10 @@ open class MediaFragment : KeyboardScopedFragment(), MiniPlayerPolicy {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+
+        // Touch a song (or album, artist, playlist, folder...) and drag it right onto
+        // "Add to queue". Lists whose adapter offers nothing are left untouched.
+        QueueDragController.attachToLists(view) { addDraggedToQueue(it) }
 
         setShuffleButtonState()
 
@@ -1370,6 +1377,31 @@ open class MediaFragment : KeyboardScopedFragment(), MiniPlayerPolicy {
             val dao = AudioDatabase.getInstance(requireContext()).audioDao()
                 ?: return@withContext emptyList()
             paths.mapNotNull { path -> dao.getAudioByPath(path) }
+        }
+    }
+
+    /**
+     * Adds what was dragged onto "Add to queue" to the end of the queue, through the same calls
+     * as the menus' "Add to queue" / "Add all to queue": the playing song and its position are
+     * untouched. Collections are looked up by path and sorted like their page.
+     */
+    private fun addDraggedToQueue(item: QueueDragItem) {
+        val owner = viewLifecycleOwnerLiveData.value ?: return
+        owner.lifecycleScope.launch {
+            when (item) {
+                is QueueDragItem.Song -> MediaPlaybackManager.addToQueue(item.audio)
+                is QueueDragItem.Songs -> {
+                    if (item.songs.isEmpty()) return@launch
+                    MediaPlaybackManager.addAllToQueue(item.songs)
+                }
+                is QueueDragItem.Paths -> {
+                    val songs = item.order.sort(fetchAudiosByPaths(item.songPaths))
+                    if (songs.isEmpty()) return@launch
+                    MediaPlaybackManager.addAllToQueue(songs)
+                }
+            }
+            showMiniPlayer()
+            Toast.makeText(requireContext(), R.string.queue_drag_added, Toast.LENGTH_SHORT).show()
         }
     }
 

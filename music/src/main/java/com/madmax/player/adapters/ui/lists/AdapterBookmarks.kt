@@ -1,5 +1,8 @@
 package com.madmax.player.adapters.ui.lists
 
+import com.madmax.player.utils.queuedrag.QueueDragItem
+import com.madmax.player.utils.queuedrag.QueueDragSource
+
 import android.content.Context
 import android.view.LayoutInflater
 import android.view.ViewGroup
@@ -23,11 +26,14 @@ import com.madmax.player.repository.utils.AudioUtils.getProperTitle
  */
 class AdapterBookmarks(
         private var items: List<AudioWithBookmarks>
-) : RecyclerView.Adapter<VerticalListViewHolder>() {
+) : RecyclerView.Adapter<VerticalListViewHolder>(), QueueDragSource {
 
     var callbacks: Callbacks? = null
 
     override fun getItemCount(): Int = items.size
+
+    override fun queueDragItem(position: Int): QueueDragItem? =
+            items.getOrNull(position)?.let { QueueDragItem.Song(it.audio) }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VerticalListViewHolder {
         return SongHolder(AdapterStyleListBinding.inflate(LayoutInflater.from(parent.context), parent, false))

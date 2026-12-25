@@ -67,3 +67,21 @@ Short paths: `jni/` = `engine/src/main/jni/`, `eng/` = `engine/src/main/java/com
 | Per-output options | `eng/managers/OutputProfileManager.kt`, `eng/output/AudioAutoConfig*.kt` | Profiles per speaker / wired / Bluetooth / USB (Batch H) |
 | Detailed audio info | `core/audioinfo/*` (`AudioInfoLabels`, `StageStatus`, `RequestedActual`, `DspScore`, `SinkStats`) | Shows what really ran, from the sink (Batch H) |
 | Signal test | `core/signal/*`, `eng/diagnostics/SignalTest.kt` | Settings › Audio › Signal test (Batch I) |
+
+## Drag to queue (2026-12-25, code only: not built, not phone-tested)
+
+Touch a song and drag it right; the "Add to queue" target slides in from the right edge;
+release on it and the song goes to the end of the queue ("Added to queue"). The playing song
+and its position don't change. No long press, menu, button or swipe-to-add is involved.
+
+| Part | Where |
+|---|---|
+| Gesture and drop-zone rules (pure, unit-tested) | `music/.../utils/queuedrag/QueueDragGesture.kt` |
+| What a row adds (song, playlist, or album/artist/folder/genre/year/composer by path, sorted like its page) | `QueueDragItem.kt` (`QueueDragItem`, `QueueDragSource`) |
+| List touch handling: takes the touch only on a clear rightward move, which cancels the row's tap and long press; starts Android drag and drop with the row as the picture | `QueueDragController.kt` |
+| Full-screen drop layer during a drag only; refuses drops off the target (the row animates back, nothing changes) | `QueueDropTargetView.kt` |
+| Attached to every list of every screen; the drop calls `MediaPlaybackManager.addToQueue` / `addAllToQueue` (same as the menus) | `extensions/fragments/MediaFragment.kt` (`addDraggedToQueue`) |
+| Drag sources | `AdapterSongs`, `Favorites`, `RecentlyAdded`, `Selections`, `MostPlayed`, `MostSkipped`, `RecentlyPlayed`, `SongsWithStat`, `Bookmarks`, `Search`, `FolderHierarchy`, `Albums`, `Artists`, `AlbumArtists`, `Composers`, `Playlists`, `Folders`, `Genres`, `Year`, `ui/page/PageAdapter` (album, artist, folder, genre, year, playlist and composer pages) |
+| Not drag sources | the playing queue (own reorder/swipe), home carousels (they scroll sideways) |
+| Tests | `music/src/test/.../utils/queuedrag/QueueDragGestureTest.kt`, `QueueDragWiringTest.kt` |
+

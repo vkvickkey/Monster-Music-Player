@@ -1,5 +1,8 @@
 package com.madmax.player.adapters.ui.lists
 
+import com.madmax.player.utils.queuedrag.QueueDragItem
+import com.madmax.player.utils.queuedrag.QueueDragSource
+
 import android.annotation.SuppressLint
 import android.view.LayoutInflater
 import android.view.ViewGroup
@@ -42,7 +45,7 @@ import com.bumptech.glide.Glide
  *
  * @author Hamza417
  */
-class AdapterPlaylists(initial: List<PlaylistWithSongs>) : FastScrollAdapter<VerticalListViewHolder>() {
+class AdapterPlaylists(initial: List<PlaylistWithSongs>) : FastScrollAdapter<VerticalListViewHolder>(), QueueDragSource {
 
     private var onPlaylistClicked: ((Playlist) -> Unit)? = null
     private var onPlaylistLongClicked: ((PlaylistWithSongs, ImageView?) -> Unit)? = null
@@ -125,6 +128,9 @@ class AdapterPlaylists(initial: List<PlaylistWithSongs>) : FastScrollAdapter<Ver
     }
 
     override fun getItemCount(): Int = items.size
+
+    override fun queueDragItem(position: Int): QueueDragItem? =
+            items.getOrNull(position)?.let { QueueDragItem.Songs(it.songs) }
 
     override fun onViewRecycled(holder: VerticalListViewHolder) {
         holder.itemView.clearAnimation()
