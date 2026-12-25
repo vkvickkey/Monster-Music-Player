@@ -33,6 +33,15 @@ object SampleRatePolicy {
             705_600, 768_000
     )
 
+    /**
+     * The fixed-rate choices to show in settings for an output reporting [deviceRates]: Follow
+     * Track, the rates it reports, and [current] so a rate chosen on another output stays visible.
+     * An empty list means the output takes any rate, so every choice is kept.
+     */
+    fun offeredRates(choices: IntArray, deviceRates: IntArray, current: Int): IntArray =
+        if (deviceRates.isEmpty()) choices
+        else choices.filter { it == FOLLOW_TRACK || it == current || deviceRates.contains(it) }.toIntArray()
+
     /** Mask with every rate in [STANDARD_RATES] allowed. */
     val ALL_RATES_MASK: Int = (1 shl STANDARD_RATES.size) - 1
 

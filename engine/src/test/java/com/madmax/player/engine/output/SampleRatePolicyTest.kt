@@ -3,6 +3,7 @@ package com.madmax.player.engine.output
 import com.madmax.player.engine.output.SampleRatePolicy.FOLLOW_TRACK
 import com.madmax.player.engine.output.SampleRatePolicy.choose
 import com.madmax.player.engine.output.SampleRatePolicy.maskOf
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -91,5 +92,25 @@ class SampleRatePolicyTest {
         assertTrue(SampleRatePolicy.isBase44k(176_400))
         assertFalse(SampleRatePolicy.isBase44k(48_000))
         assertFalse(SampleRatePolicy.isBase44k(0))
+    }
+
+    private val menu = intArrayOf(SampleRatePolicy.FOLLOW_TRACK, 44_100, 48_000, 96_000, 192_000, 384_000)
+
+    @Test
+    fun settingsOfferOnlyRatesTheOutputReports() {
+        val offered = SampleRatePolicy.offeredRates(menu, deviceRates = intArrayOf(44_100, 48_000, 96_000),
+                current = SampleRatePolicy.FOLLOW_TRACK)
+        assertArrayEquals(intArrayOf(SampleRatePolicy.FOLLOW_TRACK, 44_100, 48_000, 96_000), offered)
+    }
+
+    @Test
+    fun anOutputWithNoRateListGetsTheWholeMenu() {
+        assertArrayEquals(menu, SampleRatePolicy.offeredRates(menu, IntArray(0), SampleRatePolicy.FOLLOW_TRACK))
+    }
+
+    @Test
+    fun theRateAlreadyChosenStaysVisibleEvenIfThisOutputLacksIt() {
+        val offered = SampleRatePolicy.offeredRates(menu, intArrayOf(48_000), current = 192_000)
+        assertArrayEquals(intArrayOf(SampleRatePolicy.FOLLOW_TRACK, 48_000, 192_000), offered)
     }
 }

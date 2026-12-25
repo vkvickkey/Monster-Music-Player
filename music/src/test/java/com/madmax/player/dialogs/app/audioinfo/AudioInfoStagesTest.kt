@@ -17,7 +17,8 @@ class AudioInfoStagesTest {
             fileName: String = "", underruns: Int = 0, streamFormat: String = "",
             tone: String = "Bass 90 Hz, Q: 0.80 (flat)\nTreble 10K, Q: 0.60 (flat)",
             decoder: String = "Android (hardware)",
-            best: BestSoundCheck.State? = null
+            best: BestSoundCheck.State? = null,
+            resamplerNote: String = "", streamRate: Int = 0
     ) = AudioPipelineSnapshot(
             trackFormat = "FLAC", bitDepth = 24, sampleRateHz = 88200, bitrateKbps = 2823, channels = 2,
             decoderName = decoder, inputSampleRate = inRate, outputSampleRate = outRate,
@@ -40,7 +41,8 @@ class AudioInfoStagesTest {
             durationLabel = "4:12", compression = "Lossless", replayGainTagsLabel = "Track -7.20 dB",
             artworkLabel = "Embedded", lyricsLabel = "Not found",
             decoderReason = "Automatic: Android has a decoder for this format", underruns = underruns,
-            streamFormatLabel = streamFormat, bestSound = best)
+            streamFormatLabel = streamFormat, bestSound = best,
+            resamplerNote = resamplerNote, streamSampleRate = streamRate)
 
     private fun stage(s: List<Stage>, title: String) = s.first { it.title == title }
     private fun headings(st: Stage) = st.groups.map { it.heading }
@@ -93,6 +95,25 @@ class AudioInfoStagesTest {
     fun resamplerShowsSettingCutoffAndRates() {
         val lines = stage(AudioInfoStages.build(snapshot()), "Resampler").groups.single().lines.map { it.text }
         assertEquals(listOf("Built-in sinc – high quality", "Cutoff: 97%", "88.2 kHz → 192 kHz"), lines)
+    }
+
+    @Test
+    fun aResamplerFallbackIsShownUnderTheEngine() {
+        val lines = stage(AudioInfoStages.build(snapshot(
+                resamplerNote = "SoX could not start for this rate; Built-in sinc is used")), "Resampler")
+            .groups.single().lines.map { it.text }
+        assertEquals("SoX could not start for this rate; Built-in sinc is used", lines[1])
+    }
+
+    @Test
+    fun aStreamThatOpenedAtAnotherRateIsFlagged() {
+        val lines = stage(AudioInfoStages.build(snapshot(inRate = 96000, outRate = 96000, streamRate = 48000)), "Resampler")
+            .groups.single().lines.map { it.text }
+        assertEquals(listOf("No resampling", "Output stream opened at 48 kHz, not 96 kHz"), lines)
+        // The same rate read back says nothing extra.
+        val same = stage(AudioInfoStages.build(snapshot(inRate = 96000, outRate = 96000, streamRate = 96000)), "Resampler")
+            .groups.single().lines.map { it.text }
+        assertEquals(listOf("No resampling"), same)
     }
 
     @Test

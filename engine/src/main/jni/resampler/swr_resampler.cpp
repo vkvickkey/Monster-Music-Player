@@ -17,7 +17,7 @@ namespace {
 class SwrResampler : public BufferedResampler {
 public:
     SwrResampler(int srcRate, int dstRate, int channels, int quality, float cutoff)
-            : BufferedResampler(srcRate, dstRate, channels) {
+            : BufferedResampler(srcRate, dstRate, channels), dstRateHz(dstRate) {
         AVChannelLayout layout;
         av_channel_layout_default(&layout, channels);
         int rc = swr_alloc_set_opts2(&swr, &layout, AV_SAMPLE_FMT_FLT, dstRate,
@@ -43,6 +43,8 @@ public:
 
     bool ok() const { return swr != nullptr; }
 
+    int engine() const override { return RESAMPLER_TYPE_SWR; }
+
 protected:
     void convert(const float *in, int inFrames, std::vector<float> &out) override {
         const int room = swr_get_out_samples(swr, inFrames);
@@ -54,6 +56,23 @@ protected:
         if (got > 0) out.insert(out.end(), tmp.begin(), tmp.begin() + static_cast<long>(got) * channels);
     }
 
+    void finish(std::vector<float> &out) override {
+        if (!swr) return;
+        const int room = 4096;
+        tmp.resize(static_cast<size_t>(room) * channels);
+        // Null input flushes what swresample still holds.
+        for (int i = 0; i < 64; ++i) {
+            auto *outPtr = reinterpret_cast<uint8_t *>(tmp.data());
+            const int got = swr_convert(swr, &outPtr, room, nullptr, 0);
+            if (got <= 0) break;
+            out.insert(out.end(), tmp.begin(), tmp.begin() + static_cast<long>(got) * channels);
+        }
+    }
+
+    int libraryDelayFrames() const override {
+        return swr ? static_cast<int>(swr_get_delay(swr, dstRateHz)) + 1 : 0;
+    }
+
     void clear() override {
         if (!swr) return;
         // Re-init drops the filter history and any buffered input.
@@ -62,6 +81,7 @@ protected:
     }
 
 private:
+    const int dstRateHz;
     SwrContext *swr = nullptr;
     std::vector<float> tmp;
 };

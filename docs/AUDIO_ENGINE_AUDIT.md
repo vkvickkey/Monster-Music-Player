@@ -33,6 +33,29 @@ dithers now (every route takes float; the Dither row is no longer listed as acti
 applied to a bit-perfect stream or DoP. The service's unused renderers factory still builds an old-style
 chain; no player uses it.
 
+## Batch B, resampler (built and unit-tested 2026-12-25, not device-tested)
+
+- Audio Info names the engine that really runs (read from the running resampler), and says so when
+  the chosen one could not start and the built-in one runs instead.
+- SoX has four distinct quality recipes (16, 20, 28, 32-bit; 32-bit uses SoX's double-precision
+  core) and a phase setting (linear, intermediate, minimum). Built-in and SWR stay linear phase and
+  their labels don't claim otherwise. The built-in label names its stopband (80/100/120/150 dB), not
+  "taps".
+- The filter's tail (its last few milliseconds) is written out instead of dropped: when the
+  resampler is rebuilt for a settings change or a new source rate into the same output, before a
+  gapless rate switch reopens the output, and at the end of the last track.
+- The built-in filter table is built on the player's thread when the track's format arrives and
+  kept in a small shared cache (3 tables), so the mixer thread doesn't stall at track start.
+- The fixed output-rate menu lists only rates the current output reports (all of them when it
+  reports none), plus the one already chosen.
+- Audio Info flags an output stream whose read-back rate differs from the rate MadMax writes.
+
+Still open after Batch B: SoX and SWR still set up their own filters on the mixer thread when created
+(only the built-in table is prepared ahead). The prewarm assumes the output stays at its current
+rate; after a rate switch the table is built on first use. The "current output" for the rate menu is
+still the priority guess noted under Audio Info. A stream opened at the wrong rate is shown, not
+corrected.
+
 ## The pipeline before Batch A (as audited)
 
 ```
@@ -94,7 +117,7 @@ Native DSP order: preamp → EQ (graphic or parametric) → bass shelf → trebl
 |---|---|---|
 | **A (part 1, built 2026-12-25)** | Float from decoder to output on AAudio/Oboe/OpenSL ES. Speaker and Bluetooth fixed to the phone's own mixer rate, so MadMax resamples instead of Android. Oboe's own converter at High quality. | Part of 1 |
 | **A (part 2, built 2026-12-25)** | One float post-mix chain in MadMaxAudioSink for **every** route, AudioTrack included, which then always takes float: DVC/fades → DSP → compressor before the limiter → visualizer → speed (Sonic). Process each block once and keep it until the output accepts all of it. Remove the mixer's 16-bit soft clip. USB backpressure. | 1, 2, 3, 6 |
-| B | Resampler fallback reported truthfully. Distinct SoX quality steps plus a phase setting. Keep the filter tail on rate change. Flush at end of stream. Build coefficient tables off the audio thread. Offer only rates the device supports. Read back the real stream rate. | 7, 8 |
+| **B (built 2026-12-25)** | Resampler fallback reported truthfully. Distinct SoX quality steps plus a phase setting. Keep the filter tail on rate change. Flush at end of stream. Build coefficient tables off the audio thread. Offer only rates the device supports. Read back the real stream rate. | 7, 8 |
 | C | DVC per output, auto headroom, no jump on enable, restore every device's volume. ReplayGain known before the first sample, with a ramped gapless change. Clip guard without a peak tag. | 5 |
 | D | True bit-perfect: bypass DVC, fades, headroom and software volume, or refuse with a reason. USB rate verification, async feedback, release on pause, UAC2 rate ranges. | 4 |
 | E | Global DSP bypass, all-pass filter, Nyquist guard, limiter-on default with auto headroom, atomic coefficient updates. | 9 |

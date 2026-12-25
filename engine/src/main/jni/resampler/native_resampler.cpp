@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <mutex>
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
@@ -25,24 +26,68 @@ static constexpr int kMaxFilterLen = 4096;
 /** Cap on the coefficient table size (floats); oversampling is lowered to stay under it. */
 static constexpr int kMaxCoeffs = 4 * 1024 * 1024;
 
-NativeResampler::NativeResampler(int srcRate, int dstRate, int channels, int quality, float cutoff)
-        : srcRate(srcRate), dstRate(dstRate), channels(std::max(1, channels)), quality(quality),
-          timePos(0.0) {
-    timeStep = (double) srcRate / dstRate;
+namespace {
 
+/** Cache key: the settings that decide the table's contents. */
+struct TableKey {
+    int srcRate;
+    int dstRate;
+    int quality;
+    int cutoffMilli;
+
+    bool operator==(const TableKey &o) const {
+        return srcRate == o.srcRate && dstRate == o.dstRate && quality == o.quality && cutoffMilli == o.cutoffMilli;
+    }
+};
+
+/** A few tables (each up to 16 MB, usually 1-3 MB); the most recently used are kept. */
+constexpr size_t kCacheSize = 3;
+std::mutex gCacheLock;
+std::vector<std::pair<TableKey, std::shared_ptr<const std::vector<float>>>> gCache;
+
+TableKey keyOf(int srcRate, int dstRate, int quality, float cutoff) {
+    return TableKey{srcRate, dstRate, quality, (int) std::lround(std::min(0.995, std::max(0.80, (double) cutoff)) * 1000.0)};
+}
+
+std::shared_ptr<const std::vector<float>> cacheFind(const TableKey &key) {
+    std::lock_guard<std::mutex> lock(gCacheLock);
+    for (size_t i = 0; i < gCache.size(); ++i) {
+        if (gCache[i].first == key) {
+            auto hit = gCache[i];
+            gCache.erase(gCache.begin() + (long) i);
+            gCache.push_back(hit);
+            return hit.second;
+        }
+    }
+    return nullptr;
+}
+
+void cachePut(const TableKey &key, const std::shared_ptr<const std::vector<float>> &table) {
+    std::lock_guard<std::mutex> lock(gCacheLock);
+    for (auto &e : gCache) {
+        if (e.first == key) return;
+    }
+    if (gCache.size() >= kCacheSize) gCache.erase(gCache.begin());
+    gCache.emplace_back(key, table);
+}
+
+} // namespace
+
+void NativeResampler::design(int srcRate, int dstRate, int quality, float cutoff,
+                             double &attenuationDb, double &cutoff01, int &filterLen, int &oversample) {
     switch (quality) {
         case 16: attenuationDb = 80.0; break;
         case 64: attenuationDb = 120.0; break;
         case 128: attenuationDb = 150.0; break;
         default: attenuationDb = 100.0; break;
     }
-    this->cutoff = std::min(0.995, std::max(0.80, (double) cutoff));
+    cutoff01 = std::min(0.995, std::max(0.80, (double) cutoff));
 
     // Taps are counted in input frames. The transition band runs from the passband edge
     // (cutoff) to the lower Nyquist frequency; scale < 1 when downsampling narrows it in
     // input-sample terms, which lengthens the filter automatically.
     const double scale = std::min(1.0, (double) dstRate / srcRate);
-    const double transition = M_PI * (1.0 - this->cutoff) * scale; // rad/sample
+    const double transition = M_PI * (1.0 - cutoff01) * scale; // rad/sample
     // Kaiser's length estimate: N = (A - 8) / (2.285 * dw).
     int len = (int) std::ceil((attenuationDb - 8.0) / (2.285 * transition));
     len = std::max(8, std::min(kMaxFilterLen, len));
@@ -54,14 +99,43 @@ NativeResampler::NativeResampler(int srcRate, int dstRate, int channels, int qua
     while (oversample > 64 && (long) filterLen * oversample > kMaxCoeffs) {
         oversample /= 2;
     }
-    buildFilter();
+}
+
+std::shared_ptr<const std::vector<float>> NativeResampler::tableFor(int srcRate, int dstRate, int quality, float cutoff) {
+    const TableKey key = keyOf(srcRate, dstRate, quality, cutoff);
+    auto hit = cacheFind(key);
+    if (hit) return hit;
+    double att, cut;
+    int len, over;
+    design(srcRate, dstRate, quality, cutoff, att, cut, len, over);
+    auto table = std::make_shared<const std::vector<float>>(buildTable(srcRate, dstRate, att, cut, len, over));
+    cachePut(key, table);
+    return table;
+}
+
+void NativeResampler::prewarm(int srcRate, int dstRate, int quality, float cutoff) {
+    tableFor(srcRate, dstRate, quality, cutoff);
+}
+
+NativeResampler::NativeResampler(int srcRate, int dstRate, int channels, int quality, float cutoff)
+        : srcRate(srcRate), dstRate(dstRate), channels(std::max(1, channels)), quality(quality),
+          timePos(0.0) {
+    timeStep = (double) srcRate / dstRate;
+    design(srcRate, dstRate, quality, cutoff, attenuationDb, this->cutoff, filterLen, oversample);
+    // Normally prewarmed on the player thread when the track's format arrived; built here only
+    // when it wasn't (first use of these settings).
+    filterTable = tableFor(srcRate, dstRate, quality, cutoff);
+    filterCoeffs = filterTable->data();
 
     history.assign((filterLen - 1) * this->channels, 0.0f);
     sumA.assign(this->channels, 0.0);
     sumB.assign(this->channels, 0.0);
+    drainZeros.assign((size_t) (filterLen / 2) * this->channels, 0.0f);
 }
 
-void NativeResampler::buildFilter() {
+std::vector<float> NativeResampler::buildTable(int srcRate, int dstRate, double attenuationDb, double cutoff,
+                                               int filterLen, int oversample) {
+    std::vector<float> filterCoeffs;
     double scale = std::min(1.0, (double) dstRate / srcRate);
     int numCoeffs = filterLen * oversample;
     // Two extra entries so the linear interpolation of the last tap stays in range.
@@ -86,6 +160,21 @@ void NativeResampler::buildFilter() {
 
         filterCoeffs[i] = (float) (sinc * kaiser * fc);
     }
+    return filterCoeffs;
+}
+
+int NativeResampler::maxDrainFrames() const {
+    return (int) std::ceil((filterLen / 2 + 2) / timeStep) + 4;
+}
+
+int NativeResampler::drain(float *output, int maxOutFrames, float gain) {
+    // Half a filter of silence moves every real input frame past the filter's centre, so all the
+    // output positions that were waiting for lookahead get written.
+    const int frames = filterLen / 2;
+    int n = 0;
+    if (frames > 0 && maxOutFrames > 0) n = process(drainZeros.data(), frames, output, maxOutFrames, gain);
+    reset();
+    return n;
 }
 
 void NativeResampler::reset() {
@@ -120,7 +209,7 @@ int NativeResampler::process(const float *input, int inFrames, float *output, in
         double q = (1.0 - (timePos - base)) * oversample;
         int qi = (int) q;
         float a = (float) (q - qi);
-        const float *coeffs = filterCoeffs.data() + qi;
+        const float *coeffs = filterCoeffs + qi;
 
         std::fill(sumA.begin(), sumA.end(), 0.0);
         std::fill(sumB.begin(), sumB.end(), 0.0);

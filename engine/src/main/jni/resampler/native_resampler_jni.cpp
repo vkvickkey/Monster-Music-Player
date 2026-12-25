@@ -6,8 +6,45 @@ JNIEXPORT jlong JNICALL
 Java_com_madmax_player_engine_audio_NativeResampler_nativeCreate(
         JNIEnv *env, jobject thiz,
         jint srcRate, jint dstRate,
-        jint channels, jint quality, jfloat cutoff, jint type) {
-    return reinterpret_cast<jlong>(createResampler(type, srcRate, dstRate, channels, quality, cutoff));
+        jint channels, jint quality, jfloat cutoff, jint type, jint phase) {
+    return reinterpret_cast<jlong>(createResampler(type, srcRate, dstRate, channels, quality, cutoff, phase));
+}
+
+extern "C"
+JNIEXPORT void JNICALL
+Java_com_madmax_player_engine_audio_NativeResampler_00024Companion_nativePrewarm(
+        JNIEnv *env, jobject thiz, jint type, jint srcRate, jint dstRate, jint quality, jfloat cutoff) {
+    prewarmResampler(type, srcRate, dstRate, quality, cutoff);
+}
+
+extern "C"
+JNIEXPORT jint JNICALL
+Java_com_madmax_player_engine_audio_NativeResampler_nativeEngine(
+        JNIEnv *env, jobject thiz, jlong handle) {
+    return handle == 0 ? -1 : reinterpret_cast<Resampler *>(handle)->engine();
+}
+
+extern "C"
+JNIEXPORT jint JNICALL
+Java_com_madmax_player_engine_audio_NativeResampler_nativeMaxDrainFrames(
+        JNIEnv *env, jobject thiz, jlong handle) {
+    return handle == 0 ? 0 : reinterpret_cast<Resampler *>(handle)->maxDrainFrames();
+}
+
+extern "C"
+JNIEXPORT jint JNICALL
+Java_com_madmax_player_engine_audio_NativeResampler_nativeDrain(
+        JNIEnv *env, jobject thiz, jlong handle, jfloatArray output, jint outOffsetFloats,
+        jint maxOutFrames, jfloat gain) {
+    if (handle == 0 || output == nullptr || maxOutFrames <= 0 || outOffsetFloats < 0) return 0;
+    auto *resampler = reinterpret_cast<Resampler *>(handle);
+    const jlong channels = resampler->channelCount();
+    if ((jlong) env->GetArrayLength(output) < outOffsetFloats + maxOutFrames * channels) return 0;
+    auto *outPtr = static_cast<jfloat *>(env->GetPrimitiveArrayCritical(output, nullptr));
+    if (outPtr == nullptr) return 0;
+    const int written = resampler->drain(outPtr + outOffsetFloats, maxOutFrames, gain);
+    env->ReleasePrimitiveArrayCritical(output, outPtr, 0);
+    return written;
 }
 
 extern "C"

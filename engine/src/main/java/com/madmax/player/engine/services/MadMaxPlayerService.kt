@@ -2067,7 +2067,11 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
             hwResampling -> "Hardware (HAL)"
             else -> "None"
         }
-        val resamplerEngine = NativeResampler.effectiveType(AudioPreferences.getResamplerType())
+        // The engine that really converts (read from the running resampler); the setting only
+        // when nothing is converting at the moment.
+        val chosenResampler = AudioPreferences.getResamplerType()
+        val resamplerEngine = playerManager.sharedMixer.resamplerEngineInUse.takeIf { it >= 0 }
+                ?: NativeResampler.effectiveType(chosenResampler)
         val swName = when (resamplerEngine) {
             AudioInfoLabels.RESAMPLER_SOX -> "SoX (libsoxr)"
             AudioInfoLabels.RESAMPLER_SWR -> "FFmpeg SWR"
@@ -2301,7 +2305,11 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                             || outputDevice?.type == AudioDeviceInfo.TYPE_AUX_LINE -> "wired"
                     else -> "speaker"
                 },
-                resamplerSetting = AudioInfoLabels.resampler(AudioPreferences.getResamplerQuality(), resamplerEngine),
+                resamplerSetting = AudioInfoLabels.resampler(AudioPreferences.getResamplerQuality(), resamplerEngine,
+                        AudioPreferences.getResamplerPhase()),
+                resamplerNote = AudioInfoLabels.resamplerFallback(chosenResampler,
+                        playerManager.sharedMixer.resamplerEngineInUse),
+                streamSampleRate = sinkStats?.sampleRate ?: 0,
                 resamplerCutoffPercent = (AudioPreferences.getResamplerCutoff() * 100).roundToInt(),
                 fileName = song?.name.orEmpty(),
                 filePath = song?.path.orEmpty(),

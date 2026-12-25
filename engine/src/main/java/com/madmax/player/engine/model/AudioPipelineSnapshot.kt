@@ -112,6 +112,10 @@ data class AudioPipelineSnapshot(
         val resamplerSetting: String = "",
         /** Resampler cutoff setting as a percent of Nyquist, e.g. 97. */
         val resamplerCutoffPercent: Int = 0,
+        /** Set when the chosen resampler couldn't start and another runs; empty otherwise. */
+        val resamplerNote: String = "",
+        /** The rate the output stream really opened at (read back from it); 0 when unknown. */
+        val streamSampleRate: Int = 0,
         /** "44.1 kHz → 48 kHz" when Android's mixer changes MadMax's output rate, else blank. */
         val androidResampling: String = "",
         // --- File stage: the current file, from the library and its tags ---

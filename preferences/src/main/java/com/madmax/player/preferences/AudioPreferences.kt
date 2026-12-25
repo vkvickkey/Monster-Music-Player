@@ -50,6 +50,12 @@ object AudioPreferences {
     const val RESAMPLER_QUALITY = "resampler_quality"
     const val RESAMPLER_CUTOFF = "resampler_cutoff"
     const val RESAMPLER_TYPE = "resampler_type"
+    const val RESAMPLER_PHASE = "resampler_phase"
+
+    /** Resampler phase response (same numbers as the native code). Only SoX offers all three. */
+    const val RESAMPLER_PHASE_LINEAR = 0
+    const val RESAMPLER_PHASE_INTERMEDIATE = 1
+    const val RESAMPLER_PHASE_MINIMUM = 2
 
     /** Resampler engines (same numbers as the native code): MadMax's own sinc, SoX (libsoxr), FFmpeg SWR. */
     const val RESAMPLER_TYPE_BUILT_IN = 0
@@ -468,6 +474,18 @@ object AudioPreferences {
     fun setResamplerCutoff(cutoff: Float) {
         SharedPreferences.getSharedPreferences().edit { putFloat(RESAMPLER_CUTOFF, cutoff.coerceIn(0.80f, 0.995f)) }
         resamplerVersion++
+    }
+
+    /** One of the RESAMPLER_PHASE_* constants; SoX uses it, the other engines are linear phase. */
+    fun setResamplerPhase(phase: Int) {
+        SharedPreferences.getSharedPreferences().edit {
+            putInt(RESAMPLER_PHASE, phase.coerceIn(RESAMPLER_PHASE_LINEAR, RESAMPLER_PHASE_MINIMUM))
+        }
+        resamplerVersion++
+    }
+
+    fun getResamplerPhase(): Int {
+        return SharedPreferences.getSharedPreferences().getInt(RESAMPLER_PHASE, RESAMPLER_PHASE_LINEAR)
     }
 
     fun getResamplerCutoff(): Float {

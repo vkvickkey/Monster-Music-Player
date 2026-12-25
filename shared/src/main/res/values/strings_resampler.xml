@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="resampler_phase">Resampler Phase</string>
+    <string name="resampler_phase_summary">How the SoX filter places its faint ringing. Linear: half before and half after each sound, with no phase shift. Minimum: none before, all after, with a small phase shift in the highest treble. Intermediate: in between. Only the SoX engine has this; the others are always linear.</string>
+    <string name="resampler_phase_linear">Linear</string>
+    <string name="resampler_phase_intermediate">Intermediate</string>
+    <string name="resampler_phase_minimum">Minimum</string>
+</resources>

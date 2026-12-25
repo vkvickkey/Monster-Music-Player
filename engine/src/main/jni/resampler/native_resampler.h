@@ -40,6 +40,15 @@ public:
 
     int channelCount() const override { return channels; }
 
+    int engine() const override { return RESAMPLER_TYPE_BUILT_IN; }
+
+    int drain(float *output, int maxOutFrames, float gain) override;
+
+    int maxDrainFrames() const override;
+
+    /** Builds the coefficient table for these settings into the shared cache (any thread). */
+    static void prewarm(int srcRate, int dstRate, int quality, float cutoff);
+
 private:
     int srcRate;
     int dstRate;
@@ -50,7 +59,11 @@ private:
 
     int filterLen;
     int oversample;
-    std::vector<float> filterCoeffs;
+    /** Shared, read-only table from the cache; several resamplers may hold the same one. */
+    std::shared_ptr<const std::vector<float>> filterTable;
+    const float *filterCoeffs = nullptr;
+    /** Silence fed by drain() to push the delay line out; sized once here. */
+    std::vector<float> drainZeros;
 
     std::vector<float> history;
     std::vector<double> sumA;
@@ -59,5 +72,13 @@ private:
     double timePos;
     double timeStep;
 
-    void buildFilter();
+    /** Filter length and table oversampling for these settings (no table built). */
+    static void design(int srcRate, int dstRate, int quality, float cutoff,
+                       double &attenuationDb, double &cutoff01, int &filterLen, int &oversample);
+
+    static std::vector<float> buildTable(int srcRate, int dstRate, double attenuationDb, double cutoff,
+                                         int filterLen, int oversample);
+
+    /** The table from the cache, or built now (and cached) when it isn't there. */
+    static std::shared_ptr<const std::vector<float>> tableFor(int srcRate, int dstRate, int quality, float cutoff);
 };

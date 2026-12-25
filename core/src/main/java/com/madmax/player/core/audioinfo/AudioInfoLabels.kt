@@ -249,20 +249,60 @@ object AudioInfoLabels {
     fun effectiveResampler(chosen: Int, available: (Int) -> Boolean): Int =
         if (chosen in RESAMPLER_BUILT_IN..RESAMPLER_SWR && available(chosen)) chosen else RESAMPLER_BUILT_IN
 
-    /** The resampler as set: its engine and quality (tap count). */
-    fun resampler(taps: Int, type: Int = RESAMPLER_BUILT_IN): String {
+    /** Resampler phase, the same numbers as AudioPreferences.RESAMPLER_PHASE_* and the native code. */
+    const val RESAMPLER_PHASE_LINEAR = 0
+    const val RESAMPLER_PHASE_INTERMEDIATE = 1
+    const val RESAMPLER_PHASE_MINIMUM = 2
+
+    /**
+     * The resampler that runs: its engine and what the quality step really means for it.
+     * SoX: one SoX recipe per step (16, 20, 28, 32-bit), plus its phase. Built-in: the stopband
+     * depth (the filter length follows from it). SWR: its filter length in taps.
+     */
+    fun resampler(quality: Int, type: Int = RESAMPLER_BUILT_IN, phase: Int = RESAMPLER_PHASE_LINEAR): String {
         if (type == RESAMPLER_SOX) {
-            return if (taps >= 64) "SoX – very high quality (28-bit)" else "SoX – high quality (20-bit)"
+            val recipe = when {
+                quality >= 128 -> "best (32-bit, double precision)"
+                quality >= 64 -> "very high quality (28-bit)"
+                quality >= 32 -> "high quality (20-bit)"
+                else -> "fast (16-bit)"
+            }
+            val phaseText = when (phase) {
+                RESAMPLER_PHASE_MINIMUM -> ", minimum phase"
+                RESAMPLER_PHASE_INTERMEDIATE -> ", intermediate phase"
+                else -> ""
+            }
+            return "SoX – $recipe$phaseText"
         }
-        val quality = when {
-            taps >= 128 -> "very high quality, more power"
-            taps >= 64 -> "high quality"
-            taps >= 32 -> "standard"
+        val step = when {
+            quality >= 128 -> "very high quality"
+            quality >= 64 -> "high quality"
+            quality >= 32 -> "standard"
             else -> "fast"
         }
-        val name = if (type == RESAMPLER_SWR) "FFmpeg SWR" else "Built-in sinc"
-        return "$name – $quality ($taps taps)"
+        if (type == RESAMPLER_SWR) return "FFmpeg SWR – $step ($quality taps)"
+        val stopband = when {
+            quality >= 128 -> 150
+            quality >= 64 -> 120
+            quality >= 32 -> 100
+            else -> 80
+        }
+        return "Built-in sinc – $step ($stopband dB stopband)"
     }
+
+    private fun engineName(type: Int): String = when (type) {
+        RESAMPLER_SOX -> "SoX"
+        RESAMPLER_SWR -> "FFmpeg SWR"
+        else -> "Built-in sinc"
+    }
+
+    /**
+     * When the chosen engine could not start (for example, rates it refuses) and the built-in one
+     * runs instead, the sentence that says so; empty otherwise or when nothing runs ([actual] < 0).
+     */
+    fun resamplerFallback(chosen: Int, actual: Int): String =
+        if (actual < 0 || actual == chosen) ""
+        else "${engineName(chosen)} could not start for this rate; ${engineName(actual)} is used"
 
     /** `All Songs - 1 / 111`. */
     fun library(source: String, position: Int, total: Int): String =

@@ -49,6 +49,15 @@ public:
 
     int channelCount() const override { return channels; }
 
+    int drain(float *output, int maxOutFrames, float gain) override {
+        finish(scratch);
+        int n = process(nullptr, 0, output, maxOutFrames, gain);
+        reset();
+        return n;
+    }
+
+    int maxDrainFrames() const override { return pendingFrames() + libraryDelayFrames() + 64; }
+
 protected:
     const int channels;
     const double ratio;
@@ -58,6 +67,12 @@ protected:
 
     /** Drops the library's own history (after a seek). */
     virtual void clear() = 0;
+
+    /** End of input: appends everything the library still holds to [out]. */
+    virtual void finish(std::vector<float> &out) = 0;
+
+    /** Output frames the library holds back (its filter delay). */
+    virtual int libraryDelayFrames() const = 0;
 
 private:
     std::vector<float> pending;

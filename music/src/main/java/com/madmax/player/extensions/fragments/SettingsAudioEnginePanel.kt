@@ -276,12 +276,17 @@ internal fun BasePreferenceFragment.buildEngineSection(section: String?): List<P
             type = PreferenceType.POPUP,
             valueProvider = { sampleRateLabel(AudioPreferences.getOutputSampleRate()) },
             onPreferenceAction = { view, _ ->
+                // Only rates this output reports (all of them when it reports none), plus the one
+                // already chosen, so a rate the device can't open isn't offered.
+                val offered = SampleRatePolicy.offeredRates(sampleRateChoices,
+                        AudioCapabilityProbe.currentOutput(requireContext())?.sampleRates ?: IntArray(0),
+                        AudioPreferences.getOutputSampleRate())
                 SharedScrollViewPopup(
                         container = panelContainerView(),
                         anchorView = view,
-                        menuItems = sampleRateChoices.map { PopupMenuItem(title = sampleRateLabel(it)) },
+                        menuItems = offered.map { PopupMenuItem(title = sampleRateLabel(it)) },
                         onMenuItemClick = { index ->
-                            sampleRateChoices.getOrNull(index)?.let { rate ->
+                            offered.getOrNull(index)?.let { rate ->
                                 AudioPreferences.setOutputSampleRate(rate)
                                 (view as TextView).text = sampleRateLabel(rate)
                             }
@@ -602,6 +607,38 @@ internal fun BasePreferenceFragment.buildEngineSection(section: String?): List<P
                             }
                             AudioPreferences.setResamplerQuality(quality)
                             (view as TextView).text = getString(it)
+                        },
+                        onDismiss = {}
+                ).show()
+            }
+    )
+
+    val resamplerPhases = listOf(
+            AudioPreferences.RESAMPLER_PHASE_LINEAR to R.string.resampler_phase_linear,
+            AudioPreferences.RESAMPLER_PHASE_INTERMEDIATE to R.string.resampler_phase_intermediate,
+            AudioPreferences.RESAMPLER_PHASE_MINIMUM to R.string.resampler_phase_minimum)
+
+    fun resamplerPhaseLabel(): Int =
+        resamplerPhases.firstOrNull { it.first == AudioPreferences.getResamplerPhase() }?.second
+                ?: R.string.resampler_phase_linear
+
+    // SoX only: the summary says so, and Audio Info names the phase only when SoX runs.
+    val resamplerPhasePopup = Preference(
+            title = R.string.resampler_phase,
+            summary = R.string.resampler_phase_summary,
+            icon = -1,
+            type = PreferenceType.POPUP,
+            valueProvider = { getString(resamplerPhaseLabel()) },
+            onPreferenceAction = { view, _ ->
+                SharedScrollViewPopup(
+                        container = panelContainerView(),
+                        anchorView = view,
+                        menuItems = resamplerPhases.map { PopupMenuItem(title = it.second) },
+                        onMenuItemClick = { title ->
+                            val phase = resamplerPhases.firstOrNull { it.second == title }?.first
+                                    ?: AudioPreferences.RESAMPLER_PHASE_LINEAR
+                            AudioPreferences.setResamplerPhase(phase)
+                            (view as TextView).text = getString(resamplerPhaseLabel())
                         },
                         onDismiss = {}
                 ).show()
@@ -1171,6 +1208,7 @@ internal fun BasePreferenceFragment.buildEngineSection(section: String?): List<P
         if (section == null) preferences.add(audioQualityHeader)
         preferences.add(resamplerTypePopup)
         preferences.add(resamplerQualityPopup)
+        preferences.add(resamplerPhasePopup)
         preferences.add(resamplerCutoffPopup)
         preferences.add(ditherToggle)
         preferences.add(ditherTypePopup)

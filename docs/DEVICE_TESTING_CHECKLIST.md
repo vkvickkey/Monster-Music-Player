@@ -569,3 +569,18 @@ Built and unit-tested only. Nothing here has been tried on a phone.
 - [ ] Visualizer moves on every output.
 - [ ] Bit-perfect on (where the phone supports it) with Hi-Res off: Audio Info still says bit-perfect, sound unchanged; speed is not applied in this mode (known).
 - [ ] Pause / play / seek fades still smooth on every output.
+
+## 43. Resampler: true engine, SoX steps and phase, no lost tails, real rates (2026-12-25)
+
+Built and unit-tested only. Nothing here has been tried on a phone.
+
+- [ ] Resampler engine = SoX, a 44.1 kHz song on Bluetooth or the speaker: Audio Info › Resampler shows "SoX – very high quality (28-bit)" (or the step chosen), with no fallback line.
+- [ ] Each of the four quality steps with SoX gives a different Audio Info line (16, 20, 28, 32-bit) and playback stays clean; 32-bit may use more battery.
+- [ ] Settings › Resampler Phase = Minimum, then Intermediate: Audio Info adds "minimum phase" / "intermediate phase"; with the Built-in or SWR engine nothing about phase is shown.
+- [ ] Changing resampler quality or phase while a song plays: no click or dropout at the change.
+- [ ] The last note of the last song in the queue is not cut short (with resampling active).
+- [ ] Gapless album with mixed rates (44.1 then 96 kHz) on wired/USB with gapless rate switch: the end of each track is complete before the output reopens.
+- [ ] Starting a 44.1 kHz song on the speaker (48 kHz output) with Built-in sinc at Very High: no stutter at the start.
+- [ ] Settings › Output sample rate on Bluetooth or a DAC that reports its rates: only those rates (plus Follow Track and the current choice) are listed.
+- [ ] Audio Info › Resampler never shows "Output stream opened at …" in normal use; if it does, note the output and rates.
+

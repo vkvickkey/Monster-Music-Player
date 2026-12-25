@@ -115,13 +115,18 @@ object AudioInfoStages {
     private fun resampler(s: AudioPipelineSnapshot): Stage {
         val resampling = s.inputSampleRate > 0 && s.outputSampleRate > 0 && s.inputSampleRate != s.outputSampleRate
         val android = s.androidResampling.takeIf { it.isNotBlank() }?.let { Line("Android resamples $it") }
+        // Read back from the open stream: a different rate than MadMax writes would play off-pitch
+        // or be converted again, so it is said plainly.
+        val stream = if (s.streamSampleRate > 0 && s.outputSampleRate > 0 && s.streamSampleRate != s.outputSampleRate)
+            Line("Output stream opened at ${khz(s.streamSampleRate)}, not ${khz(s.outputSampleRate)}") else null
         val body = if (!resampling) {
-            lines(Line(if (android != null) "No MadMax resampling" else "No resampling"), android)
+            lines(Line(if (android != null) "No MadMax resampling" else "No resampling"), android, stream)
         } else lines(
                 Line(s.resamplerSetting.ifBlank { s.resamplerQuality }),
+                s.resamplerNote.takeIf { it.isNotBlank() }?.let { Line(it) },
                 if (s.resamplerCutoffPercent > 0) Line("Cutoff: ${s.resamplerCutoffPercent}%") else null,
                 Line("${khz(s.inputSampleRate)} → ${khz(s.outputSampleRate)}"),
-                android)
+                android, stream)
         return Stage(StageIcon.RESAMPLER, "Resampler", Target.RESAMPLER, listOf(Group(null, body)))
     }
 

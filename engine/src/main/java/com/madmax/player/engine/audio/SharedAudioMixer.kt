@@ -94,6 +94,27 @@ class SharedAudioMixer(
     private var outRate = 0
     private var outChannels = 0
 
+    /**
+     * The resampler engine really converting right now (AudioInfoLabels.RESAMPLER_*), or -1 when
+     * no conversion runs. It can differ from the setting when the chosen engine could not start.
+     */
+    @Volatile
+    var resamplerEngineInUse: Int = -1
+        private set
+
+    /**
+     * Builds the built-in resampler's filter table for a track at [srcRate] ahead of time, so the
+     * mixer thread doesn't stall on it when the track starts. Called from the player's thread when
+     * a track's format arrives; converts to the rate the output is open at now.
+     */
+    fun prewarmResampler(srcRate: Int) {
+        val out = hardwareSampleRate
+        if (out <= 0 || srcRate <= 0 || srcRate == out) return
+        if (NativeResampler.effectiveType(AudioPreferences.getResamplerType()) != AudioPreferences.RESAMPLER_TYPE_BUILT_IN) return
+        NativeResampler.prewarm(AudioPreferences.RESAMPLER_TYPE_BUILT_IN, srcRate, out,
+                AudioPreferences.getResamplerQuality(), AudioPreferences.getResamplerCutoff())
+    }
+
     /** Rate the hardware is open at, or 0 when it isn't configured. Readable from any thread. */
     @Volatile
     var hardwareSampleRate: Int = 0
@@ -454,6 +475,8 @@ class SharedAudioMixer(
             }
         }
 
+        drainEndedSources()
+
         for (i in sources.indices) {
             val s = sources[i]
             if (s.sink.isActive) fill(s)
@@ -597,6 +620,18 @@ class SharedAudioMixer(
                 return
             }
             s.append(outRate, outChannels, gainFor(s))
+            if (s.engine != resamplerEngineInUse) resamplerEngineInUse = s.engine
+        }
+    }
+
+    /**
+     * End of a track with nothing after it: the resampler still holds its last few milliseconds
+     * (its filter delay). Write them out so the track ends complete.
+     */
+    private fun drainEndedSources() {
+        for (i in sources.indices) {
+            val s = sources[i]
+            if (s.sink.isActive && !s.holding && s.hasTail && s.sink.isDrained()) s.drainTail(gainFor(s))
         }
     }
 
@@ -624,6 +659,9 @@ class SharedAudioMixer(
 
     /** Holds [s]'s new-track block back until the old track has been played out. */
     private fun beginRateSwitch(s: Source) {
+        // The old track's last milliseconds are still in the resampler: play them at the old rate
+        // before the output reopens.
+        s.drainTail(gainFor(s))
         s.holding = true
         rateSwitchSource = s
         drainStartMs = 0L
@@ -884,12 +922,32 @@ class SharedAudioMixer(
         /** AudioPreferences.resamplerVersion when [resampler] was made; a change rebuilds it. */
         private var resamplerVersion = -1
 
+        /** The engine [resampler] really is, or -1 when this source isn't converting. */
+        var engine = -1
+            private set
+
+        /** Audio went into [resampler] since its last drain or reset, so its filter holds a tail. */
+        var hasTail = false
+            private set
+
         fun reset() {
             readyFrames = 0
             readyDop = false
             readyDopAltered = false
             holding = false
+            hasTail = false
             resampler?.reset()
+        }
+
+        /** Writes the resampler's remaining output (the end of the audio fed so far) into [ready]. */
+        fun drainTail(volume: Float) {
+            val res = resampler ?: return
+            if (!hasTail) return
+            hasTail = false
+            val max = res.maxDrainFrames()
+            if (max <= 0) return
+            ensureCapacity((readyFrames + max) * dstChannels)
+            readyFrames += res.drain(ready, readyFrames * dstChannels, max, volume)
         }
 
         /** True when [block] holds audio in a different format from the previous blocks. */
@@ -899,6 +957,8 @@ class SharedAudioMixer(
         fun release() {
             resampler?.release()
             resampler = null
+            engine = -1
+            hasTail = false
         }
 
         fun consume(frames: Int, channels: Int) {
@@ -913,7 +973,11 @@ class SharedAudioMixer(
             }
         }
 
-        private fun reconfigure(outRate: Int, outChannels: Int) {
+        private fun reconfigure(outRate: Int, outChannels: Int, volume: Float) {
+            // A settings change or a new source rate into the same output: finish the old filter
+            // first, so its last milliseconds are heard instead of cut off.
+            if (resampler != null && outRate == dstRate && outChannels == dstChannels) drainTail(volume)
+            hasTail = false
             resamplerVersion = AudioPreferences.resamplerVersion
             srcRate = block.sampleRate
             srcChannels = block.channels
@@ -923,14 +987,22 @@ class SharedAudioMixer(
 
             if (srcRate != dstRate) {
                 resampler?.release()
-                resampler = NativeResampler(
+                val chosen = AudioPreferences.getResamplerType()
+                val made = NativeResampler(
                         srcRate, dstRate, dstChannels,
                         AudioPreferences.getResamplerQuality(),
                         AudioPreferences.getResamplerCutoff(),
-                        AudioPreferences.getResamplerType())
+                        chosen,
+                        AudioPreferences.getResamplerPhase())
+                resampler = made
+                engine = made.engine
+                if (engine != chosen) {
+                    Log.w("SharedAudioMixer", "Resampler $chosen could not start for $srcRate -> $dstRate Hz; engine $engine runs instead")
+                }
             } else {
                 resampler?.release()
                 resampler = null
+                engine = -1
             }
         }
 
@@ -938,7 +1010,7 @@ class SharedAudioMixer(
             if (block.sampleRate != srcRate || block.channels != srcChannels
                     || outRate != dstRate || outChannels != dstChannels
                     || resamplerVersion != AudioPreferences.resamplerVersion) {
-                reconfigure(outRate, outChannels)
+                reconfigure(outRate, outChannels, volume)
             }
 
             val frames = block.frames
@@ -983,6 +1055,7 @@ class SharedAudioMixer(
                     volume
             )
             readyFrames += written
+            hasTail = true
         }
 
         private fun ensureCapacity(samples: Int) {

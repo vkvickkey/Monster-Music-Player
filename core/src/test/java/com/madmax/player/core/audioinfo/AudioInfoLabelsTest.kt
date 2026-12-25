@@ -117,11 +117,12 @@ class AudioInfoLabelsTest {
     }
 
     @Test
-    fun resamplerSettingNamesQualityAndTaps() {
-        assertEquals("Built-in sinc – high quality (64 taps)", L.resampler(64))
-        assertEquals("Built-in sinc – very high quality, more power (128 taps)", L.resampler(128))
-        assertEquals("Built-in sinc – fast (16 taps)", L.resampler(16))
-        assertEquals("Built-in sinc – standard (32 taps)", L.resampler(32))
+    fun builtInResamplerNamesItsStopbandNotTaps() {
+        // The built-in engine's quality steps set the stopband depth; the filter length follows.
+        assertEquals("Built-in sinc – high quality (120 dB stopband)", L.resampler(64))
+        assertEquals("Built-in sinc – very high quality (150 dB stopband)", L.resampler(128))
+        assertEquals("Built-in sinc – fast (80 dB stopband)", L.resampler(16))
+        assertEquals("Built-in sinc – standard (100 dB stopband)", L.resampler(32))
     }
 
     @Test
@@ -129,7 +130,30 @@ class AudioInfoLabelsTest {
         assertEquals("SoX – very high quality (28-bit)", L.resampler(64, L.RESAMPLER_SOX))
         assertEquals("SoX – high quality (20-bit)", L.resampler(32, L.RESAMPLER_SOX))
         assertEquals("FFmpeg SWR – high quality (64 taps)", L.resampler(64, L.RESAMPLER_SWR))
-        assertEquals("Built-in sinc – fast (16 taps)", L.resampler(16, L.RESAMPLER_BUILT_IN))
+        assertEquals("Built-in sinc – fast (80 dB stopband)", L.resampler(16, L.RESAMPLER_BUILT_IN))
+    }
+
+    @Test
+    fun soxHasFourDistinctStepsAndAPhase() {
+        val steps = listOf(16, 32, 64, 128).map { L.resampler(it, L.RESAMPLER_SOX) }
+        assertEquals(4, steps.distinct().size)
+        assertEquals("SoX – fast (16-bit)", steps[0])
+        assertEquals("SoX – best (32-bit, double precision)", steps[3])
+        assertEquals("SoX – very high quality (28-bit), minimum phase",
+                L.resampler(64, L.RESAMPLER_SOX, L.RESAMPLER_PHASE_MINIMUM))
+        assertEquals("SoX – very high quality (28-bit), intermediate phase",
+                L.resampler(64, L.RESAMPLER_SOX, L.RESAMPLER_PHASE_INTERMEDIATE))
+        // Only SoX has a phase setting: the others stay linear and don't claim otherwise.
+        assertEquals("FFmpeg SWR – high quality (64 taps)",
+                L.resampler(64, L.RESAMPLER_SWR, L.RESAMPLER_PHASE_MINIMUM))
+    }
+
+    @Test
+    fun aResamplerThatFellBackIsSaid() {
+        assertEquals("SoX could not start for this rate; Built-in sinc is used",
+                L.resamplerFallback(L.RESAMPLER_SOX, L.RESAMPLER_BUILT_IN))
+        assertEquals("", L.resamplerFallback(L.RESAMPLER_SOX, L.RESAMPLER_SOX))
+        assertEquals("", L.resamplerFallback(L.RESAMPLER_SOX, -1))
     }
 
     @Test

@@ -239,6 +239,10 @@ class VirtualAudioSink(
                 || inputFormat.sampleRate <= 0) {
             throw AudioSink.ConfigurationException("Unsupported sink format", inputFormat)
         }
+        // On the player's thread, before any of this track's audio reaches the mixer: build the
+        // resampler's filter table now so the mixer thread doesn't stall on it. Outside the lock,
+        // which the mixer also takes.
+        mixer.prewarmResampler(inputFormat.sampleRate)
         synchronized(lock) {
             val littleEndianEncoding = toLittleEndian(inputFormat.pcmEncoding)
             swapBytesBytesPerSample = if (littleEndianEncoding != inputFormat.pcmEncoding) {
