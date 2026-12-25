@@ -6,6 +6,7 @@ import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
 import com.madmax.player.core.audioinfo.LiveLevels
 import com.madmax.player.core.dsp.Dither
+import com.madmax.player.core.dsp.DirtyBits
 import com.madmax.player.core.dsp.Dynamics
 import com.madmax.player.engine.audio.DspBypassFade
 import com.madmax.player.engine.utils.PcmUtils
@@ -111,7 +112,7 @@ class NativeDspAudioProcessor(
     var eqEnabled: Boolean = true
         set(value) {
             field = value
-            dspProcessor?.setEqEnabled(value)
+            markDirty(DIRTY_EQ)
         }
 
     /**
@@ -170,30 +171,43 @@ class NativeDspAudioProcessor(
     private var reverbSize: Float = 0.5f
 
     /**
-     * Stores the most recent PEQ (parametric EQ) gain array so it can be re-pushed to the
-     * native engine whenever a new [DspProcessor] context is created after a format change.
-     * Empty when the app is in graphic EQ mode.
+     * The parametric EQ bands (gains, centre frequencies in Hz, Q, filter types), kept to re-push
+     * after the native context is recreated. One object swapped as a whole: the audio thread
+     * reads it while the UI thread may replace it, and four separate arrays could be seen half
+     * old and half new (different lengths). Empty in graphic EQ mode.
      */
-    private var peqGains: FloatArray = FloatArray(0)
+    private class PeqSet(val gains: FloatArray, val freqs: FloatArray, val qValues: FloatArray, val types: IntArray) {
+        val isEmpty get() = gains.isEmpty()
+
+        companion object {
+            val EMPTY = PeqSet(FloatArray(0), FloatArray(0), FloatArray(0), IntArray(0))
+        }
+    }
+
+    @Volatile
+    private var peq: PeqSet = PeqSet.EMPTY
 
     /**
-     * Stores the most recent PEQ center-frequency array — one entry per parametric band, in Hz.
-     * Empty when the app is in graphic EQ mode.
+     * Settings changed by the UI thread and not yet sent to the native engine (DIRTY_* bits).
+     * Native setters run only on the audio thread ([syncUserParams]), so the native context is
+     * never written from two threads and never used by the UI thread after the audio thread
+     * has released it on a format change (roadmap R4).
      */
-    private var peqFreqs: FloatArray = FloatArray(0)
+    private val dirtyParams = DirtyBits()
 
-    /**
-     * Stores the most recent PEQ Q-factor array — one entry per parametric band.
-     * Higher Q means a narrower peak; lower Q affects a wider frequency range.
-     * Empty when the app is in graphic EQ mode.
-     */
-    private var peqQValues: FloatArray = FloatArray(0)
+    /** Sets [bit] after the fields it covers were written; the audio thread picks it up next block. */
+    private fun markDirty(bit: Int) = dirtyParams.mark(bit)
 
-    /**
-     * Stores the most recent PEQ filter types array.
-     * Empty when the app is in graphic EQ mode.
-     */
-    private var peqTypes: IntArray = IntArray(0)
+    /** The UI asked for meter values; the audio thread reads them after its next block. */
+    @Volatile
+    private var meterRequested = false
+
+    /** Two meter buffers the audio thread fills in turn; [meterSnapshot] is the last one filled. */
+    private val meterBuffers = arrayOf(FloatArray(5), FloatArray(5))
+    private var meterNext = 0
+
+    @Volatile
+    private var meterSnapshot: FloatArray? = null
 
     /**
      * Hardware audio output latency in milliseconds last reported by the service layer.
@@ -487,6 +501,7 @@ class NativeDspAudioProcessor(
          * the NEON-accelerated native engine. All biquad states, gain coefficients, and
          * intermediate SIMD vectors are 32-bit throughout (see [dsp-engine.cpp]).
          */
+        syncUserParams(dsp)
         syncOutputStages(dsp, force = false)
         if (appliedDitherType != ditherType) {
             dsp.setDitherType(ditherType)
@@ -495,6 +510,7 @@ class NativeDspAudioProcessor(
         applyDitherBits(dsp, if (ditherEnabled) ditherBitsFor(encoding) else 0)
         if (processBlock) {
             dsp.processAudio(workBuf, numSamples, DspProcessor.STAGE_ALL)
+            serviceMeters(dsp)
             if (blockBlends) {
                 bypassFade.blend(dryBuf, workBuf, numSamples, inputFormat.channelCount.coerceAtLeast(1),
                         if (inputFormat.sampleRate > 0) inputFormat.sampleRate else DEFAULT_RATE)
@@ -619,6 +635,7 @@ class NativeDspAudioProcessor(
             val dsp = dspProcessor
             if (dsp != null) {
                 val preamp = preampLinearGain
+                syncUserParams(dsp)
                 syncOutputStages(dsp, force = false)
                 // Every output route takes float samples (the AudioTrack one included), so dither
                 // at a fixed 16 or 24 bits would only add noise here.
@@ -634,7 +651,10 @@ class NativeDspAudioProcessor(
                 blockBegun = false
                 return
             }
-            dspProcessor?.processAudio(samples, length, DspProcessor.STAGE_FINISH)
+            dspProcessor?.let {
+                it.processAudio(samples, length, DspProcessor.STAGE_FINISH)
+                serviceMeters(it)
+            }
             if (blockBlends) {
                 bypassFade.blend(dryBuf, samples, length, channels.coerceAtLeast(1),
                         if (sampleRate > 0) sampleRate else DEFAULT_RATE)
@@ -716,7 +736,7 @@ class NativeDspAudioProcessor(
         bandGains = gains.copyOf()
         this.bassDb = bassDb
         this.trebleDb = trebleDb
-        dspProcessor?.setEqBands(bandGains, bassDb, trebleDb)
+        markDirty(DIRTY_EQ)
     }
 
     /**
@@ -730,7 +750,7 @@ class NativeDspAudioProcessor(
         if (band !in 0 until BAND_COUNT) return
         clearPeqBands()
         bandGains[band] = gainDb.coerceIn(-15f, 15f)
-        dspProcessor?.setEqBands(bandGains, bassDb, trebleDb)
+        markDirty(DIRTY_EQ)
     }
 
     /**
@@ -749,7 +769,7 @@ class NativeDspAudioProcessor(
     fun resetEqBands() {
         clearPeqBands()
         bandGains = FloatArray(BAND_COUNT)
-        dspProcessor?.setEqBands(bandGains, bassDb, trebleDb)
+        markDirty(DIRTY_EQ)
     }
 
     /**
@@ -760,7 +780,7 @@ class NativeDspAudioProcessor(
      */
     fun setBassDb(db: Float) {
         bassDb = db.coerceIn(-12f, 12f)
-        dspProcessor?.setBassAndTreble(bassDb, trebleDb)
+        markDirty(DIRTY_EQ)
     }
 
     /**
@@ -777,20 +797,12 @@ class NativeDspAudioProcessor(
      * @param qValues  Per-band Q factor.
      */
     fun setPeqBands(gains: FloatArray, freqs: FloatArray, qValues: FloatArray, types: IntArray) {
-        peqGains = gains.copyOf()
-        peqFreqs = freqs.copyOf()
-        peqQValues = qValues.copyOf()
-        peqTypes = types.copyOf()
-        dspProcessor?.setPeqBands(peqGains, peqFreqs, peqQValues, peqTypes)
+        peq = PeqSet(gains.copyOf(), freqs.copyOf(), qValues.copyOf(), types.copyOf())
+        markDirty(DIRTY_EQ)
     }
 
     private fun clearPeqBands() {
-        if (peqGains.isNotEmpty()) {
-            peqGains = FloatArray(0)
-            peqFreqs = FloatArray(0)
-            peqQValues = FloatArray(0)
-            peqTypes = IntArray(0)
-        }
+        if (!peq.isEmpty) peq = PeqSet.EMPTY
     }
 
     /** Sets the treble high-shelf gain. Internally passes the full band state so the
@@ -800,7 +812,7 @@ class NativeDspAudioProcessor(
      */
     fun setTrebleDb(db: Float) {
         trebleDb = db.coerceIn(-12f, 12f)
-        dspProcessor?.setBassAndTreble(bassDb, trebleDb)
+        markDirty(DIRTY_EQ)
     }
 
     /**
@@ -810,20 +822,14 @@ class NativeDspAudioProcessor(
     fun setToneFrequencies(bassHz: Float, trebleHz: Float) {
         bassFreqHz = bassHz
         trebleFreqHz = trebleHz
-        dspProcessor?.let {
-            it.setToneFrequencies(bassFreqHz, trebleFreqHz)
-            it.setBassAndTreble(bassDb, trebleDb)
-        }
+        markDirty(DIRTY_EQ)
     }
 
     /** Changes the Q of the bass and treble shelves and recomputes them with the current gains. */
     fun setToneQ(bassQ: Float, trebleQ: Float) {
         this.bassQ = bassQ
         this.trebleQ = trebleQ
-        dspProcessor?.let {
-            it.setToneQ(bassQ, trebleQ)
-            it.setBassAndTreble(bassDb, trebleDb)
-        }
+        markDirty(DIRTY_EQ)
     }
 
     /**
@@ -833,7 +839,7 @@ class NativeDspAudioProcessor(
      */
     fun setStereoWidth(width: Float) {
         stereoWidth = width.coerceIn(0f, 2f)
-        dspProcessor?.setStereoWidth(stereoWidth)
+        markDirty(DIRTY_WIDTH)
     }
 
     /**
@@ -843,7 +849,7 @@ class NativeDspAudioProcessor(
      */
     fun setBalance(pan: Float) {
         this.pan = pan.coerceIn(-1f, 1f)
-        dspProcessor?.setBalance(this.pan)
+        markDirty(DIRTY_BALANCE)
     }
 
     /**
@@ -853,7 +859,7 @@ class NativeDspAudioProcessor(
      */
     fun setSaturation(drive: Float) {
         saturationDrive = drive.coerceIn(0f, 4f)
-        dspProcessor?.setSaturation(saturationDrive)
+        markDirty(DIRTY_SATURATION)
     }
 
     /**
@@ -874,7 +880,7 @@ class NativeDspAudioProcessor(
         reverbDecay = decay.coerceIn(0f, 1f)
         reverbDamp = damp.coerceIn(0f, 1f)
         reverbSize = size.coerceIn(0f, 1f)
-        dspProcessor?.setReverb(reverbMix, reverbDecay, reverbDamp, reverbSize)
+        markDirty(DIRTY_REVERB)
     }
 
     /**
@@ -890,7 +896,7 @@ class NativeDspAudioProcessor(
      */
     fun setOutputLatency(latencyMs: Int) {
         outputLatencyMs = latencyMs.coerceAtLeast(0)
-        dspProcessor?.setOutputLatency(outputLatencyMs)
+        markDirty(DIRTY_LATENCY)
     }
 
     /**
@@ -908,15 +914,69 @@ class NativeDspAudioProcessor(
      * configured yet. See [DspProcessor.readMeters] for the layout.
      */
     fun readMeters(): FloatArray? {
-        val dsp = dspProcessor ?: return null
-        val out = FloatArray(5)
-        return if (dsp.readMeters(out)) out else null
+        // Any thread. The native read (which also resets the peaks) now runs on the audio
+        // thread when asked ([serviceMeters]); this returns its latest copy, so the values lag
+        // one call behind. The UI thread used to read and reset the native context directly,
+        // racing the audio thread and a context released on a format change.
+        // Copied before asking: the audio thread only refills this buffer on the request after next.
+        val copy = meterSnapshot?.copyOf()
+        meterRequested = true
+        return copy
+    }
+
+    /** Audio thread, after the limiter stage: answers a pending [readMeters] request. */
+    private fun serviceMeters(dsp: DspProcessor) {
+        if (!meterRequested) return
+        meterRequested = false
+        val buf = meterBuffers[meterNext]
+        if (dsp.readMeters(buf)) {
+            meterSnapshot = buf
+            meterNext = 1 - meterNext
+        }
+    }
+
+    /**
+     * Audio thread: sends the settings the UI changed since the last block to the native
+     * engine. Each group is sent at most once per block however often its slider moved.
+     */
+    private fun syncUserParams(dsp: DspProcessor) {
+        val d = dirtyParams.take()
+        if (d == 0) return
+        if (d and DIRTY_EQ != 0) pushEq(dsp)
+        if (d and DIRTY_FLOAT64 != 0) dsp.setFloat64(float64Enabled)
+        if (d and DIRTY_WIDTH != 0) dsp.setStereoWidth(stereoWidth)
+        if (d and DIRTY_BALANCE != 0) dsp.setBalance(pan)
+        if (d and DIRTY_SATURATION != 0) dsp.setSaturation(saturationDrive)
+        if (d and DIRTY_REVERB != 0) dsp.setReverb(reverbMix, reverbDecay, reverbDamp, reverbSize)
+        if (d and DIRTY_BASS_ENHANCE != 0) dsp.setBassEnhance(bassEnhanceEnabled, bassEnhanceAmount, bassEnhanceCutoffHz)
+        if (d and DIRTY_LOUDNESS != 0) dsp.setLoudness(loudnessEnabled, loudnessLevel)
+        if (d and DIRTY_CLARITY != 0) dsp.setClarity(clarityEnabled, clarityAmount)
+        if (d and DIRTY_SPATIAL != 0) dsp.setSpatial(spatialEnabled, spatialAmount, spatialRoomSize)
+        if (d and DIRTY_LEVELER != 0) dsp.setLeveler(levelerEnabled, levelerAmount, levelerTargetDb)
+        if (d and DIRTY_LATENCY != 0) dsp.setOutputLatency(outputLatencyMs)
+    }
+
+    /** EQ, tone shelves and the EQ switch, in the order the native engine needs them. */
+    private fun pushEq(dsp: DspProcessor) {
+        // Frequencies first: the EQ/tone calls below compute the shelves from them.
+        dsp.setToneFrequencies(bassFreqHz, trebleFreqHz)
+        dsp.setToneQ(bassQ, trebleQ)
+        // Re-apply the appropriate EQ state: if PEQ bands are loaded, push them; otherwise
+        // push the standard 10-band graphic EQ so the two modes don't step on each other.
+        val p = peq
+        if (!p.isEmpty) {
+            dsp.setPeqBands(p.gains, p.freqs, p.qValues, p.types)
+            dsp.setBassAndTreble(bassDb, trebleDb)
+        } else {
+            dsp.setEqBands(bandGains, bassDb, trebleDb)
+        }
+        dsp.setEqEnabled(eqEnabled)
     }
 
     /** Turns mono output on or off. */
     fun setFloat64(enabled: Boolean) {
         float64Enabled = enabled
-        dspProcessor?.setFloat64(enabled)
+        markDirty(DIRTY_FLOAT64)
     }
 
     /** Float64 mode for the EQ and tone cascade (see [DspProcessor.setFloat64]). */
@@ -961,8 +1021,7 @@ class NativeDspAudioProcessor(
         if (eqEnabled) {
             val g = bandGains
             for (i in g.indices) if (g[i] != 0f) return true
-            val p = peqGains
-            if (p.isNotEmpty()) return true
+            if (!peq.isEmpty) return true
         }
         return bassDb != 0f || trebleDb != 0f || stereoWidth != 1f || pan != 0f ||
                 saturationDrive > 0f || reverbMix > 0f || crossfeedEnabled || monoOutput ||
@@ -985,7 +1044,7 @@ class NativeDspAudioProcessor(
         bassEnhanceEnabled = enabled
         bassEnhanceAmount = amount.coerceIn(0f, 1f)
         bassEnhanceCutoffHz = cutoffHz.coerceIn(60f, 150f)
-        dspProcessor?.setBassEnhance(bassEnhanceEnabled, bassEnhanceAmount, bassEnhanceCutoffHz)
+        markDirty(DIRTY_BASS_ENHANCE)
     }
 
     /**
@@ -996,7 +1055,7 @@ class NativeDspAudioProcessor(
     fun setLoudness(enabled: Boolean, level: Float = loudnessLevel) {
         loudnessEnabled = enabled
         loudnessLevel = level.coerceIn(0f, 100f)
-        dspProcessor?.setLoudness(loudnessEnabled, loudnessLevel)
+        markDirty(DIRTY_LOUDNESS)
     }
 
     /**
@@ -1007,7 +1066,7 @@ class NativeDspAudioProcessor(
     fun setClarity(enabled: Boolean, amount: Float = clarityAmount) {
         clarityEnabled = enabled
         clarityAmount = amount.coerceIn(0f, 1f)
-        dspProcessor?.setClarity(clarityEnabled, clarityAmount)
+        markDirty(DIRTY_CLARITY)
     }
 
     /**
@@ -1020,7 +1079,7 @@ class NativeDspAudioProcessor(
         spatialEnabled = enabled
         spatialAmount = amount.coerceIn(0f, 1f)
         spatialRoomSize = roomSize.coerceIn(0f, 1f)
-        dspProcessor?.setSpatial(spatialEnabled, spatialAmount, spatialRoomSize)
+        markDirty(DIRTY_SPATIAL)
     }
 
     /**
@@ -1033,7 +1092,7 @@ class NativeDspAudioProcessor(
         levelerEnabled = enabled
         levelerAmount = amount.coerceIn(0f, 1f)
         levelerTargetDb = targetDb.coerceIn(-30f, -10f)
-        dspProcessor?.setLeveler(levelerEnabled, levelerAmount, levelerTargetDb)
+        markDirty(DIRTY_LEVELER)
     }
 
     /** Audio thread: the gain applied before the DSP this block (see [DspProcessor.setLevelerInputGain]). */
@@ -1125,18 +1184,10 @@ class NativeDspAudioProcessor(
     /** Pushes all stored parameter fields to the native [DspProcessor] after (re)creation. */
     private fun pushAllParameters() {
         val dsp = dspProcessor ?: return
-        // Frequencies first: the EQ/tone calls below compute the shelves from them.
-        dsp.setToneFrequencies(bassFreqHz, trebleFreqHz)
-        dsp.setToneQ(bassQ, trebleQ)
-        // Re-apply the appropriate EQ state: if PEQ bands are loaded, push them; otherwise
-        // push the standard 10-band graphic EQ so the two modes don't step on each other.
-        if (peqGains.isNotEmpty()) {
-            dsp.setPeqBands(peqGains, peqFreqs, peqQValues, peqTypes)
-            dsp.setBassAndTreble(bassDb, trebleDb)
-        } else {
-            dsp.setEqBands(bandGains, bassDb, trebleDb)
-        }
-        dsp.setEqEnabled(eqEnabled)
+        // Everything goes now, so nothing the UI marked before this point is still pending.
+        // A change marked while this runs sets its bit again and is sent next block.
+        dirtyParams.clear()
+        pushEq(dsp)
         dsp.setFloat64(float64Enabled)
         dsp.setStereoWidth(stereoWidth)
         dsp.setBalance(pan)
@@ -1186,7 +1237,7 @@ class NativeDspAudioProcessor(
         if (isBypassedForBitPerfect || isGlobalBypass) return emptyList()
         return buildList {
             if (preampLinearGain != 1f) add("Preamp")
-            if (eqEnabled && (bandGains.any { it != 0f } || peqGains.any { it != 0f })) add("EQ")
+            if (eqEnabled && (bandGains.any { it != 0f } || peq.gains.any { it != 0f })) add("EQ")
             if (bassDb != 0f || trebleDb != 0f) add("Tone")
             if (float64Enabled && (contains("EQ") || contains("Tone"))) add("Float64 EQ")
             if (stereoWidth != 1f) add("Width")
@@ -1210,6 +1261,20 @@ class NativeDspAudioProcessor(
     companion object {
         /** Number of ISO 10-band EQ bands managed by this processor. */
         const val BAND_COUNT = 10
+
+        // Groups of user settings, sent to the native engine on the audio thread (dirtyParams).
+        private const val DIRTY_EQ = 1
+        private const val DIRTY_FLOAT64 = 1 shl 1
+        private const val DIRTY_WIDTH = 1 shl 2
+        private const val DIRTY_BALANCE = 1 shl 3
+        private const val DIRTY_SATURATION = 1 shl 4
+        private const val DIRTY_REVERB = 1 shl 5
+        private const val DIRTY_LATENCY = 1 shl 6
+        private const val DIRTY_BASS_ENHANCE = 1 shl 7
+        private const val DIRTY_LOUDNESS = 1 shl 8
+        private const val DIRTY_CLARITY = 1 shl 9
+        private const val DIRTY_SPATIAL = 1 shl 10
+        private const val DIRTY_LEVELER = 1 shl 11
 
         /** First size of the dry copy kept while the bypass fades (grows if a block is bigger). */
         private const val MIN_DRY_SAMPLES = 16384

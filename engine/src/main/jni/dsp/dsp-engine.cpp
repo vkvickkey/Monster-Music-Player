@@ -1894,7 +1894,14 @@ Java_com_madmax_player_engine_processors_DspProcessor_nativeDspCreate(
     ctx->trebleShelfHz = kDspTrebleShelfHz;
     ctx->bassShelfQ = 0.70710678f;
     ctx->trebleShelfQ = 0.70710678f;
-    ctx->fftCtx = fft;
+    /**
+     * Not kept: the visualizer destroys and recreates this FFTContext when its resolution
+     * changes or it resets, on its own schedule, and a kept pointer would then be written
+     * into after it was freed (stage 10, every block). Nothing reads the DSP's own spectrum
+     * (nativeDspReadBandMagnitudes has no caller; the visualizer runs its own FFT), so
+     * stage 10 stays off. The sizes below are read once, while the context is alive.
+     */
+    ctx->fftCtx = nullptr;
     ctx->vizBufPos = 0;
     ctx->fftFrameReady = false;
 

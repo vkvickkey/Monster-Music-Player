@@ -125,3 +125,22 @@ mixer thread → R3; SharedPreferences reads per block; Sonic's own buffers insi
 the visualizer's legacy listener path (one `FloatArray` per window, only without the direct view);
 a new `SinkStats` when a number really changes (the latency estimate can move).
 
+## Native DSP used by one thread only (2026-12-25, roadmap R4, code only: not built, not phone-tested)
+
+The UI thread used to call the native DSP setters directly. Most are plain field writes the
+mixer thread reads mid-block, and the mixer thread frees and recreates the context on a format
+change, so a UI call could write into freed memory.
+
+| Part | Where |
+|---|---|
+| UI-facing setters (EQ, PEQ, tone, width, balance, saturation, reverb, Float64, output latency, bass enhance, loudness, clarity, spatial, leveler) only store their fields and mark a group bit; the audio thread sends marked groups once per block, before processing (`syncUserParams`, next to the existing `syncOutputStages`). Mono, swap, limiter, crossfeed and dither already worked this way | `engine/.../processors/NativeDspAudioProcessor.kt` |
+| The bits: lock-free, allocation-free, last value always arrives | `core/.../dsp/DirtyBits.kt` (+ `DirtyBitsTest`, 8 writer threads × 20 000 changes) |
+| PEQ arrays swapped as one object (four separate arrays could be read half old, half new, of different lengths) | `NativeDspAudioProcessor.PeqSet` |
+| Signal meters: the native read-and-reset runs on the audio thread when Audio Info asks; Audio Info gets the latest copy (one refresh behind) | `NativeDspAudioProcessor.readMeters` / `serviceMeters` |
+| The DSP no longer keeps the visualizer's FFT pointer: the visualizer frees that context when its resolution changes or it resets, and the DSP wrote into it every block (its own spectrum had no reader) | `engine/src/main/jni/dsp/dsp-engine.cpp` (`nativeDspCreate`) |
+| `nativeHandle` volatile; thread contract written down | `engine/.../processors/DspProcessor.kt` |
+| Source checks: no UI-facing setter calls native code; every group is marked and sent | `engine/src/test/.../processors/DspThreadContractTest.kt` |
+
+Not covered: locks the mixer thread still takes (`VirtualAudioSink.read`, the native streams' timed
+mutex, the visualizer's frame lock), and the USB / AAudio / Oboe handles' own lifetimes.
+

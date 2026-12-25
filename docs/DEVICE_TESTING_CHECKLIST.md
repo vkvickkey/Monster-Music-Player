@@ -813,3 +813,12 @@ Built and unit-tested only. Nothing here has been tried on a phone.
 - [ ] Visualizer still moves with the music.
 - [ ] `RealtimeAllocationContractTest`, `PcmUtilsReadAtTest`, `SinkStatsTest`, `SpeedStageTest` pass.
 
+## 59. DSP settings from the UI thread (2026-12-25, code only, roadmap R4)
+
+- [ ] While playing, drag every Equalizer, Tone, Width, Balance and Reverb slider quickly: each change is heard within a block (about 20 ms), and the final position is what plays.
+- [ ] Switch graphic EQ and parametric EQ back and forth while playing: no crash, the right curve plays.
+- [ ] Change the visualizer resolution while playing, several times: no crash, visualizer keeps moving.
+- [ ] Play a 44.1 kHz then a 96 kHz track (the DSP is recreated) while moving a slider at the change: no crash, settings kept.
+- [ ] Audio Info: the signal meter line appears from the second refresh on and updates.
+- [ ] `DirtyBitsTest`, `DspThreadContractTest` pass.
+

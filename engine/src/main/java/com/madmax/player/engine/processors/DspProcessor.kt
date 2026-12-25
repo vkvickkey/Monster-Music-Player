@@ -27,9 +27,12 @@ import kotlin.math.abs
  * After each completed FFT window [readBandMagnitudes] returns true and populates
  * the caller's pre-allocated [FloatArray] so the spectrum view can be refreshed.
  *
- * Thread safety: all [set*] methods may be called from any thread. The native engine
- * snapshots every parameter at the top of each [processAudio] invocation so partial
- * updates from a concurrent setter can never corrupt a processing frame.
+ * Thread safety: call everything from the thread that runs [processAudio]. Most native
+ * setters are plain field writes the audio thread reads mid-block, and [release] frees the
+ * context, so a call from another thread races both (roadmap R4). [NativeDspAudioProcessor]
+ * keeps to this: its UI-facing setters only store values, sent from the audio thread. (The EQ
+ * and tone setters alone are also safe from other threads: they publish through a seqlock.)
+ * The visualizer's FFT handle is only used while creating the context, not kept.
  *
  * @author Hamza417
  */
@@ -39,6 +42,7 @@ class DspProcessor(
         channelCount: Int
 ) {
 
+    @Volatile
     private var nativeHandle: Long = 0L
 
     init {
