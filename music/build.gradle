@@ -122,12 +122,6 @@ android {
         includeInApk false
         includeInBundle false
     }
-
-    kotlin {
-        compilerOptions {
-            freeCompilerArgs.add("-XXLanguage:+PropertyParamAnnotationDefaultTargetMode")
-        }
-    }
 }
 
 dependencies {

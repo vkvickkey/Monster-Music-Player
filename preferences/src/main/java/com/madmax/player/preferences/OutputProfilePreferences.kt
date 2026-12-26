@@ -314,14 +314,9 @@ object OutputProfilePreferences {
             // Swap is rarely wanted; a profile from before it was saved means "not swapped",
             // otherwise swap would leak from one output into the next and get saved there.
             putBoolean(AudioPreferences.CHANNEL_SWAP, json.optBoolean(JSON_OUT_CHANNEL_SWAP, false))
-            // Output engine per device, like using OpenSL ES on the speaker and AAudio on
-            // headphones. A change rebuilds the player (see MadMaxPlayerService); unchanged
-            // values fire no listener. A USB DAC always uses its own driver regardless.
+            // Output is locked to OpenSL ES Output (SINK_OPENSL). A USB DAC uses its own driver.
             if (json.has(JSON_OUT_SINK)) {
-                val sink = json.optInt(JSON_OUT_SINK, AudioPreferences.SINK_AUDIO_TRACK)
-                putInt(AudioPreferences.OUTPUT_SINK,
-                       if (sink in AudioPreferences.SINK_AUDIO_TRACK..AudioPreferences.SINK_OPENSL) sink
-                       else AudioPreferences.SINK_AUDIO_TRACK)
+                putInt(AudioPreferences.OUTPUT_SINK, AudioPreferences.SINK_OPENSL)
             }
             if (json.has(JSON_OUT_BUFFER)) {
                 // Older profiles hold a mode (0/1); msFromStored reads both kinds.

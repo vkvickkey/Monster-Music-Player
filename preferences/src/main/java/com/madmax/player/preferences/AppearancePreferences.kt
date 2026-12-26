@@ -102,7 +102,7 @@ object AppearancePreferences {
     }
 
     fun getAppFont(): String {
-        return getSharedPreferences().getString(APP_FONT, "notosans")!!
+        return getSharedPreferences().getString(APP_FONT, "inter")!!
     }
 
     // ---------------------------------------------------------------------------------------------------------- //

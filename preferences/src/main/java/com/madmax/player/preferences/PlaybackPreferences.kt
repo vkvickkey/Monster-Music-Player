@@ -496,7 +496,8 @@ object PlaybackPreferences {
     /** True for every key that changes the DVC state or gain. */
     fun isDvcKey(key: String?): Boolean {
         return key == DVC_ENABLED || key == DVC_BLUETOOTH || key == DVC_VOLUME || key == DVC_MAX_BOOST_DB ||
-                key == DVC_SMOOTH_EQ || key == NO_DVC_HEADROOM_DB || key == NO_DVC_HEADROOM_AUTO ||
+                key == DVC_SMOOTH_EQ || key == DVC_COMPENSATE_VOLUME ||
+                key == NO_DVC_HEADROOM_DB || key == NO_DVC_HEADROOM_AUTO ||
                 key?.startsWith(NO_DVC_HEADROOM_BYPASS) == true
     }
 
@@ -521,8 +522,18 @@ object PlaybackPreferences {
     /** Lower the DVC volume near the top so EQ boosts do not clip (EqHeadroom). Needs DVC. */
     const val DVC_SMOOTH_EQ = "dvc_smooth_eq"
 
+    /** Boolean, default false. Compensates ~+6 dB low volume on Android 15+ firmwares in DVC mode. */
+    const val DVC_COMPENSATE_VOLUME = "dvc_compensate_volume"
+
+    fun isDvcCompensateVolume(): Boolean =
+        SharedPreferences.getSharedPreferences().getBoolean(DVC_COMPENSATE_VOLUME, false)
+
+    fun setDvcCompensateVolume(enabled: Boolean) {
+        SharedPreferences.getSharedPreferences().edit { putBoolean(DVC_COMPENSATE_VOLUME, enabled) }
+    }
+
     fun isDvcSmoothEq(): Boolean {
-        return SharedPreferences.getSharedPreferences().getBoolean(DVC_SMOOTH_EQ, false)
+        return SharedPreferences.getSharedPreferences().getBoolean(DVC_SMOOTH_EQ, true)
     }
 
     fun setDvcSmoothEq(enabled: Boolean) {
@@ -530,10 +541,11 @@ object PlaybackPreferences {
     }
 
     /**
-     * Float -12..0 dB, default 0 (off). Preamp headroom reduction applied when DVC is off and EQ
+     * Float -12..0 dB, default -6.0 dB. Preamp headroom reduction applied when DVC is off and EQ
      * is active, matching Poweramp's "No DVC Headroom Gain" (-6.0 dB typical).
      */
     const val NO_DVC_HEADROOM_DB = "no_dvc_headroom_db"
+    const val DEFAULT_NO_DVC_HEADROOM_DB = -6f
 
     /** Choice value meaning [NO_DVC_HEADROOM_AUTO] in [NO_DVC_HEADROOM_CHOICES_X10]. */
     const val NO_DVC_HEADROOM_AUTO_X10 = 1
@@ -568,7 +580,7 @@ object PlaybackPreferences {
     }
 
     fun getNoDvcHeadroomDb(): Float {
-        return SharedPreferences.getSharedPreferences().getFloat(NO_DVC_HEADROOM_DB, 0f).coerceIn(-12f, 0f)
+        return SharedPreferences.getSharedPreferences().getFloat(NO_DVC_HEADROOM_DB, DEFAULT_NO_DVC_HEADROOM_DB).coerceIn(-12f, 0f)
     }
 
     fun setNoDvcHeadroomDb(db: Float) {

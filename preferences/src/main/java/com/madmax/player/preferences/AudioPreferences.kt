@@ -1,6 +1,7 @@
 package com.madmax.player.preferences
 
 import androidx.core.content.edit
+import java.util.concurrent.atomic.AtomicInteger
 import com.madmax.player.core.dsp.Dither
 import com.madmax.player.core.dsp.Dynamics
 import com.madmax.player.core.output.OutputBuffer
@@ -70,8 +71,8 @@ object AudioPreferences {
     const val RESAMPLER_TYPE_SOX = 1
     const val RESAMPLER_TYPE_SWR = 2
 
-    /** Default resampler passband edge: 97% of the lower Nyquist frequency (Poweramp build-893 match). */
-    const val DEFAULT_RESAMPLER_CUTOFF = 0.97f
+    /** Default resampler passband edge: 99% of the lower Nyquist frequency (Poweramp Resampler screenshot match). */
+    const val DEFAULT_RESAMPLER_CUTOFF = 0.99f
 
     /**
      * Resampler quality levels. The native resampler maps them to stopband attenuation:
@@ -363,11 +364,12 @@ object AudioPreferences {
 
     /**
      * Float64 mode: the EQ bands and tone shelves run as one 64-bit cascade, rounded to 32-bit
-     * float once at the end instead of after every band. Off by default (a little more CPU).
+     * float once at the end instead of after every band. On by default to match Poweramp's 64-bit
+     * internal EQ/tone processing.
      */
     const val DSP_FLOAT64 = "dsp_float64"
 
-    fun isDspFloat64(): Boolean = SharedPreferences.getSharedPreferences().getBoolean(DSP_FLOAT64, false)
+    fun isDspFloat64(): Boolean = SharedPreferences.getSharedPreferences().getBoolean(DSP_FLOAT64, true)
 
     fun setDspFloat64(enabled: Boolean) {
         SharedPreferences.getSharedPreferences().edit { putBoolean(DSP_FLOAT64, enabled) }
@@ -487,19 +489,20 @@ object AudioPreferences {
      * Goes up on every resampler setting change, so the audio thread can notice with one read
      * and rebuild its resampler without looking at the preferences on every buffer.
      */
-    @Volatile
-    var resamplerVersion: Int = 0
-        private set
+    private val resamplerVersionCounter = AtomicInteger(0)
+
+    val resamplerVersion: Int
+        get() = resamplerVersionCounter.get()
 
     /** Resampler settings were changed without the setters (e.g. reset to defaults). */
     fun onResamplerSettingsReplaced() {
-        resamplerVersion++
+        resamplerVersionCounter.incrementAndGet()
     }
 
     /** One of the RESAMPLER_TYPE_* constants. */
     fun setResamplerType(type: Int) {
         SharedPreferences.getSharedPreferences().edit { putInt(RESAMPLER_TYPE, type) }
-        resamplerVersion++
+        resamplerVersionCounter.incrementAndGet()
     }
 
     fun getResamplerType(): Int {
@@ -509,7 +512,7 @@ object AudioPreferences {
     /** One of the RESAMPLER_QUALITY_* constants. */
     fun setResamplerQuality(quality: Int) {
         SharedPreferences.getSharedPreferences().edit { putInt(RESAMPLER_QUALITY, quality) }
-        resamplerVersion++
+        resamplerVersionCounter.incrementAndGet()
     }
 
     fun getResamplerQuality(): Int {
@@ -519,7 +522,7 @@ object AudioPreferences {
     /** Passband edge as a fraction of the lower Nyquist frequency, 0.80..0.995. */
     fun setResamplerCutoff(cutoff: Float) {
         SharedPreferences.getSharedPreferences().edit { putFloat(RESAMPLER_CUTOFF, cutoff.coerceIn(0.80f, 0.995f)) }
-        resamplerVersion++
+        resamplerVersionCounter.incrementAndGet()
     }
 
     /** One of the RESAMPLER_PHASE_* constants; SoX uses it, the other engines are linear phase. */
@@ -527,7 +530,7 @@ object AudioPreferences {
         SharedPreferences.getSharedPreferences().edit {
             putInt(RESAMPLER_PHASE, phase.coerceIn(RESAMPLER_PHASE_LINEAR, RESAMPLER_PHASE_MINIMUM))
         }
-        resamplerVersion++
+        resamplerVersionCounter.incrementAndGet()
     }
 
     fun getResamplerPhase(): Int {
@@ -539,33 +542,28 @@ object AudioPreferences {
     }
 
     /**
-     * Saves the user's chosen audio output sink.
-     *
-     * @param sink One of [SINK_AUDIO_TRACK], [SINK_AAUDIO], or [SINK_OBOE].
+     * Output backend is locked to [SINK_OPENSL] (`OpenSL ES Output`).
      */
     fun setOutputSink(sink: Int) {
-        SharedPreferences.getSharedPreferences().edit { putInt(OUTPUT_SINK, sink) }
+        SharedPreferences.getSharedPreferences().edit { putInt(OUTPUT_SINK, SINK_OPENSL) }
     }
 
     /**
-     * Returns the currently selected audio output sink.
-     * Defaults to [SINK_AUDIO_TRACK] (the standard Android pipeline).
+     * Returns the single Android audio output sink: [SINK_OPENSL] (`OpenSL ES Output`).
      */
-    fun getOutputSink(): Int {
-        return SharedPreferences.getSharedPreferences().getInt(OUTPUT_SINK, SINK_AUDIO_TRACK)
-    }
+    fun getOutputSink(): Int = SINK_OPENSL
 
-    /** Convenience check — true when the user chose the AAudio output path. */
-    fun isAaudioEnabled(): Boolean = getOutputSink() == SINK_AAUDIO
+    /** AAudio selection is disabled; MadMax uses OpenSL ES Output only. */
+    fun isAaudioEnabled(): Boolean = false
 
-    /** Convenience check — true when the user chose the Oboe output path. */
-    fun isOboeEnabled(): Boolean = getOutputSink() == SINK_OBOE
+    /** Generic Oboe selection is disabled; MadMax uses OpenSL ES Output only. */
+    fun isOboeEnabled(): Boolean = false
 
-    /** Convenience check — true when the user chose OpenSL ES (Oboe on its OpenSL ES backend). */
-    fun isOpenSlEnabled(): Boolean = getOutputSink() == SINK_OPENSL
+    /** Always true: MadMax uses OpenSL ES Output exclusively. */
+    fun isOpenSlEnabled(): Boolean = true
 
-    /** AAudio, Oboe or OpenSL ES: an output MadMax drives itself, with its DSP running on float. */
-    fun isDirectOutputSelected(): Boolean = isAaudioEnabled() || isOboeEnabled() || isOpenSlEnabled()
+    /** Always true: OpenSL ES Output runs through the native stream with float DSP. */
+    fun isDirectOutputSelected(): Boolean = true
 
     /**
      * Output buffer for Oboe, AAudio and OpenSL ES in milliseconds, one of

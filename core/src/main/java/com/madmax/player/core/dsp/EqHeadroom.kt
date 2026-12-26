@@ -17,15 +17,16 @@ object EqHeadroom {
     const val KNEE_DB = 6.0
 
     /**
-     * The largest boost, in dB, the EQ can add to any frequency: preamp plus the largest band,
-     * bass or treble gain (never below zero). An approximation: overlapping filters can add a
-     * little more, which the limiter catches. 0 when the EQ is off.
+     * The largest boost, in dB, the EQ, tone shelves and preamp can add to any frequency.
+     * Bass, treble and preamp run even when [eqEnabled] is false, so their boosts always count;
+     * [bandGainsDb] only count while [eqEnabled] is true. An approximation: overlapping filters
+     * can add a little more, which the limiter catches.
      */
     fun maxBoostDb(eqEnabled: Boolean, preampDb: Float, bandGainsDb: FloatArray, bassDb: Float, trebleDb: Float): Double {
-        if (!eqEnabled) return 0.0
-        var top = 0f
-        for (g in bandGainsDb) top = max(top, g)
-        top = max(top, max(bassDb, trebleDb))
+        var top = max(0f, max(bassDb, trebleDb))
+        if (eqEnabled) {
+            for (g in bandGainsDb) top = max(top, g)
+        }
         return max(0.0, (preampDb + top).toDouble())
     }
 
@@ -51,7 +52,8 @@ object EqHeadroom {
      * Pure linear gain for "No DVC Headroom Gain", applied before the DSP. Nothing when DVC is
      * on (it has its own Smooth EQ) or the output's bypass is on. With [auto], the level drops by
      * exactly [boostDb], the largest boost the EQ and tone add (see [maxBoostDb]), up to
-     * [MAX_AUTO_HEADROOM_DB]. Otherwise the fixed [headroomDb], only while the EQ is on.
+     * [MAX_AUTO_HEADROOM_DB]. Otherwise the fixed [headroomDb], while EQ or [toneOrPreampActive]
+     * (Bass, Treble, or Preamp) is active.
      */
     fun noDvcHeadroomLinear(
         dvcActive: Boolean,
@@ -59,14 +61,15 @@ object EqHeadroom {
         bypass: Boolean,
         headroomDb: Float,
         auto: Boolean = false,
-        boostDb: Double = 0.0
+        boostDb: Double = 0.0,
+        toneOrPreampActive: Boolean = false
     ): Double {
         if (dvcActive || bypass) return 1.0
         if (auto) {
             val db = boostDb.coerceIn(0.0, MAX_AUTO_HEADROOM_DB)
             return if (db <= 0.0) 1.0 else 10.0.pow(-db / 20.0)
         }
-        if (!eqEnabled || headroomDb >= 0f) return 1.0
+        if ((!eqEnabled && !toneOrPreampActive) || headroomDb >= 0f) return 1.0
         return 10.0.pow(headroomDb.coerceIn(-12f, 0f).toDouble() / 20.0)
     }
 }

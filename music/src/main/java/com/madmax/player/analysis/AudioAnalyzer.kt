@@ -12,6 +12,7 @@ import kotlinx.coroutines.ensureActive
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import com.madmax.player.core.signal.BandEnergyMeter
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.log10
@@ -43,7 +44,11 @@ object AudioAnalyzer {
     private const val TIMEOUT_US = 10_000L
     private const val DR_BLOCK_SECONDS = 3
     private const val DR_LOUDEST_FRACTION = 0.2
-    private const val CLIP_THRESHOLD = 0.9999f
+    /**
+     * Strict 16-bit full-scale threshold (32767 / 32768 ≈ 0.9999695f).
+     * Avoids falsely flagging -0.001 dBFS samples (32765/32766) as clipped.
+     */
+    private const val CLIP_THRESHOLD = 0.99996f
 
     /** Upper bound of FFT frames per song, longer songs are sampled with a stride. */
     private const val MAX_FFT_FRAMES = 3000
@@ -325,7 +330,14 @@ object AudioAnalyzer {
         private val sumSquares = DoubleArray(channels)
         private val sum = DoubleArray(channels)
         private val clipRun = IntArray(channels)
+        private val clipRunStartFrame = LongArray(channels)
         private var clippedSamples = 0L
+        private var clipEvents = 0L
+        private var longestClipRun = 0
+        private var firstClipFrame = -1L
+        private var longestClipFrame = -1L
+        private var highestPeak = 0f
+        private var highestPeakFrame = 0L
         private var totalFrames = 0L
 
         // DR meter state
@@ -378,16 +390,20 @@ object AudioAnalyzer {
                     val sq = (x * x).toDouble()
 
                     if (ax > peak[c]) peak[c] = ax
+                    if (ax > highestPeak) {
+                        highestPeak = ax
+                        highestPeakFrame = totalFrames
+                    }
                     sumSquares[c] += sq
                     sum[c] += x
                     blockSumSquares[c] += sq
                     if (ax > blockPeak[c]) blockPeak[c] = ax
 
                     if (ax >= CLIP_THRESHOLD) {
+                        if (clipRun[c] == 0) clipRunStartFrame[c] = totalFrames
                         clipRun[c]++
                     } else {
-                        if (clipRun[c] >= 2) clippedSamples += clipRun[c]
-                        clipRun[c] = 0
+                        flushClipRun(c)
                     }
 
                     mono += x
@@ -434,11 +450,24 @@ object AudioAnalyzer {
             blockFrames = 0
         }
 
+        private fun flushClipRun(c: Int) {
+            val run = clipRun[c]
+            if (run >= 2) {
+                clippedSamples += run
+                clipEvents++
+                val startFrame = clipRunStartFrame[c]
+                if (firstClipFrame < 0 || startFrame < firstClipFrame) firstClipFrame = startFrame
+                if (run > longestClipRun) {
+                    longestClipRun = run
+                    longestClipFrame = startFrame
+                }
+            }
+            clipRun[c] = 0
+        }
+
         fun finish(mime: String): AudioAnalysisResult {
             // Flush trailing clip runs and the last partial DR block (if it's at least a second long)
-            for (c in 0 until channels) {
-                if (clipRun[c] >= 2) clippedSamples += clipRun[c]
-            }
+            for (c in 0 until channels) flushClipRun(c)
 
             if (blockFrames >= sampleRate) closeBlock()
 
@@ -472,6 +501,11 @@ object AudioAnalyzer {
             val integrated = loudness.integratedLufs
             val truePeakDbtp = truePeak.truePeakDbtp
 
+            val avgPower = if (fftFramesAnalyzed > 0) {
+                DoubleArray(powerSum.size) { powerSum[it] / fftFramesAnalyzed }
+            } else DoubleArray(0)
+            val bands = BandEnergyMeter.compute(avgPower, sampleRate, FFT_SIZE)
+
             return AudioAnalysisResult(
                     mime = mime,
                     sampleRate = sampleRate,
@@ -484,6 +518,21 @@ object AudioAnalyzer {
                     dcOffset = dc,
                     drPerChannel = computeDr(),
                     clippedSamples = clippedSamples,
+                    clipEvents = clipEvents,
+                    longestClipRun = longestClipRun,
+                    firstClipMs = firstClipFrame.takeIf { it >= 0 }?.let { it * 1000L / sampleRate },
+                    longestClipMs = longestClipFrame.takeIf { it >= 0 }?.let { it * 1000L / sampleRate },
+                    peakTimeMs = if (highestPeak > 0f) highestPeakFrame * 1000L / sampleRate else null,
+                    subsonicDb = bands?.subsonicDb,
+                    deepBassDb = bands?.deepBassDb,
+                    bassDb = bands?.bassDb,
+                    midDb = bands?.midDb,
+                    trebleDb = bands?.trebleDb,
+                    subsonicRelDb = bands?.subsonicRelDb,
+                    deepBassRelDb = bands?.deepBassRelDb,
+                    bassRelDb = bands?.bassRelDb,
+                    midRelDb = bands?.midRelDb,
+                    trebleRelDb = bands?.trebleRelDb,
                     spectrumDb = spectrumDb,
                     bandwidthHz = bandwidthHz,
                     sharpCutoff = sharpCutoff,

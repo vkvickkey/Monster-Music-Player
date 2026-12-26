@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="theme_obsidian">Obsidian</string>
+    <string name="theme_velvet_night">Velvet Night</string>
+    <string name="theme_deep_ocean">Deep Ocean</string>
+    <string name="theme_forest_dusk">Forest Dusk</string>
+    <string name="proxima_player_layout">Player layout</string>
+    <string name="proxima_layout_zenith">Zenith (full artwork)</string>
+    <string name="proxima_layout_lynx">Lynx (minimal compact)</string>
+</resources>

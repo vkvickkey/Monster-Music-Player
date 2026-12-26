@@ -65,6 +65,13 @@ class AdapterSimpleHome(private val data: MutableList<Any>) : RecyclerView.Adapt
                 val dataItem = data[position] as Panel
                 holder.binding.title.text = holder.context.getString(dataItem.titleResId)
                 holder.binding.icon.setImageResource(dataItem.iconResId)
+                if (UserInterfacePreferences.getSkin() == Skins.SKIN_PROXIMA) {
+                    holder.binding.container.setBackgroundResource(R.drawable.bg_proxima_row)
+                    applyProximaIconTile(holder.binding.icon, holder.context.resources.displayMetrics.density)
+                } else {
+                    holder.binding.container.background = null
+                    holder.binding.icon.setTileShape(-1f, false)
+                }
 
                 holder.binding.container.setOnClickListener {
                     adapterSimpleHomeCallbacks?.onItemClicked(dataItem, holder.bindingAdapterPosition, holder.binding.container)
@@ -75,13 +82,7 @@ class AdapterSimpleHome(private val data: MutableList<Any>) : RecyclerView.Adapt
                 holder.binding.title.text = holder.context.getString(dataItem.titleResId)
                 holder.binding.icon.setImageResource(dataItem.iconResId)
                 if (getItemViewType(position) == VIEW_TYPE_SIMPLE_PROXIMA) {
-                    // Proxima skin: the icon tile's shape is a skin option.
-                    val density = holder.context.resources.displayMetrics.density
-                    when (ProximaPreferences.getLibraryIcons()) {
-                        ProximaOptions.ICONS_CIRCLE -> holder.binding.icon.setTileShape(PROXIMA_TILE_CIRCLE_DP * density, false)
-                        ProximaOptions.ICONS_PLAIN -> holder.binding.icon.setTileShape(-1f, true)
-                        else -> holder.binding.icon.setTileShape(-1f, false) // follows the app's corner setting
-                    }
+                    applyProximaIconTile(holder.binding.icon, holder.context.resources.displayMetrics.density)
                 }
                 val count = counts[dataItem.titleResId].orEmpty()
                 holder.binding.count.text = count
@@ -109,6 +110,17 @@ class AdapterSimpleHome(private val data: MutableList<Any>) : RecyclerView.Adapt
             layoutType == CommonPreferencesConstants.GRID_TYPE_GRID -> VIEW_TYPE_GRID
             UserInterfacePreferences.getSkin() == Skins.SKIN_PROXIMA -> VIEW_TYPE_SIMPLE_PROXIMA
             else -> VIEW_TYPE_SIMPLE
+        }
+    }
+
+    private fun applyProximaIconTile(
+            icon: com.madmax.player.decorations.highlight.HighlightIcon,
+            density: Float
+    ) {
+        when (ProximaPreferences.getLibraryIcons()) {
+            ProximaOptions.ICONS_CIRCLE -> icon.setTileShape(PROXIMA_TILE_CIRCLE_DP * density, false)
+            ProximaOptions.ICONS_PLAIN -> icon.setTileShape(-1f, true)
+            else -> icon.setTileShape(-1f, false) // follows the app's corner setting
         }
     }
 

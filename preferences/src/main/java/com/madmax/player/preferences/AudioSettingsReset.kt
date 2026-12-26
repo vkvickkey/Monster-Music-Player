@@ -43,6 +43,7 @@ object AudioSettingsReset {
             // Volume (DVC), headroom, fades
             PlaybackPreferences.DVC_ENABLED, PlaybackPreferences.DVC_BLUETOOTH, PlaybackPreferences.DVC_VOLUME,
             PlaybackPreferences.DVC_MAX_BOOST_DB, PlaybackPreferences.DVC_KEY_STEP, PlaybackPreferences.DVC_SMOOTH_EQ,
+            PlaybackPreferences.DVC_COMPENSATE_VOLUME,
             PlaybackPreferences.NO_DVC_HEADROOM_DB, PlaybackPreferences.NO_DVC_HEADROOM_AUTO,
             PlaybackPreferences.NO_DVC_HEADROOM_BYPASS, PlaybackPreferences.FADE_IN_DURATION,
             PlaybackPreferences.FADE_OUT_DURATION, PlaybackPreferences.SEEK_FADE_DURATION,

@@ -13,10 +13,14 @@ import com.madmax.player.theme.managers.ThemeUtils.isEffectiveAlbumArtTheme
 import com.madmax.player.theme.themes.dark.AMOLED
 import com.madmax.player.theme.themes.dark.AlbumArtDark
 import com.madmax.player.theme.themes.dark.DarkTheme
+import com.madmax.player.theme.themes.dark.DeepOceanTheme
+import com.madmax.player.theme.themes.dark.ForestDuskTheme
 import com.madmax.player.theme.themes.dark.HighContrastDark
 import com.madmax.player.theme.themes.dark.MaterialYouDark
+import com.madmax.player.theme.themes.dark.ObsidianTheme
 import com.madmax.player.theme.themes.dark.Oil
 import com.madmax.player.theme.themes.dark.Slate
+import com.madmax.player.theme.themes.dark.VelvetNightTheme
 import com.madmax.player.theme.themes.light.AlbumArtLight
 import com.madmax.player.theme.themes.light.HighContrastLight
 import com.madmax.player.theme.themes.light.LightTheme
@@ -44,7 +48,11 @@ object ThemeUtils {
             ThemeConstants.SLATE,
             ThemeConstants.OIL,
             ThemeConstants.MATERIAL_YOU_DARK,
-            ThemeConstants.ALBUM_ART_DARK -> {
+            ThemeConstants.ALBUM_ART_DARK,
+            ThemeConstants.OBSIDIAN,
+            ThemeConstants.VELVET_NIGHT,
+            ThemeConstants.DEEP_OCEAN,
+            ThemeConstants.FOREST_DUSK -> {
                 return true
             }
 
@@ -141,6 +149,18 @@ object ThemeUtils {
             ThemeConstants.HIGH_CONTRAST_DARK -> {
                 ThemeManager.theme = HighContrastDark()
             }
+            ThemeConstants.OBSIDIAN -> {
+                ThemeManager.theme = ObsidianTheme()
+            }
+            ThemeConstants.VELVET_NIGHT -> {
+                ThemeManager.theme = VelvetNightTheme()
+            }
+            ThemeConstants.DEEP_OCEAN -> {
+                ThemeManager.theme = DeepOceanTheme()
+            }
+            ThemeConstants.FOREST_DUSK -> {
+                ThemeManager.theme = ForestDuskTheme()
+            }
             ThemeConstants.FOLLOW_SYSTEM -> {
                 // AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
                 when (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) {
@@ -166,6 +186,18 @@ object ThemeUtils {
                             }
                             ThemeConstants.ALBUM_ART_DARK -> {
                                 ThemeManager.theme = AlbumArtDark()
+                            }
+                            ThemeConstants.OBSIDIAN -> {
+                                ThemeManager.theme = ObsidianTheme()
+                            }
+                            ThemeConstants.VELVET_NIGHT -> {
+                                ThemeManager.theme = VelvetNightTheme()
+                            }
+                            ThemeConstants.DEEP_OCEAN -> {
+                                ThemeManager.theme = DeepOceanTheme()
+                            }
+                            ThemeConstants.FOREST_DUSK -> {
+                                ThemeManager.theme = ForestDuskTheme()
                             }
                         }
                     }
@@ -235,6 +267,18 @@ object ThemeUtils {
                         ThemeConstants.ALBUM_ART_DARK -> {
                             ThemeManager.theme = AlbumArtDark()
                         }
+                        ThemeConstants.OBSIDIAN -> {
+                            ThemeManager.theme = ObsidianTheme()
+                        }
+                        ThemeConstants.VELVET_NIGHT -> {
+                            ThemeManager.theme = VelvetNightTheme()
+                        }
+                        ThemeConstants.DEEP_OCEAN -> {
+                            ThemeManager.theme = DeepOceanTheme()
+                        }
+                        ThemeConstants.FOREST_DUSK -> {
+                            ThemeManager.theme = ForestDuskTheme()
+                        }
                     }
                 }
             }
@@ -269,7 +313,11 @@ object ThemeUtils {
             ThemeConstants.SLATE,
             ThemeConstants.OIL,
             ThemeConstants.MATERIAL_YOU_DARK,
-            ThemeConstants.ALBUM_ART_DARK -> {
+            ThemeConstants.ALBUM_ART_DARK,
+            ThemeConstants.OBSIDIAN,
+            ThemeConstants.VELVET_NIGHT,
+            ThemeConstants.DEEP_OCEAN,
+            ThemeConstants.FOREST_DUSK -> {
                 return true
             }
 

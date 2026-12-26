@@ -4,7 +4,7 @@ import com.madmax.player.core.audioinfo.AudioInfoLabels
 import com.madmax.player.engine.model.AudioPipelineSnapshot
 
 /** Icon shown in the left column next to a stage. */
-enum class StageIcon { FILE, LIBRARY, TRACK, DECODER, FFMPEG, BEST, RESAMPLER, DSP, OUTPUT, SPEAKER, WIRED, BLUETOOTH, USB }
+enum class StageIcon { FILE, LIBRARY, TRACK, DECODER, FFMPEG, BEST, RESAMPLER, DSP, VOLUME, OUTPUT, SPEAKER, WIRED, BLUETOOTH, USB }
 
 /** The setting a tappable line opens. */
 enum class Target { NONE, FADE, RG, TONE, RESAMPLER, DVC, OUTPUT, DECODER, VISUALIZER, EQUALIZER, APPLY_BEST }
@@ -42,7 +42,7 @@ object AudioInfoStages {
     private const val NOT_REPORTED = AudioInfoLabels.NOT_REPORTED
 
     fun build(s: AudioPipelineSnapshot): List<Stage> = listOfNotNull(
-            file(s), library(s), track(s), decoder(s), resampler(s), dsp(s), stages(s), output(s), device(s), best(s))
+            file(s), library(s), track(s), decoder(s), resampler(s), dsp(s), volumeControl(s), stages(s), output(s), device(s), best(s))
 
     /** Each processing stage: active, bypassed, off or not possible, and why. */
     private fun stages(s: AudioPipelineSnapshot): Stage? {
@@ -129,20 +129,36 @@ object AudioInfoStages {
 
     private fun resampler(s: AudioPipelineSnapshot): Stage {
         val resampling = s.inputSampleRate > 0 && s.outputSampleRate > 0 && s.inputSampleRate != s.outputSampleRate
+        val title = when {
+            resampling && s.outputSampleRate > s.inputSampleRate -> "Upsampling"
+            resampling && s.outputSampleRate < s.inputSampleRate -> "Downsampling"
+            else -> "Resampler"
+        }
+        val bitsConversion = if (resampling && s.bitDepth > 0 && s.dspFormat.isNotBlank()) {
+            val dspLabel = when {
+                s.dspFormat.contains("64") -> "Float64"
+                s.dspFormat.contains("32") -> "Float32"
+                else -> s.dspFormat
+            }
+            Line("${s.bitDepth} bit → $dspLabel")
+        } else null
         val android = s.androidResampling.takeIf { it.isNotBlank() }?.let { Line("Android resamples $it") }
         // Read back from the open stream: a different rate than MadMax writes would play off-pitch
         // or be converted again, so it is said plainly.
         val stream = if (s.streamSampleRate > 0 && s.outputSampleRate > 0 && s.streamSampleRate != s.outputSampleRate)
             Line("Output stream opened at ${khz(s.streamSampleRate)}, not ${khz(s.outputSampleRate)}") else null
         val body = if (!resampling) {
-            lines(Line(if (android != null) "No MadMax resampling" else "No resampling"), android, stream)
+            val selected = s.resamplerSetting.takeIf { it.isNotBlank() }?.let { Line("Selected: $it") }
+            lines(Line(if (android != null) "No MadMax resampling" else "No resampling"),
+                    selected, android, stream)
         } else lines(
                 Line(s.resamplerSetting.ifBlank { s.resamplerQuality }),
                 s.resamplerNote.takeIf { it.isNotBlank() }?.let { Line(it) },
                 if (s.resamplerCutoffPercent > 0) Line("Cutoff: ${s.resamplerCutoffPercent}%") else null,
                 Line("${khz(s.inputSampleRate)} → ${khz(s.outputSampleRate)}"),
+                bitsConversion,
                 android, stream)
-        return Stage(StageIcon.RESAMPLER, "Resampler", Target.RESAMPLER, listOf(Group(null, body)))
+        return Stage(StageIcon.RESAMPLER, title, Target.RESAMPLER, listOf(Group(null, body)))
     }
 
     private fun dsp(s: AudioPipelineSnapshot): Stage {
@@ -150,7 +166,6 @@ object AudioInfoStages {
         groups += group(null, Line(s.dspFormat), rate(s.dspSampleRate))
         if (s.bitPerfect) {
             groups += group("Processing", Line("Bypassed for bit-perfect output"))
-            groups += group("Volume Control", Line("No DVC (bit-perfect)", Target.DVC))
         } else {
             groups += group("Equalizer",
                     if (s.eqMode.isNotBlank()) Line("Equalizer mode: ${s.eqMode}", Target.EQUALIZER) else null,
@@ -159,10 +174,8 @@ object AudioInfoStages {
                     Line(s.effectsLabel, Target.EQUALIZER))
             // Bass and Treble on their own rows, each opening the Tone settings.
             groups += group("Tone", *s.toneLabel.lines().map { Line(it.trim(), Target.TONE) }.toTypedArray())
-            groups += group("Preamp", Line(s.preampLabel, Target.EQUALIZER))
             groups += group("RG preamp", Line(s.rgPreampLabel, Target.RG),
                     if (s.appliedReplayGainDb != 0f) Line("Applied: ${AudioInfoLabels.db(s.appliedReplayGainDb)}") else null)
-            groups += group("Volume Control", Line(s.volumeControlLabel, Target.DVC))
         }
         groups += group("Crossfade", Line(s.crossfadeLabel, Target.FADE))
         groups += if (s.buffers.isNotBlank() && s.buffers != "—") {
@@ -172,15 +185,46 @@ object AudioInfoStages {
         return Stage(StageIcon.DSP, "DSP", Target.NONE, groups.filterNotNull())
     }
 
+    /** Poweramp-style dedicated Volume Control stage (mode, DVC status, No-DVC reduction, preamp). */
+    private fun volumeControl(s: AudioPipelineSnapshot): Stage {
+        val groups = mutableListOf<Group?>()
+        if (s.bitPerfect) {
+            groups += group(null, Line("Default"), Line("No DVC (bit-perfect)", Target.DVC))
+        } else {
+            val mode = when {
+                s.deviceKind == "usb" && s.volumeControlLabel.contains("USB", ignoreCase = true) -> "USB DAC"
+                s.volumeControlLabel.startsWith("DVC") -> "DVC"
+                else -> "Default"
+            }
+            val status = when {
+                s.volumeControlLabel.contains("Bluetooth absolute volume", ignoreCase = true) ->
+                    "No DVC for Bluetooth Absolute Volume"
+                s.volumeControlLabel.isNotBlank() -> s.volumeControlLabel
+                else -> "No DVC"
+            }
+            groups += group(null, Line(mode), Line(status, Target.DVC))
+            if (s.noDvcReductionDb < -0.05f) {
+                groups += group("No DVC - Preamp Reduction",
+                        Line(AudioInfoLabels.db(s.noDvcReductionDb), Target.DVC))
+            }
+            if (s.preampLabel.isNotBlank()) {
+                groups += group("Preamp", Line(s.preampLabel, Target.EQUALIZER))
+            }
+        }
+        return Stage(StageIcon.VOLUME, "Volume Control", Target.DVC, groups.filterNotNull())
+    }
+
     private fun output(s: AudioPipelineSnapshot): Stage {
+        val bitsLine = when {
+            s.bitsChain.isNotBlank() && s.bitsChain != "—" -> Line(s.bitsChain)
+            s.deviceBitDepthOut > 0 -> Line("${s.deviceBitDepthOut} bit")
+            else -> null
+        }
         val groups = listOfNotNull(
                 group(null, Line(s.audioOutputMode, Target.OUTPUT),
-                        if (s.streamFormatLabel.isNotBlank()) Line("Stream: ${s.streamFormatLabel}", Target.OUTPUT) else null,
-                        if (s.deviceBitDepthOut > 0) {
-                            Line(if (s.streamFormatLabel.isNotBlank()) "Device: ${s.deviceBitDepthOut} bit"
-                                 else "${s.deviceBitDepthOut} bit")
-                        } else null,
-                        rate(s.outputSampleRate)),
+                        rate(s.outputSampleRate),
+                        bitsLine,
+                        if (s.streamFormatLabel.isNotBlank()) Line("Stream: ${s.streamFormatLabel}", Target.OUTPUT) else null),
                 group("Flags", Line(s.outputFlags)),
                 group("Latency",
                         Line(if (s.outputLatencyMs > 0) ms(s.outputLatencyMs) else NOT_REPORTED),

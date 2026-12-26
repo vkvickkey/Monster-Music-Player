@@ -1,6 +1,7 @@
 package com.madmax.player.adapters.preference
 
 import android.annotation.SuppressLint
+import android.graphics.drawable.GradientDrawable
 import android.view.LayoutInflater
 import androidx.recyclerview.widget.RecyclerView
 import com.madmax.player.R
@@ -48,10 +49,15 @@ class AdapterAccentColors : RecyclerView.Adapter<VerticalListViewHolder>() {
 
                 if (accent.identifier == AlbumArt.IDENTIFIER) {
                     holder.binding.secondaryColor.gone()
+                    holder.binding.primaryColor.background = null
                     holder.binding.primaryColor.loadPlainArtCover(MediaPlaybackManager.getCurrentSong() ?: Audio())
                 } else {
-                    holder.binding.primaryColor.setBackgroundColor(accent.primaryAccentColor)
-                    holder.binding.secondaryColor.setBackgroundColor(accent.secondaryAccentColor)
+                    holder.binding.secondaryColor.gone()
+                    holder.binding.primaryColor.setImageDrawable(null)
+                    holder.binding.primaryColor.background = GradientDrawable(
+                            GradientDrawable.Orientation.TL_BR,
+                            intArrayOf(accent.primaryAccentColor, accent.secondaryAccentColor)
+                    )
                     holder.binding.primaryColor.visible(false)
                 }
 

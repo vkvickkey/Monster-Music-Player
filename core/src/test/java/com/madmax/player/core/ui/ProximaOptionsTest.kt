@@ -10,6 +10,8 @@ class ProximaOptionsTest {
 
     @Test
     fun unknownStoredValuesFallBackToDefaults() {
+        assertEquals(ProximaOptions.LAYOUT_ZENITH, ProximaOptions.layoutOrDefault(99))
+        assertEquals(ProximaOptions.LAYOUT_LYNX, ProximaOptions.layoutOrDefault(ProximaOptions.LAYOUT_LYNX))
         assertEquals(ProximaOptions.GRADIENT_MEDIUM, ProximaOptions.gradientStrengthOrDefault(9))
         assertEquals(ProximaOptions.DIRECTION_VERTICAL, ProximaOptions.gradientDirectionOrDefault(-1))
         assertEquals(ProximaOptions.CORNERS_MEDIUM, ProximaOptions.artCornersOrDefault(42))
@@ -36,9 +38,9 @@ class ProximaOptionsTest {
     @Test
     fun artworkCornersInDp() {
         assertEquals(0f, ProximaOptions.artCornerDp(ProximaOptions.CORNERS_SQUARE), 0f)
-        assertEquals(28f, ProximaOptions.artCornerDp(ProximaOptions.CORNERS_MEDIUM), 0f) // first release
-        assertTrue(ProximaOptions.artCornerDp(ProximaOptions.CORNERS_SMALL) < 28f)
-        assertTrue(ProximaOptions.artCornerDp(ProximaOptions.CORNERS_LARGE) > 28f)
+        assertEquals(24f, ProximaOptions.artCornerDp(ProximaOptions.CORNERS_MEDIUM), 0f) // matches rounded card spec
+        assertTrue(ProximaOptions.artCornerDp(ProximaOptions.CORNERS_SMALL) < 24f)
+        assertTrue(ProximaOptions.artCornerDp(ProximaOptions.CORNERS_LARGE) > 24f)
     }
 
     @Test

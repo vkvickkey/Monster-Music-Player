@@ -17,6 +17,7 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.util.AttributeSet
+import android.util.TypedValue
 import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
@@ -1311,7 +1312,8 @@ class WaveformSeekbar @JvmOverloads constructor(
         val shownMs = if (durationMs > 0L) progressMs.coerceIn(0L, durationMs) else 0L
         val left = leftLabelProvider?.getLabel(shownMs, 0L, durationMs) ?: ""
         val right = rightLabelProvider?.getLabel(shownMs, 0L, durationMs) ?: ""
-        labelPaint.textSize = FLAT_LABEL_TEXT_SIZE_SP * resources.displayMetrics.scaledDensity
+        labelPaint.textSize = TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_SP, FLAT_LABEL_TEXT_SIZE_SP, resources.displayMetrics)
         labelPaint.color = labelTextColor
         labelPaint.alpha = 255
         val textY = top + trackHeight + FLAT_LABEL_GAP_DP * d + labelPaint.textSize

@@ -284,6 +284,14 @@ class Search : PanelFragment() {
             }
             chips.addView(chip)
         }
+        val clearAll = inflater.inflate(R.layout.item_search_history_chip, chips, false) as TextView
+        clearAll.text = getString(R.string.search_history_clear_all)
+        clearAll.contentDescription = getString(R.string.search_history_clear_all)
+        clearAll.setOnClickListener {
+            SearchPreferences.clearSearchHistory()
+            showHistory(headerBinding.editText.text.isNullOrEmpty())
+        }
+        chips.addView(clearAll)
         headerBinding.historyStrip.visible(false)
     }
 

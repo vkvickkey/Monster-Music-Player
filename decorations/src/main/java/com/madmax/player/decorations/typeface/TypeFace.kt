@@ -20,7 +20,7 @@ object TypeFace {
             TypeFaceConstants.EXO2 -> "fonts/exo2.ttf"
             TypeFaceConstants.SOURGUMMY -> "fonts/sour_gummy.ttf"
             TypeFaceConstants.GLUTEN -> "fonts/gluten.ttf"
-            TypeFaceConstants.MONTSERRAT -> "fonts/montserrat.ttf"
+            TypeFaceConstants.MONTSERRAT -> "fonts/monteserrat.ttf"
             TypeFaceConstants.FRAUNCES -> "fonts/fraunces.ttf"
             TypeFaceConstants.ANYBODY -> "fonts/anybody.ttf"
             else -> null

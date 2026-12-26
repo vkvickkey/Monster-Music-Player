@@ -31,7 +31,6 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
-import androidx.media3.exoplayer.audio.AudioCapabilities
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
@@ -407,8 +406,6 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
 
                 val audioSink = DefaultAudioSink.Builder(context)
                     .setEnableFloatOutput(hiresEnabled)
-                    // CRITICAL FOR USB DACs: Tell ExoPlayer to read the USB/HDMI capabilities
-                    .setAudioCapabilities(AudioCapabilities.getCapabilities(context))
                     .setAudioProcessors(processors.toTypedArray())
                     .build()
 
@@ -547,7 +544,6 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
         // chain (DVC, DSP, effects, speed) itself, the same as on every other output.
         val defaultAudioSink = DefaultAudioSink.Builder(this)
             .setEnableFloatOutput(true)
-            .setAudioCapabilities(AudioCapabilities.getCapabilities(this))
             .setAudioProcessors(emptyArray())
             .build()
         // One fixed session for the real AudioTrack, so system effects can find MadMax's audio.
@@ -887,7 +883,6 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
         // chain (DVC, DSP, effects, speed) itself, the same as on every other output.
         val defaultAudioSink = DefaultAudioSink.Builder(this)
             .setEnableFloatOutput(true)
-            .setAudioCapabilities(AudioCapabilities.getCapabilities(this))
             .setAudioProcessors(emptyArray())
             .build()
         // One fixed session for the real AudioTrack, so system effects can find MadMax's audio.
@@ -2146,16 +2141,11 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
         val effectiveInRate = inputSampleRate
         val effectiveOutRate = outputSampleRate
 
-        // Reflect the true active output sink, not just user preferences. The priority matches
-        // MadMaxAudioSink's own routing logic: USB DAC beats AAudio, which beats AudioTrack.
-        // If AAudio was enabled but the stream failed to open, this correctly shows "AudioTrack"
-        // instead of falsely advertising a low-latency path that isn't actually running.
+        // MadMax uses OpenSL ES Output as its single Android output path.
         val audioOutputMode = when {
             UsbDacManager.isActive -> "USB DAC (Direct)"
-            MadMaxAudioSink.isAAudioStreamActive -> "AAudio"
-            MadMaxAudioSink.isOboeStreamActive ->
-                if (AudioPreferences.isOpenSlEnabled()) "OpenSL ES (Oboe)" else "Oboe"
-            else -> "AudioTrack"
+            MadMaxAudioSink.isOboeStreamActive -> "OpenSL ES Output"
+            else -> "OpenSL ES Output (fallback)"
         }
 
         val mediaId = player.currentMediaItem?.mediaId
@@ -2182,7 +2172,7 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                         || outputDevice?.type == AudioDeviceInfo.TYPE_BLE_HEADSET
                         || outputDevice?.type == AudioDeviceInfo.TYPE_BLE_SPEAKER,
                 bitPerfect = bitPerfectNow,
-                outputLatencyMs = latencyEstimateMs.toInt()))
+                outputLatencyMs = latencyEstimateMs))
 
         // ---- Poweramp-style Audio Info rows ----
         // Real buffer numbers come from the output that is playing (cached on the mixer
@@ -2266,12 +2256,8 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
             }
         }
         val requestedVsActual = RequestedActual.rows(
-                RequestedActual.Row("Output", if (isDirectUsbPath) "USB DAC (Direct)" else when (AudioPreferences.getOutputSink()) {
-                    AudioPreferences.SINK_AAUDIO -> "AAudio"
-                    AudioPreferences.SINK_OBOE -> "Oboe"
-                    AudioPreferences.SINK_OPENSL -> "OpenSL ES (Oboe)"
-                    else -> "AudioTrack"
-                }, audioOutputMode),
+                RequestedActual.Row("Output", if (isDirectUsbPath) "USB DAC (Direct)" else "OpenSL ES Output",
+                        audioOutputMode),
                 RequestedActual.Row("Sample rate", RequestedActual.rate(outputSampleRate), RequestedActual.rate(when {
                     isDirectUsbPath -> usbFormat?.pipelineRate ?: 0
                     nativeRoute -> sinkStats?.sampleRate ?: 0
@@ -2299,7 +2285,7 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                         AudioPreferences.DSD_OUTPUT_NATIVE -> "native DSD"
                         else -> "PCM"
                     }, when {
-                        inputFormat?.codecs == DsdExtractor.CODECS_DSD_PCM -> "PCM"
+                        inputFormat.codecs == DsdExtractor.CODECS_DSD_PCM -> "PCM"
                         usbFormat?.nativeDsd == true -> "native DSD"
                         else -> "DoP"
                     })
@@ -2433,6 +2419,10 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                         dop = isDirectUsbPath && DopRoute.isWanted(),
                         dsdRemaster = DopRoute.remasterStatus.isNotBlank(),
                         systemEffects = systemFx)),
+                noDvcReductionDb = if (!PlaybackVolumeManager.isDvcActive && !untouchedOutput) {
+                    val lin = PlaybackVolumeManager.noDvcHeadroomLinear()
+                    if (lin < 0.9999) (20.0 * kotlin.math.log10(lin)).toFloat() else 0f
+                } else 0f,
                 // Android's reported mixer rate is the main (speaker/wired) output's, so it is only
                 // shown as a step for AudioTrack on those outputs.
                 rateChain = AudioInfoLabels.rateChain(outputSampleRate, halNativeSampleRate, deviceSampleRate,
@@ -2706,7 +2696,7 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 .add(SessionCommand(COMMAND_SEEK_BACK, Bundle.EMPTY))
                 .add(SessionCommand(COMMAND_SEEK_FORWARD, Bundle.EMPTY))
                 .build()
-            return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+            return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
                 .setAvailableSessionCommands(sessionCommands)
                 .build()
         }

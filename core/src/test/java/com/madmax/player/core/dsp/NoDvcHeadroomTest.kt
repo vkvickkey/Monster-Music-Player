@@ -92,4 +92,16 @@ class NoDvcHeadroomTest {
         assertEquals(1.0, EqHeadroom.noDvcHeadroomLinear(true, true, false, 0f, auto = true, boostDb = 6.0), 1e-9)
         assertEquals(1.0, EqHeadroom.noDvcHeadroomLinear(false, true, true, 0f, auto = true, boostDb = 6.0), 1e-9)
     }
+
+    @Test
+    fun fixedHeadroomAppliesWhenEqIsOffIfToneOrPreampIsActive() {
+        val g = EqHeadroom.noDvcHeadroomLinear(
+            dvcActive = false,
+            eqEnabled = false,
+            bypass = false,
+            headroomDb = -6.0f,
+            toneOrPreampActive = true
+        )
+        assertEquals(-6.0, 20.0 * kotlin.math.log10(g), 1e-4)
+    }
 }

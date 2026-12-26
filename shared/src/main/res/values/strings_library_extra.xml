@@ -64,6 +64,7 @@
     <string name="strength_medium">Medium</string>
     <string name="strength_strong">Strong</string>
     <string name="search_history_chip_desc">Search again for %1$s. Long press to remove.</string>
+    <string name="search_history_clear_all">Clear all</string>
     <string name="skin">Skin</string>
     <string name="skin_summary">The whole look: Poweramp-style (pick each screen yourself) or the Proxima-inspired skin with its own player, album-colour background and library rows.</string>
     <string name="skin_poweramp">Poweramp-style</string>

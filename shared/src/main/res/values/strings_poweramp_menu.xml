@@ -7,7 +7,7 @@
     <string name="pa_menu_tone_summary">Bass and treble frequencies/Q, equalizer labels, auto-save, limiter, crossfeed, and mono.</string>
     <string name="pa_menu_resampler_summary">Resampler quality, cutoff frequency ratio, dither, and noise shaping.</string>
     <string name="pa_menu_dvc_summary">Direct Volume Control, Bluetooth options, No DVC headroom gain, and smooth EQ.</string>
-    <string name="pa_menu_output_summary">AudioTrack, AAudio, Oboe, OpenSL ES, USB DAC, DSD, sample rate, bit-perfect, and per-output profiles.</string>
+    <string name="pa_menu_output_summary">OpenSL ES Output, USB DAC, DSD, sample rate, bit-perfect, and per-output profiles.</string>
     <string name="pa_menu_decoder_summary">Automatic, System/Hardware, or FFmpeg decoder and software fallback.</string>
     <string name="pa_menu_visualizer_summary">FFT resolution and per-output visualizer sync delay.</string>
     <string name="pa_menu_headset_summary">Pause/resume on headset, Bluetooth, or USB DAC connect, button mapping, and command log.</string>
@@ -15,4 +15,11 @@
     <string name="pa_section_playback_tweaks">Playback &amp; Tweaks</string>
     <string name="pa_section_headset_bt">Headset / Bluetooth</string>
     <string name="pa_section_eq_tone">Equalizer &amp; Tone</string>
+    <string name="pa_restore_defaults">Restore Defaults</string>
+    <string name="pa_restore_resampler_summary">Reset to SoX very high quality, 99.0% cutoff, and triangular dither.</string>
+    <string name="pa_restore_dvc_summary">Reset DVC, Bluetooth DVC, smooth EQ, and -6.0 dB No-DVC headroom reduction.</string>
+    <string name="pa_defaults_restored">Defaults restored</string>
+    <string name="dvc_per_output_status">Per-Output DVC Status</string>
+    <string name="dvc_compensate_volume">Compensate DVC Volume (Android 15+)</string>
+    <string name="dvc_compensate_volume_summary">Adds +6.0 dB compensation when DVC runs quietly on Android 15+ firmwares (protected by the output limiter).</string>
 </resources>

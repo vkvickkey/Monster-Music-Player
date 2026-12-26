@@ -195,55 +195,15 @@ internal fun BasePreferenceFragment.buildEngineSection(section: String?): List<P
     val outputHeader = Preference(type = PreferenceType.SUB_HEADER, title = R.string.output)
 
     /**
-     * Popup that lets the user choose which low-level audio API writes the final PCM
-     * to the hardware. AudioTrack is the safe default; AAudio bypasses the mixer for
-     * lower latency; Oboe picks the best available API automatically at runtime.
+     * MadMax uses OpenSL ES Output as its single Android audio output path.
      */
     val sinkPopup = Preference(
-            title = R.string.output_sink,
-            summary = R.string.output_sink_summary,
+            title = R.string.opensl_es,
+            summary = R.string.opensl_es_desc,
             icon = R.drawable.ic_speaker,
-            type = PreferenceType.POPUP,
-            valueProvider = {
-                when (AudioPreferences.getOutputSink()) {
-                    AudioPreferences.SINK_AAUDIO -> getString(R.string.aaudio_enabled)
-                    AudioPreferences.SINK_OBOE -> getString(R.string.oboe)
-                    AudioPreferences.SINK_OPENSL -> getString(R.string.opensl_es)
-                    else -> getString(R.string.audiotrack)
-                }
-            },
-            onPreferenceAction = { view, _ ->
-                SharedScrollViewPopup(
-                        container = panelContainerView(),
-                        anchorView = view,
-                        menuItems = listOf(
-                                PopupMenuItem(title = R.string.audiotrack, summary = getString(R.string.audiotrack_desc)),
-                                PopupMenuItem(title = R.string.aaudio_enabled, summary = getString(R.string.aaudio_desc)),
-                                PopupMenuItem(title = R.string.oboe, summary = getString(R.string.oboe_desc)),
-                                PopupMenuItem(title = R.string.opensl_es, summary = getString(R.string.opensl_es_desc))
-                        ),
-                        onMenuItemClick = {
-                            when (it) {
-                                R.string.aaudio_enabled -> {
-                                    AudioPreferences.setOutputSink(AudioPreferences.SINK_AAUDIO)
-                                    (view as TextView).text = getString(R.string.aaudio_enabled)
-                                }
-                                R.string.oboe -> {
-                                    AudioPreferences.setOutputSink(AudioPreferences.SINK_OBOE)
-                                    (view as TextView).text = getString(R.string.oboe)
-                                }
-                                R.string.opensl_es -> {
-                                    AudioPreferences.setOutputSink(AudioPreferences.SINK_OPENSL)
-                                    (view as TextView).text = getString(R.string.opensl_es)
-                                }
-                                else -> {
-                                    AudioPreferences.setOutputSink(AudioPreferences.SINK_AUDIO_TRACK)
-                                    (view as TextView).text = getString(R.string.audiotrack)
-                                }
-                            }
-                        },
-                        onDismiss = {}
-                ).show()
+            type = PreferenceType.NORMAL,
+            onPreferenceAction = { _, _ ->
+                AudioPreferences.setOutputSink(AudioPreferences.SINK_OPENSL)
             }
     )
 
@@ -1336,6 +1296,8 @@ internal fun BasePreferenceFragment.buildEngineSection(section: String?): List<P
         // Shown on every version: the platform bit-perfect mixer needs Android 14+, but MadMax's
         // USB driver (and DoP over it) is bit-perfect on any version.
         preferences.add(bitPerfectToggle)
+        preferences.add(dspBypassToggle)
+        preferences.addAll(outputExtraToggles())
         preferences.add(perOutputProfilesToggle)
         preferences.add(perOutputForgetPopup)
         preferences.add(perDeviceProfilesToggle)
@@ -1350,6 +1312,22 @@ internal fun BasePreferenceFragment.buildEngineSection(section: String?): List<P
         preferences.add(resamplerCutoffPopup)
         preferences.add(ditherToggle)
         preferences.add(ditherTypePopup)
+        preferences.add(Preference(
+                title = R.string.pa_restore_defaults,
+                summary = R.string.pa_restore_resampler_summary,
+                icon = -1,
+                type = PreferenceType.NORMAL,
+                onPreferenceAction = { _, _ ->
+                    AudioPreferences.setResamplerType(AudioPreferences.RESAMPLER_TYPE_SOX)
+                    AudioPreferences.setResamplerQuality(AudioPreferences.RESAMPLER_QUALITY_HIGH)
+                    AudioPreferences.setResamplerPhase(AudioPreferences.RESAMPLER_PHASE_LINEAR)
+                    AudioPreferences.setResamplerCutoff(AudioPreferences.DEFAULT_RESAMPLER_CUTOFF)
+                    AudioPreferences.setDither(true)
+                    AudioPreferences.setDitherType(Dither.TYPE_TRIANGULAR)
+                    panelRefreshPreferences()
+                    Toast.makeText(requireContext(), R.string.pa_defaults_restored, Toast.LENGTH_SHORT).show()
+                }
+        ))
     }
     addIf(AudioSubPanel.SECTION_TONE) {
         preferences.add(dspBypassToggle)

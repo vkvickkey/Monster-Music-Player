@@ -9,6 +9,7 @@ object BestSoundCheck {
 
     const val DECODER_FFMPEG = 1
     const val RESAMPLER_SOX = 1
+    const val QUALITY_HIGH = 64
     const val QUALITY_ULTRA = 128
 
     data class State(val decoder: Int, val resamplerType: Int, val resamplerQuality: Int,
@@ -20,11 +21,11 @@ object BestSoundCheck {
 
     fun items(s: State): List<Item> {
         val decoderOk = s.decoder == DECODER_FFMPEG
-        val resamplerOk = s.resamplerType == RESAMPLER_SOX && s.resamplerQuality >= QUALITY_ULTRA
+        val resamplerOk = s.resamplerType == RESAMPLER_SOX && s.resamplerQuality >= QUALITY_HIGH
         return listOf(
                 item(Setting.DECODER, "Decoder", decoderName(s.decoder), "FFmpeg", decoderOk),
                 item(Setting.RESAMPLER, "Resampler", "${resamplerName(s.resamplerType)}, ${qualityName(s.resamplerQuality)}",
-                        "SoX, highest quality", resamplerOk),
+                        "SoX, high (28-bit VHQ) or better", resamplerOk),
                 item(Setting.DITHER, "Dither", onOff(s.dither), "on", s.dither),
                 item(Setting.LIMITER, "Output limiter", onOff(s.limiter), "on", s.limiter)
         )

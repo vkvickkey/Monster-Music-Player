@@ -150,7 +150,7 @@ class Equalizer : MediaFragment() {
                     } else {
                         EqualizerManager.resetAllBands()
                     }
-                    EqualizerPreferences.setPreampDb(0f)
+                    EqualizerManager.setPreamp(0f)
                 }
             }
         }

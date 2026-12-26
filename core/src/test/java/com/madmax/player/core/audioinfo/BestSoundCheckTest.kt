@@ -25,13 +25,15 @@ class BestSoundCheckTest {
         assertFalse(BestSoundCheck.isBest(s))
         assertEquals(listOf(false, false, false, false), items.map { it.ok })
         assertEquals("Decoder: Automatic (best: FFmpeg)", items[0].text)
-        assertEquals("Resampler: MadMax sinc, high (best: SoX, highest quality)", items[1].text)
+        assertEquals("Resampler: MadMax sinc, high (best: SoX, high (28-bit VHQ) or better)", items[1].text)
         assertEquals("Dither: off (best: on)", items[2].text)
         assertEquals("Output limiter: off (best: on)", items[3].text)
     }
 
     @Test
-    fun soxBelowHighestQualityIsNotBest() {
-        assertFalse(BestSoundCheck.items(best.copy(resamplerQuality = 64))[1].ok)
+    fun soxHighAndUltraAreBothBestWhileStandardIsNot() {
+        assertTrue(BestSoundCheck.items(best.copy(resamplerQuality = 64))[1].ok)
+        assertTrue(BestSoundCheck.items(best.copy(resamplerQuality = 128))[1].ok)
+        assertFalse(BestSoundCheck.items(best.copy(resamplerQuality = 32))[1].ok)
     }
 }

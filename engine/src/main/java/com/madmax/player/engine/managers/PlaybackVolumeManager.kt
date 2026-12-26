@@ -3,6 +3,7 @@ package com.madmax.player.engine.managers
 import android.content.Context
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -174,6 +175,7 @@ object PlaybackVolumeManager {
                 notifyStateChanged()
             }
             PlaybackPreferences.DVC_SMOOTH_EQ,
+            PlaybackPreferences.DVC_COMPENSATE_VOLUME,
             PlaybackPreferences.NO_DVC_HEADROOM_DB,
             PlaybackPreferences.NO_DVC_HEADROOM_AUTO -> applyVolumeGain()
             else -> if (isEqGainKey(key) ||
@@ -307,7 +309,10 @@ object PlaybackVolumeManager {
             bypass = PlaybackPreferences.isNoDvcHeadroomBypass(),
             headroomDb = PlaybackPreferences.getNoDvcHeadroomDb(),
             auto = PlaybackPreferences.isNoDvcHeadroomAuto(),
-            boostDb = if (PlaybackPreferences.isNoDvcHeadroomAuto()) eqBoostDb() else 0.0)
+            boostDb = if (PlaybackPreferences.isNoDvcHeadroomAuto()) eqBoostDb() else 0.0,
+            toneOrPreampActive = EqualizerPreferences.getBassDb() != 0f ||
+                    EqualizerPreferences.getTrebleDb() != 0f ||
+                    EqualizerPreferences.getPreampDb() != 0f)
 
     private fun applyVolumeGain(step: Int = getVolumeStep(), snap: Boolean = false) {
         val gain = if (!isDvcActive) noDvcHeadroomLinear() else dvcGain(step)
@@ -316,6 +321,11 @@ object PlaybackVolumeManager {
 
     private fun dvcGain(step: Int): Double {
         var gain = stepToLinear(step)
+        if (gain > 0.0 && PlaybackPreferences.isDvcCompensateVolume() &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            // Android 15+ firmware DVC attenuation compensation (+6.0 dB, protected by limiter).
+            gain *= 10.0.pow(ANDROID15_DVC_COMPENSATE_DB / 20.0)
+        }
         if (gain > 0.0 && PlaybackPreferences.isDvcSmoothEq()) {
             // Smooth EQ At High Volume: give EQ boosts their headroom back near the top.
             val reduction = EqHeadroom.reductionDb(20.0 * log10(gain), eqBoostDb())
@@ -323,6 +333,8 @@ object PlaybackVolumeManager {
         }
         return gain
     }
+
+    private val ANDROID15_DVC_COMPENSATE_DB = 6.0
 
     /** EQ settings that change how much the EQ can boost (see [applyVolumeGain]). */
     private fun isEqGainKey(key: String?): Boolean {

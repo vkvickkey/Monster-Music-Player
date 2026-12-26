@@ -120,15 +120,33 @@ class OutputPolicy(
     @Volatile
     private var lastWanted: Boolean = false
 
+    @Volatile
+    private var lastOutputSampleRate: Int = -1
+
+    @Volatile
+    private var lastAllowedSampleRates: Int = -1
+
+    @Volatile
+    private var lastPreferBaseRate: Boolean = false
+
     /**
-     * True when the bit-perfect preference changed, or a USB DAC was connected or removed, since
-     * the last [onHardwareConfigure], so the mixer reconfigures the hardware even if the rate and
-     * channel count stay the same.
+     * True when the bit-perfect preference, output sample-rate policy, or USB DAC state changed
+     * since the last [onHardwareConfigure], so the mixer reconfigures the hardware even if the
+     * previous open rate and channel count stay the same.
      */
     fun needsReconfigure(): Boolean =
-        AudioPreferences.isBitPerfectEnabled() != lastWanted || UsbDacManager.isActive != lastUsb ||
+        AudioPreferences.isBitPerfectEnabled() != lastWanted ||
+                ratePolicyChanged() ||
+                UsbDacManager.isActive != lastUsb ||
                 UsbDacDriver.rejectionCount != lastRejections ||
                 (lastWanted && volumeRefusal() != lastVolumeRefusal)
+
+    private fun ratePolicyChanged(): Boolean =
+        lastOutputSampleRate >= 0 && (
+                AudioPreferences.getOutputSampleRate() != lastOutputSampleRate ||
+                        AudioPreferences.getAllowedSampleRates() != lastAllowedSampleRates ||
+                        AudioPreferences.isPreferBaseRateEnabled() != lastPreferBaseRate
+                )
 
     @Volatile
     private var lastUsb: Boolean = false
@@ -148,6 +166,7 @@ class OutputPolicy(
      */
     fun bitPerfectStale(): Boolean {
         if (UsbDacDriver.rejectionCount != lastRejections) return true
+        if (ratePolicyChanged()) return true
         val wanted = AudioPreferences.isBitPerfectEnabled()
         if (wanted != lastWanted) return true
         if (!wanted) return false
@@ -171,6 +190,9 @@ class OutputPolicy(
      */
     fun onHardwareConfigure(rate: Int, channels: Int, floatOutput: Boolean, sourceBits: Int = 0): Boolean {
         lastWanted = AudioPreferences.isBitPerfectEnabled()
+        lastOutputSampleRate = AudioPreferences.getOutputSampleRate()
+        lastAllowedSampleRates = AudioPreferences.getAllowedSampleRates()
+        lastPreferBaseRate = AudioPreferences.isPreferBaseRateEnabled()
         lastUsb = UsbDacManager.isActive
         lastRejections = UsbDacDriver.rejectionCount
         val volumeRefusal = if (lastWanted) volumeRefusal() else null

@@ -6,10 +6,12 @@ import com.madmax.player.R
 import com.madmax.player.decorations.toggles.MadMaxSwitch
 import com.madmax.player.enums.PreferenceType
 import com.madmax.player.models.Preference
+import com.madmax.player.core.audioinfo.DvcStatusLines
 import com.madmax.player.core.playback.BufferPolicy
 import com.madmax.player.core.playback.MediaButtonLog
 import java.text.DateFormat
 import java.util.Date
+import com.madmax.player.engine.usb.UsbDacManager
 import com.madmax.player.engine.utils.BluetoothCodecReader
 import com.madmax.player.preferences.AudioPreferences
 import com.madmax.player.preferences.EqualizerPreferences
@@ -82,14 +84,57 @@ internal fun BasePreferenceFragment.audioFocusRows(): List<Preference> = listOf(
 )
 
 /** Device volume control: MadMax's own volume steps instead of the system volume. */
-internal fun BasePreferenceFragment.dvcRows(): List<Preference> = listOf(
+internal fun BasePreferenceFragment.dvcRows(): List<Preference> {
+    val btInfo = runCatching { BluetoothCodecReader.readCodec(requireContext()) }.getOrNull()
+    val btCodecSummary = if (btInfo != null) {
+        buildString {
+            append(btInfo.codec)
+            if (btInfo.sampleRateHz > 0) append(" ${btInfo.sampleRateHz / 1000f} kHz")
+            if (btInfo.bitsPerSample > 0) append(" ${btInfo.bitsPerSample}-bit")
+        }
+    } else ""
+    val statusText = DvcStatusLines.format(DvcStatusLines.Input(
+            dvcEnabled = PlaybackPreferences.isDvcEnabled(),
+            dvcBluetoothEnabled = PlaybackPreferences.isDvcBluetoothEnabled(),
+            bluetoothConnected = btInfo != null,
+            bluetoothCodecSummary = btCodecSummary,
+            usbDacActive = UsbDacManager.isActive
+    ))
+    return listOf(
         Preference(type = PreferenceType.SUB_HEADER, title = R.string.dvc),
-        switchRow(R.string.dvc_enabled, R.string.dvc_enabled_summary,
-                PlaybackPreferences::isDvcEnabled, PlaybackPreferences::setDvcEnabled),
-        switchRow(R.string.dvc_bluetooth, R.string.dvc_bluetooth_summary,
-                PlaybackPreferences::isDvcBluetoothEnabled, PlaybackPreferences::setDvcBluetooth),
+        Preference(
+                title = R.string.dvc_enabled,
+                summary = R.string.dvc_enabled_summary,
+                icon = -1,
+                type = PreferenceType.SWITCH,
+                onPreferenceAction = { view, _ ->
+                    PlaybackPreferences.setDvcEnabled((view as MadMaxSwitch).isChecked)
+                    panelRefreshPreferences()
+                },
+                valueProvider = Supplier { PlaybackPreferences.isDvcEnabled() }
+        ),
+        Preference(
+                title = R.string.dvc_per_output_status,
+                summary = statusText,
+                icon = -1,
+                type = PreferenceType.NORMAL,
+                onPreferenceAction = { _, _ -> panelRefreshPreferences() }
+        ),
+        Preference(
+                title = R.string.dvc_bluetooth,
+                summary = R.string.dvc_bluetooth_summary,
+                icon = -1,
+                type = PreferenceType.SWITCH,
+                onPreferenceAction = { view, _ ->
+                    PlaybackPreferences.setDvcBluetooth((view as MadMaxSwitch).isChecked)
+                    panelRefreshPreferences()
+                },
+                valueProvider = Supplier { PlaybackPreferences.isDvcBluetoothEnabled() }
+        ),
         switchRow(R.string.dvc_smooth_eq, R.string.dvc_smooth_eq_summary,
                 PlaybackPreferences::isDvcSmoothEq, PlaybackPreferences::setDvcSmoothEq),
+        switchRow(R.string.dvc_compensate_volume, R.string.dvc_compensate_volume_summary,
+                PlaybackPreferences::isDvcCompensateVolume, PlaybackPreferences::setDvcCompensateVolume),
         choicePopup(R.string.dvc_max_boost, R.string.dvc_max_boost_summary,
                 IntArray(PlaybackPreferences.MAX_DVC_BOOST_DB.toInt() + 1) { it },
                 { if (it == 0) getString(R.string.off) else getString(R.string.db_plus_value, it) },
@@ -136,10 +181,38 @@ internal fun BasePreferenceFragment.dvcRows(): List<Preference> = listOf(
                         Toast.makeText(requireContext(), R.string.dev_options_missing, Toast.LENGTH_SHORT).show()
                     }
                 }
+        ),
+        Preference(
+                title = R.string.pa_restore_defaults,
+                summary = R.string.pa_restore_dvc_summary,
+                icon = -1,
+                type = PreferenceType.NORMAL,
+                onPreferenceAction = { _, _ ->
+                    PlaybackPreferences.setDvcEnabled(false)
+                    PlaybackPreferences.setDvcBluetooth(false)
+                    PlaybackPreferences.setDvcSmoothEq(true)
+                    PlaybackPreferences.setDvcCompensateVolume(false)
+                    PlaybackPreferences.setDvcMaxBoostDb(0f)
+                    PlaybackPreferences.setDvcKeyStep(5)
+                    PlaybackPreferences.setNoDvcHeadroomAuto(false)
+                    PlaybackPreferences.setNoDvcHeadroomDb(PlaybackPreferences.DEFAULT_NO_DVC_HEADROOM_DB)
+                    PlaybackPreferences.setNoDvcHeadroomBypass(false)
+                    panelRefreshPreferences()
+                    Toast.makeText(requireContext(), R.string.pa_defaults_restored, Toast.LENGTH_SHORT).show()
+                }
         )
-)
+    )
+}
 
 private val VIZ_DELAY_CHOICES = intArrayOf(-200, -100, -50, 0, 50, 100, 150, 200, 300, 400, 500)
+
+internal fun BasePreferenceFragment.outputExtraToggles(): List<Preference> = listOf(
+        visualizerDelayRow(),
+        switchRow(R.string.no_headroom_gain, R.string.no_headroom_gain_summary,
+                PlaybackPreferences::isNoDvcHeadroomBypass, PlaybackPreferences::setNoDvcHeadroomBypass),
+        switchRow(R.string.pause_on_duck, R.string.pause_on_duck_summary,
+                PlaybackPreferences::isPauseOnDuckEnabled, PlaybackPreferences::setPauseOnDuck)
+)
 
 /** Visualizer sync delay (saved per output when Per-Output Profiles is enabled). */
 internal fun BasePreferenceFragment.visualizerDelayRow(): Preference = choicePopup(

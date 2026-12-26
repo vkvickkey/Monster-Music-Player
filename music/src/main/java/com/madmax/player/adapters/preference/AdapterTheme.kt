@@ -35,6 +35,10 @@ class AdapterTheme : RecyclerView.Adapter<VerticalListViewHolder>() {
                 ThemeConstants.SLATE,
                 ThemeConstants.OIL,
                 ThemeConstants.HIGH_CONTRAST_DARK,
+                ThemeConstants.OBSIDIAN,
+                ThemeConstants.VELVET_NIGHT,
+                ThemeConstants.DEEP_OCEAN,
+                ThemeConstants.FOREST_DUSK,
                 -1, // Auto
                 ThemeConstants.FOLLOW_SYSTEM,
                 ThemeConstants.DAY_NIGHT,
@@ -53,6 +57,10 @@ class AdapterTheme : RecyclerView.Adapter<VerticalListViewHolder>() {
                 ThemeConstants.SLATE,
                 ThemeConstants.OIL,
                 ThemeConstants.HIGH_CONTRAST_DARK,
+                ThemeConstants.OBSIDIAN,
+                ThemeConstants.VELVET_NIGHT,
+                ThemeConstants.DEEP_OCEAN,
+                ThemeConstants.FOREST_DUSK,
                 -1, // Auto
                 ThemeConstants.FOLLOW_SYSTEM,
                 ThemeConstants.DAY_NIGHT,
@@ -111,7 +119,11 @@ class AdapterTheme : RecyclerView.Adapter<VerticalListViewHolder>() {
                         ThemeConstants.SLATE,
                         ThemeConstants.AMOLED,
                         ThemeConstants.OIL,
-                        ThemeConstants.MATERIAL_YOU_DARK -> {
+                        ThemeConstants.MATERIAL_YOU_DARK,
+                        ThemeConstants.OBSIDIAN,
+                        ThemeConstants.VELVET_NIGHT,
+                        ThemeConstants.DEEP_OCEAN,
+                        ThemeConstants.FOREST_DUSK -> {
                             AppearancePreferences.setLastDarkTheme(list[position])
                         }
                     }
@@ -165,6 +177,10 @@ class AdapterTheme : RecyclerView.Adapter<VerticalListViewHolder>() {
             ThemeConstants.DAY_NIGHT -> getString(R.string.day_night)
             ThemeConstants.MATERIAL_YOU_LIGHT -> getString(R.string.material_you_light)
             ThemeConstants.MATERIAL_YOU_DARK -> getString(R.string.material_you_dark)
+            ThemeConstants.OBSIDIAN -> getString(R.string.theme_obsidian)
+            ThemeConstants.VELVET_NIGHT -> getString(R.string.theme_velvet_night)
+            ThemeConstants.DEEP_OCEAN -> getString(R.string.theme_deep_ocean)
+            ThemeConstants.FOREST_DUSK -> getString(R.string.theme_forest_dusk)
             else -> getString(R.string.unknown)
         }
     }

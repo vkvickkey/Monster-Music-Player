@@ -12,6 +12,10 @@ class EqHeadroomTest {
         assertEquals(3.0, EqHeadroom.maxBoostDb(true, -3f, floatArrayOf(0f), 6f, 0f), 1e-6)
         assertEquals(0.0, EqHeadroom.maxBoostDb(true, -6f, floatArrayOf(3f), 0f, 0f), 1e-6)
         assertEquals(0.0, EqHeadroom.maxBoostDb(false, 0f, floatArrayOf(12f), 0f, 0f), 1e-6)
+        // Bass, treble and preamp stay active when EQ is off, so headroom still covers them.
+        assertEquals(9.0, EqHeadroom.maxBoostDb(false, 0f, floatArrayOf(12f), 9f, 0f), 1e-6)
+        assertEquals(12.0, EqHeadroom.maxBoostDb(false, 4f, floatArrayOf(12f), 0f, 8f), 1e-6)
+        assertEquals(3.0, EqHeadroom.maxBoostDb(false, 3f, floatArrayOf(12f), -2f, 0f), 1e-6)
     }
 
     @Test

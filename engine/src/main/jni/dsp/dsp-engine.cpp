@@ -109,18 +109,18 @@ static BiquadCoeffs computePeakingEq(float f0, float gainDb, int sampleHz) {
         return identityBiquad();
     }
     const double A = pow(10.0, static_cast<double>(gainDb) / 40.0);
-    const double omega = 2.f * M_PI * f0 / static_cast<double>(sampleHz);
+    const double omega = 2.0 * M_PI * static_cast<double>(f0) / static_cast<double>(sampleHz);
     const double sinOmega = sin(omega);
     const double cosOmega = cos(omega);
-    const double alpha = sinOmega / (2.f * kDspBandQ);
-    const double a0_inv = 1.f / (1.f + alpha / A);
+    const double alpha = sinOmega / (2.0 * static_cast<double>(kDspBandQ));
+    const double a0_inv = 1.0 / (1.0 + alpha / A);
 
     BiquadCoeffs c;
-    c.b0 = (1.f + alpha * A) * a0_inv;
-    c.b1 = (-2.f * cosOmega) * a0_inv;
-    c.b2 = (1.f - alpha * A) * a0_inv;
-    c.a1 = (-2.f * cosOmega) * a0_inv;
-    c.a2 = (1.f - alpha / A) * a0_inv;
+    c.b0 = (1.0 + alpha * A) * a0_inv;
+    c.b1 = (-2.0 * cosOmega) * a0_inv;
+    c.b2 = (1.0 - alpha * A) * a0_inv;
+    c.a1 = (-2.0 * cosOmega) * a0_inv;
+    c.a2 = (1.0 - alpha / A) * a0_inv;
     return c;
 }
 
@@ -207,60 +207,58 @@ computePeakingEqWithQ(float f0, float gainDb, float q, int sampleHz, int filterT
 
     if (filterType == 1) { // Low Shelf
         // RBJ Low Shelf (using Q to adjust slope S, S=1 is Q=1/sqrt(2))
-        // AutoEQ maps Q to S differently, but reusing computeLowShelf with S=1 is a good fallback,
-        // or we can compute it properly. Let's compute it with Q here.
         const double A = pow(10.0, static_cast<double>(gainDb) / 40.0);
-        const double omega = 2.f * M_PI * f0 / static_cast<double>(sampleHz);
+        const double omega = 2.0 * M_PI * static_cast<double>(f0) / static_cast<double>(sampleHz);
         const double cosOmega = cos(omega);
         const double sinOmega = sin(omega);
-        const double safeQ = (q < 0.01f) ? 0.01f : q;
-        const double alpha = sinOmega / (2.f * safeQ);
+        const double safeQ = (q < 0.01f) ? 0.01 : static_cast<double>(q);
+        const double alpha = sinOmega / (2.0 * safeQ);
 
-        const double twoSqrtAAlpha = 2.f * sqrt(A) * alpha;
-        const double a0_inv = 1.f / ((A + 1.f) + (A - 1.f) * cosOmega + twoSqrtAAlpha);
+        const double twoSqrtAAlpha = 2.0 * sqrt(A) * alpha;
+        const double a0_inv = 1.0 / ((A + 1.0) + (A - 1.0) * cosOmega + twoSqrtAAlpha);
 
         BiquadCoeffs c;
-        c.b0 = A * ((A + 1.f) - (A - 1.f) * cosOmega + twoSqrtAAlpha) * a0_inv;
-        c.b1 = 2.f * A * ((A - 1.f) - (A + 1.f) * cosOmega) * a0_inv;
-        c.b2 = A * ((A + 1.f) - (A - 1.f) * cosOmega - twoSqrtAAlpha) * a0_inv;
-        c.a1 = -2.f * ((A - 1.f) + (A + 1.f) * cosOmega) * a0_inv;
-        c.a2 = ((A + 1.f) + (A - 1.f) * cosOmega - twoSqrtAAlpha) * a0_inv;
+        c.b0 = A * ((A + 1.0) - (A - 1.0) * cosOmega + twoSqrtAAlpha) * a0_inv;
+        c.b1 = 2.0 * A * ((A - 1.0) - (A + 1.0) * cosOmega) * a0_inv;
+        c.b2 = A * ((A + 1.0) - (A - 1.0) * cosOmega - twoSqrtAAlpha) * a0_inv;
+        c.a1 = -2.0 * ((A - 1.0) + (A + 1.0) * cosOmega) * a0_inv;
+        c.a2 = ((A + 1.0) + (A - 1.0) * cosOmega - twoSqrtAAlpha) * a0_inv;
         return c;
     } else if (filterType == 2) { // High Shelf
         const double A = pow(10.0, static_cast<double>(gainDb) / 40.0);
-        const double omega = 2.f * M_PI * f0 / static_cast<double>(sampleHz);
+        const double omega = 2.0 * M_PI * static_cast<double>(f0) / static_cast<double>(sampleHz);
         const double cosOmega = cos(omega);
         const double sinOmega = sin(omega);
-        const double safeQ = (q < 0.01f) ? 0.01f : q;
-        const double alpha = sinOmega / (2.f * safeQ);
+        const double safeQ = (q < 0.01f) ? 0.01 : static_cast<double>(q);
+        const double alpha = sinOmega / (2.0 * safeQ);
 
-        const double twoSqrtAAlpha = 2.f * sqrt(A) * alpha;
-        const double a0_inv = 1.f / ((A + 1.f) - (A - 1.f) * cosOmega + twoSqrtAAlpha);
+        const double twoSqrtAAlpha = 2.0 * sqrt(A) * alpha;
+        const double a0_inv = 1.0 / ((A + 1.0) - (A - 1.0) * cosOmega + twoSqrtAAlpha);
 
         BiquadCoeffs c;
-        c.b0 = A * ((A + 1.f) + (A - 1.f) * cosOmega + twoSqrtAAlpha) * a0_inv;
-        c.b1 = -2.f * A * ((A - 1.f) + (A + 1.f) * cosOmega) * a0_inv;
-        c.b2 = A * ((A + 1.f) + (A - 1.f) * cosOmega - twoSqrtAAlpha) * a0_inv;
-        c.a1 = 2.f * ((A - 1.f) - (A + 1.f) * cosOmega) * a0_inv;
-        c.a2 = ((A + 1.f) - (A - 1.f) * cosOmega - twoSqrtAAlpha) * a0_inv;
+        c.b0 = A * ((A + 1.0) + (A - 1.0) * cosOmega + twoSqrtAAlpha) * a0_inv;
+        c.b1 = -2.0 * A * ((A - 1.0) + (A + 1.0) * cosOmega) * a0_inv;
+        c.b2 = A * ((A + 1.0) + (A - 1.0) * cosOmega - twoSqrtAAlpha) * a0_inv;
+        c.a1 = 2.0 * ((A - 1.0) - (A + 1.0) * cosOmega) * a0_inv;
+        c.a2 = ((A + 1.0) - (A - 1.0) * cosOmega - twoSqrtAAlpha) * a0_inv;
         return c;
     }
 
     // Default: Peaking (filterType == 0)
-    const double safeQ = (q < 0.01f) ? 0.01f : q;
+    const double safeQ = (q < 0.01f) ? 0.01 : static_cast<double>(q);
     const double A = pow(10.0, static_cast<double>(gainDb) / 40.0);
-    const double omega = 2.f * M_PI * f0 / static_cast<double>(sampleHz);
+    const double omega = 2.0 * M_PI * static_cast<double>(f0) / static_cast<double>(sampleHz);
     const double sinOmega = sin(omega);
     const double cosOmega = cos(omega);
-    const double alpha = sinOmega / (2.f * safeQ);
-    const double a0_inv = 1.f / (1.f + alpha / A);
+    const double alpha = sinOmega / (2.0 * safeQ);
+    const double a0_inv = 1.0 / (1.0 + alpha / A);
 
     BiquadCoeffs c;
-    c.b0 = (1.f + alpha * A) * a0_inv;
-    c.b1 = (-2.f * cosOmega) * a0_inv;
-    c.b2 = (1.f - alpha * A) * a0_inv;
-    c.a1 = (-2.f * cosOmega) * a0_inv;
-    c.a2 = (1.f - alpha / A) * a0_inv;
+    c.b0 = (1.0 + alpha * A) * a0_inv;
+    c.b1 = (-2.0 * cosOmega) * a0_inv;
+    c.b2 = (1.0 - alpha * A) * a0_inv;
+    c.a1 = (-2.0 * cosOmega) * a0_inv;
+    c.a2 = (1.0 - alpha / A) * a0_inv;
     return c;
 }
 
@@ -277,29 +275,21 @@ static BiquadCoeffs computeLowShelf(float f0, float gainDb, int sampleHz, float 
         return identityBiquad();
     }
     const double A = pow(10.0, static_cast<double>(gainDb) / 40.0);
-    const double omega = 2.f * M_PI * f0 / static_cast<double>(sampleHz);
+    const double omega = 2.0 * M_PI * static_cast<double>(f0) / static_cast<double>(sampleHz);
     const double cosOmega = cos(omega);
     const double sinOmega = sin(omega);
     const double sqrtA = sqrt(A);
-    const double alpha = sinOmega * 0.5f * sqrt((A + 1.f / A) * (1.f - 1.f) + 2.f);
-
-    /**
-     * RBJ low-shelf (S = 1): alpha simplifies to sin(w0) / sqrt(2), matching
-     * the BassProcessor Kotlin implementation.
-     */
     // Shelf Q: 1/sqrt(2) is RBJ slope S = 1 (the classic shelf); higher Q gives a bump near f0.
     const double alphaS = sinOmega / (2.0 * static_cast<double>(q > 0.1f ? q : 0.1f));
-    const double twoSqrtA = 2.f * sqrtA * alphaS;
-    const double a0_inv = 1.f / ((A + 1.f) + (A - 1.f) * cosOmega + twoSqrtA);
-
-    (void) alpha; // unused — kept for formula clarity
+    const double twoSqrtA = 2.0 * sqrtA * alphaS;
+    const double a0_inv = 1.0 / ((A + 1.0) + (A - 1.0) * cosOmega + twoSqrtA);
 
     BiquadCoeffs c;
-    c.b0 = A * ((A + 1.f) - (A - 1.f) * cosOmega + twoSqrtA) * a0_inv;
-    c.b1 = 2.f * A * ((A - 1.f) - (A + 1.f) * cosOmega) * a0_inv;
-    c.b2 = A * ((A + 1.f) - (A - 1.f) * cosOmega - twoSqrtA) * a0_inv;
-    c.a1 = -2.f * ((A - 1.f) + (A + 1.f) * cosOmega) * a0_inv;
-    c.a2 = ((A + 1.f) + (A - 1.f) * cosOmega - twoSqrtA) * a0_inv;
+    c.b0 = A * ((A + 1.0) - (A - 1.0) * cosOmega + twoSqrtA) * a0_inv;
+    c.b1 = 2.0 * A * ((A - 1.0) - (A + 1.0) * cosOmega) * a0_inv;
+    c.b2 = A * ((A + 1.0) - (A - 1.0) * cosOmega - twoSqrtA) * a0_inv;
+    c.a1 = -2.0 * ((A - 1.0) + (A + 1.0) * cosOmega) * a0_inv;
+    c.a2 = ((A + 1.0) + (A - 1.0) * cosOmega - twoSqrtA) * a0_inv;
     return c;
 }
 
@@ -316,21 +306,21 @@ static BiquadCoeffs computeHighShelf(float f0, float gainDb, int sampleHz, float
         return identityBiquad();
     }
     const double A = pow(10.0, static_cast<double>(gainDb) / 40.0);
-    const double omega = 2.f * M_PI * f0 / static_cast<double>(sampleHz);
+    const double omega = 2.0 * M_PI * static_cast<double>(f0) / static_cast<double>(sampleHz);
     const double cosOmega = cos(omega);
     const double sqrtA = sqrt(A);
     const double sinOmega = sin(omega);
     // Shelf Q: 1/sqrt(2) is RBJ slope S = 1 (the classic shelf); higher Q gives a bump near f0.
     const double alphaS = sinOmega / (2.0 * static_cast<double>(q > 0.1f ? q : 0.1f));
-    const double twoSqrtA = 2.f * sqrtA * alphaS;
-    const double a0_inv = 1.f / ((A + 1.f) - (A - 1.f) * cosOmega + twoSqrtA);
+    const double twoSqrtA = 2.0 * sqrtA * alphaS;
+    const double a0_inv = 1.0 / ((A + 1.0) - (A - 1.0) * cosOmega + twoSqrtA);
 
     BiquadCoeffs c;
-    c.b0 = A * ((A + 1.f) + (A - 1.f) * cosOmega + twoSqrtA) * a0_inv;
-    c.b1 = -2.f * A * ((A - 1.f) + (A + 1.f) * cosOmega) * a0_inv;
-    c.b2 = A * ((A + 1.f) + (A - 1.f) * cosOmega - twoSqrtA) * a0_inv;
-    c.a1 = 2.f * ((A - 1.f) - (A + 1.f) * cosOmega) * a0_inv;
-    c.a2 = ((A + 1.f) - (A - 1.f) * cosOmega - twoSqrtA) * a0_inv;
+    c.b0 = A * ((A + 1.0) + (A - 1.0) * cosOmega + twoSqrtA) * a0_inv;
+    c.b1 = -2.0 * A * ((A - 1.0) + (A + 1.0) * cosOmega) * a0_inv;
+    c.b2 = A * ((A + 1.0) + (A - 1.0) * cosOmega - twoSqrtA) * a0_inv;
+    c.a1 = 2.0 * ((A - 1.0) - (A + 1.0) * cosOmega) * a0_inv;
+    c.a2 = ((A + 1.0) - (A - 1.0) * cosOmega - twoSqrtA) * a0_inv;
     return c;
 }
 

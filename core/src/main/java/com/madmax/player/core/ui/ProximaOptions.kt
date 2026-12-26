@@ -9,6 +9,11 @@ package com.madmax.player.core.ui
  */
 object ProximaOptions {
 
+    // Proxima-inspired Now Playing layout variant.
+    const val LAYOUT_ZENITH = 0
+    const val LAYOUT_LYNX = 1
+    val PLAYER_LAYOUTS = intArrayOf(LAYOUT_ZENITH, LAYOUT_LYNX)
+
     // Background gradient strength (how much of the cover colour shows).
     const val GRADIENT_SOFT = 0
     const val GRADIENT_MEDIUM = 1
@@ -65,6 +70,7 @@ object ProximaOptions {
 
     private fun orDefault(value: Int, choices: IntArray, default: Int) = if (value in choices) value else default
 
+    fun layoutOrDefault(v: Int) = orDefault(v, PLAYER_LAYOUTS, LAYOUT_ZENITH)
     fun gradientStrengthOrDefault(v: Int) = orDefault(v, GRADIENT_STRENGTHS, GRADIENT_MEDIUM)
     fun gradientDirectionOrDefault(v: Int) = orDefault(v, GRADIENT_DIRECTIONS, DIRECTION_VERTICAL)
     fun artCornersOrDefault(v: Int) = orDefault(v, ART_CORNERS, CORNERS_MEDIUM)
@@ -86,7 +92,7 @@ object ProximaOptions {
         CORNERS_SQUARE -> 0f
         CORNERS_SMALL -> 12f
         CORNERS_LARGE -> 48f
-        else -> 28f
+        else -> 24f
     }
 
     /** Corner radius of a button as a fraction of half its side: 1 = circle. */

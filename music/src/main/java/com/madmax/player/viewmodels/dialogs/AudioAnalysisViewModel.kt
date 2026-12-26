@@ -94,26 +94,57 @@ class AudioAnalysisViewModel @AssistedInject constructor(
             add(data(R.string.channels, result.channelCount.toString()))
             add(data(R.string.bit_depth, if (audio.bitPerSample > 0) "${audio.bitPerSample}-bit" else "–"))
             add(data(R.string.analysis_decoded_as, decodedAsText(result.decodedEncoding)))
-            // Padded depth: e.g. 16-bit audio stored in a 24-bit file.
+            // Padded depth: e.g. 16-bit audio stored in a 24-bit file ("16 of 24 bits").
             add(data(R.string.analysis_used_bits, when {
                 result.usedBits == null -> getString(R.string.analysis_used_bits_float)
                 audio.bitPerSample > 0 && result.usedBits < audio.bitPerSample ->
                     getString(R.string.analysis_used_bits_padded, result.usedBits, audio.bitPerSample)
+                audio.bitPerSample > 0 ->
+                    getString(R.string.analysis_used_bits_of, result.usedBits, audio.bitPerSample)
                 else -> "${result.usedBits}-bit"
             }))
+
+            result.deepBassRelDb?.let { rel ->
+                val absStr = result.deepBassDb?.let { " (${formatDb(it, "dBFS")})" }.orEmpty()
+                add(data(R.string.analysis_band_deep_bass, formatDb(rel, "dB") + absStr))
+            }
+            result.bassRelDb?.let { rel ->
+                val absStr = result.bassDb?.let { " (${formatDb(it, "dBFS")})" }.orEmpty()
+                add(data(R.string.analysis_band_bass, formatDb(rel, "dB") + absStr))
+            }
+            result.midRelDb?.let { rel ->
+                val absStr = result.midDb?.let { " (${formatDb(it, "dBFS")})" }.orEmpty()
+                add(data(R.string.analysis_band_mid, formatDb(rel, "dB") + absStr))
+            }
+            result.trebleRelDb?.let { rel ->
+                val absStr = result.trebleDb?.let { " (${formatDb(it, "dBFS")})" }.orEmpty()
+                add(data(R.string.analysis_band_treble, formatDb(rel, "dB") + absStr))
+            }
+            result.subsonicRelDb?.let { rel ->
+                val absStr = result.subsonicDb?.let { " (${formatDb(it, "dBFS")})" }.orEmpty()
+                add(data(R.string.analysis_band_subsonic, formatDb(rel, "dB") + absStr))
+            }
 
             add(data(R.string.analysis_dynamic_range, result.dynamicRange?.let { "DR$it" }
                 ?: getString(R.string.analysis_dr_too_short)))
             add(data(R.string.analysis_crest_factor, formatDb(ratioToDb(result.overallPeak, result.overallRms), "dB")))
 
-            add(data(R.string.analysis_clipped_samples, result.clippedSamples.toString()))
+            add(data(R.string.analysis_clipped_samples, formatClipping(result), fullSpan = true))
             add(data(R.string.analysis_bandwidth, bandwidthText(result)))
 
+            val peakAllSuffix = result.peakTimeMs?.let { " at ${formatTimestampMs(it)}" }.orEmpty()
             add(data(R.string.analysis_sample_peak, perChannel(channels, result.peak) { formatDb(toDb(it), "dBFS") }
-                    + "\n" + "All".padEnd(PAD) + formatDb(toDb(result.overallPeak), "dBFS"), fullSpan = true))
+                    + "\n" + "All".padEnd(PAD) + formatDb(toDb(result.overallPeak), "dBFS") + peakAllSuffix, fullSpan = true))
 
             add(data(R.string.analysis_rms_level, perChannel(channels, result.rms) { formatDb(toDb(it), "dBFS") }
                     + "\n" + "All".padEnd(PAD) + formatDb(toDb(result.overallRms), "dBFS"), fullSpan = true))
+
+            result.drPerChannel?.takeIf { it.isNotEmpty() }?.let { drArr ->
+                add(data(R.string.analysis_per_channel_dr, drArr.indices.joinToString("\n") { c ->
+                    val crest = ratioToDb(result.peak[c], result.rms[c])
+                    "${channels[c].padEnd(PAD)}DR${Math.round(drArr[c])} · crest ${formatDb(crest, "dB")}"
+                }, fullSpan = true))
+            }
 
             add(data(R.string.analysis_dc_offset, perChannel(channels, result.dcOffset) {
                 String.format(Locale.getDefault(), "%+.4f %%", it * 100f)
@@ -129,6 +160,12 @@ class AudioAnalysisViewModel @AssistedInject constructor(
             add(data(R.string.analysis_suggested_gain, result.suggestedGainDb?.let {
                 String.format(Locale.getDefault(), "%+.2f dB", it)
             } ?: "–"))
+            result.headroomDb?.let {
+                add(data(R.string.analysis_headroom, formatDb(it.toFloat(), "dB")))
+            }
+            result.afterSuggestedGainDbtp?.let {
+                add(data(R.string.analysis_after_suggested_gain, formatDb(it.toFloat(), "dBTP")))
+            }
 
             // Stereo image and silence
             if (result.channelCount >= 2) {
@@ -202,7 +239,33 @@ class AudioAnalysisViewModel @AssistedInject constructor(
     }
 
     private fun formatDb(db: Float, unit: String): String {
-        return if (db.isInfinite()) "-∞ $unit" else String.format(Locale.getDefault(), "%.2f %s", db, unit)
+        if (db.isInfinite()) return "-∞ $unit"
+        // Avoid printing "-0.00 dBFS" when a full-scale peak rounds to zero.
+        val clean = if (abs(db) < 0.005f) 0f else db
+        return String.format(Locale.getDefault(), "%.2f %s", clean, unit)
+    }
+
+    private fun formatTimestampMs(ms: Long): String {
+        val totalTenths = (ms / 100L).coerceAtLeast(0L)
+        val tenths = totalTenths % 10L
+        val totalSec = totalTenths / 10L
+        val sec = totalSec % 60L
+        val min = totalSec / 60L
+        return String.format(Locale.US, "%d:%02d.%d", min, sec, tenths)
+    }
+
+    private fun formatClipping(result: AudioAnalysisResult): String {
+        if (result.clipEvents == 0L || result.clippedSamples == 0L) {
+            return "0 events, 0 samples"
+        }
+        val first = result.firstClipMs?.let { "first at ${formatTimestampMs(it)}" }.orEmpty()
+        val longest = if (result.longestClipRun > 0) {
+            val at = result.longestClipMs?.let { " at ${formatTimestampMs(it)}" }.orEmpty()
+            "longest ${result.longestClipRun} samples$at"
+        } else ""
+        val details = listOf(first, longest).filter { it.isNotEmpty() }.joinToString(", ")
+        return "${result.clipEvents} events, ${result.clippedSamples} samples" +
+                if (details.isNotEmpty()) "\n$details" else ""
     }
 
     private fun formatHz(hz: Float): String {

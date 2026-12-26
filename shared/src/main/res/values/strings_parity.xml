@@ -97,14 +97,14 @@
 
     <!-- Output buffer -->
     <string name="output_buffer">Output buffer</string>
-    <string name="output_buffer_summary">How much sound is kept ready. 200 ms means a busy moment in the app can\'t make it crackle; smaller reacts faster to seeks and volume but can crackle on some phones. 40 ms asks for a low-latency stream. Bluetooth never gets less than 80 ms. Used by AAudio, Oboe and OpenSL ES.</string>
+    <string name="output_buffer_summary">How much sound is kept ready. 200 ms means a busy moment in the app can\'t make it crackle; smaller reacts faster to seeks and volume but can crackle on some phones. 40 ms asks for a low-latency stream. Bluetooth never gets less than 80 ms. Used by OpenSL ES Output.</string>
     <string name="output_buffer_normal">Normal (recommended)</string>
     <string name="output_buffer_low_latency">Low latency</string>
     <string name="output_buffer_ms">%1$d ms</string>
     <string name="output_buffer_ms_low_latency">%1$d ms (low latency)</string>
     <string name="output_buffer_ms_recommended">%1$d ms (recommended)</string>
     <string name="output_pcm_format">Output format</string>
-    <string name="output_pcm_format_summary">For AAudio and Oboe (OpenSL ES only takes 16-bit and float). 24 and 32-bit integer need Android 12 and a phone that accepts them; if not accepted, float is used and Audio Info says so. 16-bit adds dither.</string>
+    <string name="output_pcm_format_summary">For OpenSL ES Output (supports 16-bit integer and 32-bit float). 24- and 32-bit integer fall back to float and Audio Info shows what opened. 16-bit adds dither.</string>
     <string name="output_pcm_format_float">32-bit float (recommended)</string>
     <string name="output_pcm_format_16">16-bit integer</string>
     <string name="output_pcm_format_24">24-bit integer</string>
@@ -133,8 +133,8 @@
     <string name="decoder_automatic_desc">Android\'s decoder for everything it can play; FFmpeg only for the rest.</string>
 
     <!-- OpenSL ES output -->
-    <string name="opensl_es" translatable="false">OpenSL ES</string>
-    <string name="opensl_es_desc">Android\'s older audio path, through Oboe. Try it if the other outputs crackle or are silent on your phone.</string>
+    <string name="opensl_es" translatable="false">OpenSL ES Output</string>
+    <string name="opensl_es_desc">MadMax\'s single Android audio output path.</string>
 
     <!-- Mixes -->
     <string name="mix_size">Mix size</string>

@@ -134,4 +134,8 @@ object SearchPreferences {
             putString(SEARCH_HISTORY, com.madmax.player.core.library.SearchHistory.encode(updated))
         }
     }
+
+    fun clearSearchHistory() {
+        SharedPreferences.getSharedPreferences().edit { remove(SEARCH_HISTORY) }
+    }
 }

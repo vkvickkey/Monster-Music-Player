@@ -850,11 +850,16 @@ abstract class BasePlayerFragment : MediaFragment() {
         val requestedId = audio.id
         backdropRequestAudioId = requestedId
 
-        // Settings > Appearance > Player background: plain theme colour, no art behind.
+        // Settings > Appearance > Player background: plain theme colour (or smooth dark gradient on Proxima).
         if (AlbumArtPreferences.getPlayerBackdropStyle() == PlayerBackdrop.STYLE_PLAIN) {
             front.animate().cancel()
-            front.setImageDrawable(null)
             back.setImageDrawable(null)
+            if (UserInterfacePreferences.getSkin() == Skins.SKIN_PROXIMA) {
+                front.setImageResource(R.drawable.bg_proxima_dark_gradient)
+                front.alpha = 1f
+            } else {
+                front.setImageDrawable(null)
+            }
             return
         }
 

@@ -96,7 +96,7 @@ class CardPopupMenu(
         }
         container.addView(scrimView)
 
-        originalStrokeColor = anchorView.strokeColor
+        originalStrokeColor = anchorView.strokeColorStateList?.defaultColor ?: Color.TRANSPARENT
         originalStrokeWidth = anchorView.strokeWidth
 
         anchorView.strokeWidth = (1f * container.resources.displayMetrics.density).toInt()
@@ -107,7 +107,7 @@ class CardPopupMenu(
             duration = DURATION
             interpolator = DECELERATE_CUBIC
             addUpdateListener {
-                anchorView.strokeColor = it.animatedValue as Int
+                anchorView.setStrokeColor(ColorStateList.valueOf(it.animatedValue as Int))
             }
             start()
         }
@@ -372,11 +372,12 @@ class CardPopupMenu(
         }
 
         val endColor = originalStrokeColor ?: Color.TRANSPARENT
-        val strokeAnimator = ValueAnimator.ofArgb(anchorView.strokeColor, endColor).apply {
+        val startColor = anchorView.strokeColorStateList?.defaultColor ?: Color.TRANSPARENT
+        val strokeAnimator = ValueAnimator.ofArgb(startColor, endColor).apply {
             duration = DURATION
             interpolator = DECELERATE_CUBIC
             addUpdateListener {
-                anchorView.strokeColor = it.animatedValue as Int
+                anchorView.setStrokeColor(ColorStateList.valueOf(it.animatedValue as Int))
             }
             addListener(object : android.animation.AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: android.animation.Animator) {

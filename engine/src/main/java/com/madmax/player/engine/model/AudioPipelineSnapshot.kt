@@ -148,7 +148,9 @@ data class AudioPipelineSnapshot(
         /** Every processing stage with its state and why (active, bypassed, off, not possible). */
         val stageStatus: List<com.madmax.player.core.audioinfo.StageStatus.Item> = emptyList(),
         /** What the settings ask for against what the output really runs. */
-        val requestedVsActual: List<com.madmax.player.core.audioinfo.RequestedActual.Row> = emptyList()
+        val requestedVsActual: List<com.madmax.player.core.audioinfo.RequestedActual.Row> = emptyList(),
+        /** Live No-DVC headroom reduction in dB (negative when active, e.g. -6.0f; 0f when off or DVC on). */
+        val noDvcReductionDb: Float = 0f
 ) {
     override fun toString(): String {
         return "AudioPipelineSnapshot(trackFormat='$trackFormat'," +

@@ -8,7 +8,16 @@
     <string name="analysis_used_bits">Bits In Use</string>
     <string name="analysis_spectrogram">Spectrogram: time left to right, frequency bottom to top</string>
     <string name="analysis_used_bits_padded">%1$d-bit (padded to %2$d-bit)</string>
+    <string name="analysis_used_bits_of">%1$d of %2$d bits</string>
     <string name="analysis_used_bits_float">Finer than 24-bit or silent</string>
+    <string name="analysis_band_subsonic">Subsonic (&lt;25 Hz)</string>
+    <string name="analysis_band_deep_bass">Deep Bass (25–60 Hz)</string>
+    <string name="analysis_band_bass">Bass (25–250 Hz)</string>
+    <string name="analysis_band_mid">Mid (250 Hz–4 kHz)</string>
+    <string name="analysis_band_treble">Treble (4–20 kHz)</string>
+    <string name="analysis_per_channel_dr">Per Channel DR</string>
+    <string name="analysis_headroom">Headroom (to -1 dBTP)</string>
+    <string name="analysis_after_suggested_gain">After Suggested Gain</string>
     <string name="analysis_sample_peak">Sample Peak</string>
     <string name="analysis_rms_level">RMS Level</string>
     <string name="analysis_crest_factor">Crest Factor</string>

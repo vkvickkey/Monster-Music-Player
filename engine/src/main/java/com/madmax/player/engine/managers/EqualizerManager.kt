@@ -394,13 +394,18 @@ object EqualizerManager {
     }
 
     /**
-     * Resets the parametric EQ by removing all extra bands and leaving a single
-     * default band at 1000 Hz with 0 dB gain. The updated state is persisted and
-     * pushed to the DSP engine immediately.
+     * Zeroes the gain of every parametric EQ band while preserving each band's frequency, Q,
+     * filter shape, color, and enabled state. If there are no bands yet, inserts a single
+     * flat default band at 1000 Hz. The updated state is persisted and pushed immediately.
      */
     fun resetPeqGains() {
-        val resetBand = ParsedBand(gain = 0f, q = 1.0f, frequencyHz = 1000f, color = 0)
-        setPeqBands(listOf(resetBand))
+        val current = _peqBandsFlow.value
+        val reset = if (current.isEmpty()) {
+            listOf(ParsedBand(gain = 0f, q = 1.0f, frequencyHz = 1000f, color = 0))
+        } else {
+            current.map { it.copy(gain = 0f) }
+        }
+        setPeqBands(reset)
     }
 
     // -------------------------------------------------------------------------

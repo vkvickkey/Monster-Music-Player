@@ -1,6 +1,7 @@
 package com.madmax.player.ui.player
 
 import android.content.SharedPreferences
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -10,6 +11,7 @@ import com.madmax.player.R
 import com.madmax.player.core.ui.ProximaOptions
 import com.madmax.player.decorations.seekbars.WaveformSeekbar
 import com.madmax.player.decorations.views.MadMaxMediaControls
+import com.madmax.player.preferences.AppearancePreferences
 import com.madmax.player.preferences.ProximaPreferences
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -55,15 +57,27 @@ class ProximaPlayer : CardStylePlayer() {
         super.onSharedPreferenceChanged(sharedPreferences, key)
         if (key in ProximaPreferences.PLAYER_KEYS && view != null) {
             applyStyleOptions()
+        } else if (key == AppearancePreferences.APP_FONT && view != null) {
+            // Re-apply after TypeFaceTextView's own listener so the audio badge stays monospace.
+            binding.pcmInfo.post { if (isAdded && view != null) binding.pcmInfo.typeface = Typeface.MONOSPACE }
         }
     }
 
     private fun applyStyleOptions() {
         val density = resources.displayMetrics.density
+        val isLynx = ProximaPreferences.getPlayerLayout() == ProximaOptions.LAYOUT_LYNX
 
-        // Artwork corners: the card clips the artwork to its background's outline.
+        // Audio quality pill uses monospace regardless of the app-wide font.
+        binding.pcmInfo.typeface = Typeface.MONOSPACE
+
+        // Lynx vs Zenith artwork proportion & corner feel.
+        val artScale = if (isLynx) 0.88f else 1.0f
+        binding.artCard.scaleX = artScale
+        binding.artCard.scaleY = artScale
+        val baseCornerDp = ProximaOptions.artCornerDp(ProximaPreferences.getArtCorners())
+        val cornerDp = if (isLynx && baseCornerDp >= 24f) 18f else baseCornerDp
         binding.artCard.background = GradientDrawable().apply {
-            cornerRadius = ProximaOptions.artCornerDp(ProximaPreferences.getArtCorners()) * density
+            cornerRadius = cornerDp * density
             setColor(ART_CARD_COLOR)
         }
         binding.artCard.invalidateOutline()
@@ -76,7 +90,8 @@ class ProximaPlayer : CardStylePlayer() {
             !ProximaOptions.buttonHasBackground(style, isPlay = false) -> MadMaxMediaControls.BACKGROUND_PLAY_ONLY
             else -> MadMaxMediaControls.BACKGROUND_ALL
         }
-        binding.mediaControls.buttonsSizePercent = ProximaOptions.buttonScale(ProximaPreferences.getButtonSize())
+        val baseScale = ProximaOptions.buttonScale(ProximaPreferences.getButtonSize())
+        binding.mediaControls.buttonsSizePercent = if (isLynx) (baseScale * 0.90f) else baseScale
         binding.mediaControls.skipButtonsOutside = true
 
         applyNavStyle(density)

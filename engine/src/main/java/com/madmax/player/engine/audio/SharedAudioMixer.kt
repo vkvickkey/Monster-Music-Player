@@ -620,8 +620,9 @@ class SharedAudioMixer(
                 .setChannelCount(channels)
                 .build()
             try {
-                @Suppress("DEPRECATION")
-                hardwareSink.configure(format, 0, null)
+                hardwareSink.configure(
+                    androidx.media3.exoplayer.audio.AudioSink.AudioSinkConfig.Builder(format).build()
+                )
             } catch (e: Exception) {
                 Log.e(TAG, "Hardware sink rejected ${rate}Hz/${channels}ch", e)
                 cfgRate = 0
@@ -766,7 +767,7 @@ class SharedAudioMixer(
      * The audio already queued in the sources is kept; what sat in the hardware buffer is dropped.
      */
     private fun reopenForPolicy() {
-        Log.i(TAG, "Bit-perfect decision is out of date; reopening the output")
+        Log.i(TAG, "Output policy is out of date; reopening the output")
         timelineBaseUs += timelineFrames * 1_000_000L / outRate.coerceAtLeast(1)
         timelineFrames = 0L
         pending = false

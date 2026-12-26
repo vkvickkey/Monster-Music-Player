@@ -27,4 +27,16 @@ object ThemeConstants {
 
     /** Dark theme that adapts its colors to the current album art's dominant hue. */
     const val ALBUM_ART_DARK = 14
+
+    /** Deep graphite theme (#0E0F12) for Proxima-inspired dark surfaces. */
+    const val OBSIDIAN = 15
+
+    /** Warm plum-charcoal theme (#161018). */
+    const val VELVET_NIGHT = 16
+
+    /** Abyssal teal-navy theme (#0D151A). */
+    const val DEEP_OCEAN = 17
+
+    /** Muted moss-charcoal theme (#101613). */
+    const val FOREST_DUSK = 18
 }

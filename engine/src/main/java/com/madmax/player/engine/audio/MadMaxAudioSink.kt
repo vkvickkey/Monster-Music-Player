@@ -21,6 +21,7 @@ import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import com.google.common.primitives.ImmutableIntArray
 import com.madmax.player.engine.dsd.DopDetector
 import com.madmax.player.engine.managers.PlaybackVolumeManager
 import com.madmax.player.engine.dsd.DopRoute
@@ -206,7 +207,12 @@ class MadMaxAudioSink(
             if (!passthrough) ensureOut(CHAIN_INITIAL_SAMPLES * SLOWEST_SPEED_FACTOR * 4)
             val format = if (passthrough) inputFormat
                     else inputFormat.buildUpon().setPcmEncoding(C.ENCODING_PCM_FLOAT).build()
-            defaultSink.configure(format, specifiedBufferSize, outputChannels)
+            val configBuilder = AudioSink.AudioSinkConfig.Builder(format)
+                .setPreferredBufferSizeOverride(specifiedBufferSize)
+            if (outputChannels != null) {
+                configBuilder.setOutputChannelMapping(ImmutableIntArray.copyOf(outputChannels))
+            }
+            defaultSink.configure(configBuilder.build())
         }
 
         override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
@@ -1140,7 +1146,10 @@ class MadMaxAudioSink(
      * format before the first [handleBuffer] call arrives.
      */
     @Throws(AudioSink.ConfigurationException::class)
-    override fun configure(inputFormat: Format, specifiedBufferSize: Int, outputChannels: IntArray?) {
+    override fun configure(config: AudioSink.AudioSinkConfig) {
+        val inputFormat = config.format
+        val specifiedBufferSize = config.preferredBufferSizeOverride
+        val outputChannels = config.outputChannelMapping?.toArray()
         val enc = inputFormat.pcmEncoding.takeIf { it != Format.NO_VALUE } ?: currentEncoding
         currentEncoding = enc
 
@@ -1465,10 +1474,7 @@ class MadMaxAudioSink(
      */
     private fun targetSinkType(): SinkType = when {
         UsbDacManager.isActive -> SinkType.USB
-        AudioPreferences.getOutputSink() == AudioPreferences.SINK_AAUDIO -> SinkType.AAUDIO
-        AudioPreferences.getOutputSink() == AudioPreferences.SINK_OBOE -> SinkType.OBOE
-        AudioPreferences.getOutputSink() == AudioPreferences.SINK_OPENSL -> SinkType.OBOE
-        else -> SinkType.DEFAULT
+        else -> SinkType.OBOE
     }
 
     /**
@@ -1512,11 +1518,11 @@ class MadMaxAudioSink(
             if (stream.isReady) {
                 currentStreamSafeBufferMode = useSafeBuffers
                 isOboeStreamActive = true
-                Log.i(TAG, "Oboe route created — $sr Hz / $ch ch / " +
+                Log.i(TAG, "OpenSL ES Output route created — $sr Hz / $ch ch / " +
                         "api=${stream.getActualApiName()} / safeBuffers=$useSafeBuffers")
                 OboeNativeSink(stream, ch)
             } else {
-                Log.e(TAG, "Oboe stream creation failed for $sr Hz / $ch ch — falling back to AudioTrack")
+                Log.e(TAG, "OpenSL ES Output stream creation failed for $sr Hz / $ch ch — using internal fallback")
                 isOboeStreamActive = false
                 DefaultSinkWrapper()
             }
@@ -1562,7 +1568,7 @@ class MadMaxAudioSink(
 
         Log.i(TAG, "Rerouting — safeBuffers: $currentStreamSafeBufferMode → $needSafeBuffers")
         activeSink.release()
-        val targetType = if (sink == AudioPreferences.SINK_AAUDIO) SinkType.AAUDIO else SinkType.OBOE
+        val targetType = SinkType.OBOE
         activeSink = createSink(targetType, currentSampleRate, currentChannelCount)
         activeSinkType = targetType
         if (!isPaused) activeSink.play()

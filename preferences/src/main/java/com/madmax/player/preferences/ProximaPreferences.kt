@@ -7,6 +7,7 @@ import com.madmax.player.manager.SharedPreferences.getSharedPreferences
 /** Style options of the Proxima-inspired skin; values and defaults live in [ProximaOptions]. */
 object ProximaPreferences {
 
+    const val PLAYER_LAYOUT = "proxima_player_layout"
     const val GRADIENT_STRENGTH = "proxima_gradient_strength"
     const val GRADIENT_DIRECTION = "proxima_gradient_direction"
     const val ART_CORNERS = "proxima_art_corners"
@@ -18,11 +19,14 @@ object ProximaPreferences {
     const val MINI_PLAYER = "proxima_mini_player"
 
     /** Keys that change how the Proxima player screen looks. */
-    val PLAYER_KEYS = setOf(GRADIENT_STRENGTH, GRADIENT_DIRECTION, ART_CORNERS, BUTTON_STYLE,
+    val PLAYER_KEYS = setOf(PLAYER_LAYOUT, GRADIENT_STRENGTH, GRADIENT_DIRECTION, ART_CORNERS, BUTTON_STYLE,
             BUTTON_SIZE, SEEK_STYLE, NAV_STYLE)
 
     private fun get(key: String, default: Int) = getSharedPreferences().getInt(key, default)
     private fun set(key: String, value: Int) = getSharedPreferences().edit { putInt(key, value) }
+
+    fun getPlayerLayout() = ProximaOptions.layoutOrDefault(get(PLAYER_LAYOUT, ProximaOptions.LAYOUT_ZENITH))
+    fun setPlayerLayout(v: Int) = set(PLAYER_LAYOUT, ProximaOptions.layoutOrDefault(v))
 
     fun getGradientStrength() = ProximaOptions.gradientStrengthOrDefault(get(GRADIENT_STRENGTH, ProximaOptions.GRADIENT_MEDIUM))
     fun setGradientStrength(v: Int) = set(GRADIENT_STRENGTH, ProximaOptions.gradientStrengthOrDefault(v))

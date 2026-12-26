@@ -128,7 +128,11 @@ class MadMaxMediaControls @JvmOverloads constructor(
 
     var backgroundMode: Int = BACKGROUND_ALL
         set(value) {
+            if (field == value) return
             field = value
+            if (width > 0 && height > 0) {
+                computeLayout(width, height)
+            }
             invalidate()
         }
 
@@ -152,6 +156,8 @@ class MadMaxMediaControls @JvmOverloads constructor(
 
         // Minimum gap between adjacent pills in dp
         const val GAP_DP = 3f
+        // Wider breathing room for large plain 3-button transport icons
+        const val PLAIN_3_GAP_DP = 18f
 
         // How often the seek step fires while the button is held down (in milliseconds)
         const val SEEK_INTERVAL_MS = 500L
@@ -358,7 +364,9 @@ class MadMaxMediaControls @JvmOverloads constructor(
      * respects it without any extra math at draw time.
      */
     private fun computeLayout(w: Int, h: Int) {
-        gapPx = GAP_DP * resources.displayMetrics.density
+        val density = resources.displayMetrics.density
+        val defaultGapPx = GAP_DP * density
+        gapPx = defaultGapPx
         val contentW = (w - paddingLeft - paddingRight).toFloat()
         val contentH = (h - paddingTop - paddingBottom).toFloat()
         val midY = paddingTop + contentH / 2f
@@ -368,7 +376,7 @@ class MadMaxMediaControls @JvmOverloads constructor(
         // If the parent gives us less than that, we quietly drop the seek buttons so
         // nothing gets clipped or squished together.
         val ref = resources.getDimensionPixelSize(R.dimen.play_button_size) * buttonsSizePercent
-        val minWidthFor5 = ref * (FWD_REW_RATIO + PREV_NEXT_RATIO + PLAY_RATIO + PREV_NEXT_RATIO + FWD_REW_RATIO) + 4 * gapPx
+        val minWidthFor5 = ref * (FWD_REW_RATIO + PREV_NEXT_RATIO + PLAY_RATIO + PREV_NEXT_RATIO + FWD_REW_RATIO) + 4 * defaultGapPx
         effectiveShowSeekButtons = showSeekButtons && (contentW >= minWidthFor5)
 
         if (effectiveShowSeekButtons) {
@@ -386,6 +394,9 @@ class MadMaxMediaControls @JvmOverloads constructor(
             // 3 slots — total weight = 0.7 + 1.0 + 0.7 = 2.4
             // Seek buttons are either hidden by the caller or auto-hidden because there isn't
             // enough room, so they contribute zero width here.
+            if (backgroundMode == BACKGROUND_NONE) {
+                gapPx = PLAIN_3_GAP_DP * density
+            }
             val totalWeight = PREV_NEXT_RATIO + PLAY_RATIO + PREV_NEXT_RATIO
             val totalGaps = 2 * gapPx
             val base = minOf(contentH, (contentW - totalGaps) / totalWeight) * buttonsSizePercent
@@ -478,8 +489,9 @@ class MadMaxMediaControls @JvmOverloads constructor(
             ripple.draw(canvas)
         }
 
-        // Icon — leave 22% padding on each side so it breathes inside the pill
-        val margin = hs * 0.22f
+        // Icon — leave 22% padding inside filled pills, or only 6% for big plain icons
+        val marginFactor = if (backgroundMode == BACKGROUND_NONE) 0.06f else 0.22f
+        val margin = hs * marginFactor
         val il = (cx - hs + margin).toInt()
         val it = (cy - hs + margin).toInt()
         val ir = (cx + hs - margin).toInt()

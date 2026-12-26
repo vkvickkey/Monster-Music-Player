@@ -129,15 +129,15 @@ class NativeDspAudioProcessor(
     @Volatile
     private var trebleDb: Float = 0f
 
-    /** Bass shelf corner frequency in Hz (250 Hz unless the user picked another). */
+    /** Bass shelf corner frequency in Hz (90 Hz Poweramp-style unless the user picked another). */
     @Volatile
-    private var bassFreqHz: Float = 250f
+    private var bassFreqHz: Float = 90f
     private var bassQ: Float = 0.7071f
     private var trebleQ: Float = 0.7071f
 
-    /** Treble shelf corner frequency in Hz (4 kHz unless the user picked another). */
+    /** Treble shelf corner frequency in Hz (10 kHz Poweramp-style unless the user picked another). */
     @Volatile
-    private var trebleFreqHz: Float = 4000f
+    private var trebleFreqHz: Float = 10000f
 
     /** Stereo width value in [0.0, 2.0], mirrored to the native engine on each update. */
     @Volatile
@@ -981,7 +981,7 @@ class NativeDspAudioProcessor(
 
     /** Float64 mode for the EQ and tone cascade (see [DspProcessor.setFloat64]). */
     @Volatile
-    var float64Enabled: Boolean = false
+    var float64Enabled: Boolean = true
         private set
 
     fun setMonoOutput(enabled: Boolean) {

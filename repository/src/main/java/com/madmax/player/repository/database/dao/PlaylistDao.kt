@@ -174,6 +174,13 @@ interface PlaylistDao {
     suspend fun removeSongFromPlaylist(playlistId: Long, audioHash: Long)
 
     /**
+     * Removes a single playlist entry by its primary key [entryId], leaving any other
+     * duplicate copies of the same song intact.
+     */
+    @Query("DELETE FROM playlist_song_cross_ref WHERE entry_id = :entryId")
+    suspend fun removeEntryFromPlaylist(entryId: Long)
+
+    /**
      * Removes every song from a playlist without deleting the playlist row itself.
      *
      * @param playlistId The target playlist id.

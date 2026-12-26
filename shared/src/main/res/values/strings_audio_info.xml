@@ -26,7 +26,7 @@
     <string name="ai_format_ms" translatable="false">%1$d ms</string>
     <!-- System effects (MusicFX, Dolby, the maker's EQ) -->
     <string name="allow_system_effects">Allow system effects</string>
-    <string name="allow_system_effects_summary">Let MusicFX, Dolby, the phone\'s own EQ or apps like Wavelet change MadMax\'s sound. Works on the AudioTrack output only, not USB DAC or bit-perfect. Can force 48 kHz/16-bit.</string>
+    <string name="allow_system_effects_summary">Let MusicFX, Dolby, the phone\'s own EQ or apps like Wavelet change MadMax\'s sound. Off by default; not used with USB DAC or bit-perfect. Can force 48 kHz/16-bit.</string>
     <string name="system_effects_turn_on_first">Turn on Allow system effects first, or the panel can\'t change MadMax\'s sound</string>
     <string name="ai_fidelity">Fidelity</string>
     <string name="ai_dsp">DSP</string>

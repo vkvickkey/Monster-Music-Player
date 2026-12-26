@@ -29,6 +29,27 @@ data class AudioAnalysisResult(
         val drPerChannel: FloatArray?,
         /** Number of samples that belong to runs of 2+ consecutive full-scale samples. */
         val clippedSamples: Long,
+        /** Number of separate clipping runs (2+ consecutive full-scale samples). */
+        val clipEvents: Long = 0L,
+        /** Length in samples of the longest single clipping run. */
+        val longestClipRun: Int = 0,
+        /** Timestamp in ms of the first clipping run, or null when none. */
+        val firstClipMs: Long? = null,
+        /** Timestamp in ms of the longest clipping run, or null when none. */
+        val longestClipMs: Long? = null,
+        /** Timestamp in ms of the highest sample peak across all channels. */
+        val peakTimeMs: Long? = null,
+        /** Band energy averages (absolute dBFS and relative to total track RMS) via Parseval-normalized FFT. */
+        val subsonicDb: Float? = null,
+        val deepBassDb: Float? = null,
+        val bassDb: Float? = null,
+        val midDb: Float? = null,
+        val trebleDb: Float? = null,
+        val subsonicRelDb: Float? = null,
+        val deepBassRelDb: Float? = null,
+        val bassRelDb: Float? = null,
+        val midRelDb: Float? = null,
+        val trebleRelDb: Float? = null,
         /** Averaged power spectrum in dB, [AudioAnalyzer.FFT_SIZE] / 2 + 1 bins from 0 Hz to Nyquist. */
         val spectrumDb: FloatArray,
         /** Estimated highest frequency carrying real content, in Hz. */
@@ -74,6 +95,14 @@ data class AudioAnalysisResult(
     /** Peak-to-loudness ratio in dB (true peak − integrated loudness), null when not measurable. */
     val plrDb: Double?
         get() = if (truePeakDbtp.isFinite() && integratedLufs.isFinite()) truePeakDbtp - integratedLufs else null
+
+    /** Headroom remaining before hitting the -1.0 dBTP safe ReplayGain ceiling (negative = above ceiling). */
+    val headroomDb: Double?
+        get() = if (truePeakDbtp.isFinite()) -1.0 - truePeakDbtp else null
+
+    /** Resulting true peak in dBTP after applying [suggestedGainDb]. */
+    val afterSuggestedGainDbtp: Double?
+        get() = if (truePeakDbtp.isFinite() && suggestedGainDb != null) truePeakDbtp + suggestedGainDb else null
 
     /** Highest sample peak across all channels. */
     val overallPeak: Float

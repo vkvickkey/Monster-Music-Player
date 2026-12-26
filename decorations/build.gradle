@@ -4,12 +4,6 @@ apply from: rootProject.file('common.gradle')
 android {
     namespace 'com.madmax.player.decoration'
 
-    kotlin {
-        compilerOptions {
-            freeCompilerArgs.add("-XXLanguage:+PropertyParamAnnotationDefaultTargetMode")
-        }
-    }
-
     buildTypes {
         release {
 

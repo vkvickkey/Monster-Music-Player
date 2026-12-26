@@ -24,6 +24,7 @@ import com.madmax.player.engine.managers.PlaybackStateManager
 import com.madmax.player.extensions.fragments.BasePanelFragment
 import com.madmax.player.preferences.PlayerPreferences
 import com.madmax.player.preferences.QueueLabelPreferences
+import com.madmax.player.repository.constants.MediaConstants
 import com.madmax.player.repository.managers.SelectionManager
 import com.madmax.player.repository.models.Audio
 import com.madmax.player.shared.utils.TimeUtils.toDynamicTimeString
@@ -60,7 +61,12 @@ class PlayingQueue : BasePanelFragment() {
 
         updateQueueHeaderLabel()
         updateLockQueueButton()
+        updateRepeatButton(PlayerPreferences.getRepeatMode())
         setupHeaderClicks()
+
+        MediaPlaybackManager.repeatModeFlow.collectWhenStarted { mode ->
+            updateRepeatButton(mode)
+        }
 
         // Keep the header label in sync whenever the active queue slot changes.
         MediaPlaybackManager.activeQueueIdFlow.collectWhenStarted { queueId ->
@@ -140,6 +146,16 @@ class PlayingQueue : BasePanelFragment() {
             shuffleMediaItems(MediaPlaybackManager.getSongs())
         }
 
+        headerBinding.repeat.setOnClickListener {
+            val next = when (PlayerPreferences.getRepeatMode()) {
+                MediaConstants.REPEAT_OFF -> MediaConstants.REPEAT_QUEUE
+                MediaConstants.REPEAT_QUEUE -> MediaConstants.REPEAT_ONE
+                else -> MediaConstants.REPEAT_OFF
+            }
+            PlayerPreferences.setRepeatMode(next)
+            updateRepeatButton(next)
+        }
+
         headerBinding.dragLock.setOnClickListener {
             val isLocked = PlayerPreferences.isQueueLocked()
             PlayerPreferences.setQueueLocked(!isLocked)
@@ -153,6 +169,22 @@ class PlayingQueue : BasePanelFragment() {
                     MediaPlaybackManager.clearQueueExceptCurrent()
                 }
             }
+        }
+    }
+
+    private fun updateRepeatButton(mode: Int) {
+        val iconRes = when (mode) {
+            MediaConstants.REPEAT_ONE -> R.drawable.ic_repeat_one
+            MediaConstants.REPEAT_QUEUE -> R.drawable.ic_repeat
+            else -> R.drawable.ic_repeat_off
+        }
+        headerBinding.repeat.setCompoundDrawablesRelativeWithIntrinsicBounds(iconRes, 0, 0, 0)
+        headerBinding.repeat.alpha = if (mode == MediaConstants.REPEAT_OFF) 0.5f else 1f
+        headerBinding.repeat.setText(R.string.notification_button_repeat)
+        headerBinding.repeat.contentDescription = when (mode) {
+            MediaConstants.REPEAT_ONE -> "${getString(R.string.notification_button_repeat)} 1"
+            MediaConstants.REPEAT_QUEUE -> "${getString(R.string.notification_button_repeat)} all"
+            else -> "${getString(R.string.notification_button_repeat)} off"
         }
     }
 

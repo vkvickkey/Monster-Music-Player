@@ -56,7 +56,7 @@ class HighlightLinearLayout @JvmOverloads constructor(
             applyRippleForeground()
 
             // Remove the default background shadow so only our pill background shows through.
-            setBackgroundDrawable(background)
+            this.background = background
         }
     }
 

@@ -19,14 +19,18 @@ import com.madmax.player.theme.accents.Tangerine
 import com.madmax.player.theme.interfaces.ThemeChangedListener
 import com.madmax.player.theme.models.Accent
 import com.madmax.player.theme.models.Theme
+import com.madmax.player.core.ui.GradientAccentCatalog
 import com.madmax.player.theme.themes.dark.AMOLED
-
 import com.madmax.player.theme.themes.dark.AlbumArtDark
 import com.madmax.player.theme.themes.dark.DarkTheme
+import com.madmax.player.theme.themes.dark.DeepOceanTheme
+import com.madmax.player.theme.themes.dark.ForestDuskTheme
 import com.madmax.player.theme.themes.dark.HighContrastDark
 import com.madmax.player.theme.themes.dark.MaterialYouDark
+import com.madmax.player.theme.themes.dark.ObsidianTheme
 import com.madmax.player.theme.themes.dark.Oil
 import com.madmax.player.theme.themes.dark.Slate
+import com.madmax.player.theme.themes.dark.VelvetNightTheme
 import com.madmax.player.theme.themes.light.AlbumArtLight
 import com.madmax.player.theme.themes.light.HighContrastLight
 import com.madmax.player.theme.themes.light.LightTheme
@@ -79,7 +83,14 @@ object ThemeManager {
             Lime.IDENTIFIER -> Lime()
             Indigo.IDENTIFIER -> Indigo()
             Steel.IDENTIFIER -> Steel()
-            else -> MadMax()
+            else -> {
+                val preset = GradientAccentCatalog.findByName(name)
+                if (preset != null) {
+                    Accent(preset.primaryArgb, preset.secondaryArgb, preset.name)
+                } else {
+                    MadMax()
+                }
+            }
         }
     }
 
@@ -110,6 +121,10 @@ object ThemeManager {
         list.add(Indigo())
         list.add(Steel())
 
+        GradientAccentCatalog.ALL.forEach { preset ->
+            list.add(Accent(preset.primaryArgb, preset.secondaryArgb, preset.name))
+        }
+
         return list
     }
 
@@ -131,7 +146,11 @@ object ThemeManager {
                 Slate(),
                 AlbumArtDark(),
                 MaterialYouDark(),
-                HighContrastDark()
+                HighContrastDark(),
+                ObsidianTheme(),
+                VelvetNightTheme(),
+                DeepOceanTheme(),
+                ForestDuskTheme()
         )
     }
 }

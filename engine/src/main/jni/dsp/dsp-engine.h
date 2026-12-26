@@ -106,11 +106,11 @@ static constexpr float kDspFlatThresholdDb = 0.001f;
  */
 static constexpr float kCoeffSmoothAlpha = 0.3f;
 
-/** Shelf frequency for the bass low-shelf filter in Hz. */
-static constexpr float kDspBassShelfHz = 250.0f;
+/** Shelf frequency for the bass low-shelf filter in Hz (Poweramp-style tight sub-bass). */
+static constexpr float kDspBassShelfHz = 90.0f;
 
-/** Shelf frequency for the treble high-shelf filter in Hz. */
-static constexpr float kDspTrebleShelfHz = 4000.0f;
+/** Shelf frequency for the treble high-shelf filter in Hz (Poweramp-style airy highs). */
+static constexpr float kDspTrebleShelfHz = 10000.0f;
 
 /**
  * ISO 10-band graphic EQ center frequencies in Hz (1-octave spacing,

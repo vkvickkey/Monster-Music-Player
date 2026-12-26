@@ -286,6 +286,9 @@ private fun BasePreferenceFragment.addProximaOptions(preferences: MutableList<Pr
             choicePopup(title, R.string.proxima_option_summary, choices,
                     { getString(labels[choices.indexOf(it).coerceAtLeast(0)]) }, current, save)
 
+    preferences.add(row(R.string.proxima_player_layout, ProximaOptions.PLAYER_LAYOUTS,
+            intArrayOf(R.string.proxima_layout_zenith, R.string.proxima_layout_lynx),
+            ProximaPreferences::getPlayerLayout, ProximaPreferences::setPlayerLayout))
     preferences.add(row(R.string.proxima_gradient_strength, ProximaOptions.GRADIENT_STRENGTHS,
             intArrayOf(R.string.proxima_soft, R.string.proxima_medium, R.string.proxima_strong),
             ProximaPreferences::getGradientStrength, ProximaPreferences::setGradientStrength))

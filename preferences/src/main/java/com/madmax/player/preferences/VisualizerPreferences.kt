@@ -83,10 +83,13 @@ object VisualizerPreferences {
         }
     }
 
-    /** Returns the manual visualizer sync offset in milliseconds; 0 by default. */
+    /** Default visualizer/lyrics sync offset (Poweramp Bluetooth/Output default: 300 ms). */
+    const val DEFAULT_LATENCY_OFFSET_MS = 300
+
+    /** Returns the manual visualizer sync offset in milliseconds; 300 ms by default. */
     fun getLatencyOffsetMs(): Int {
         return SharedPreferences.getSharedPreferences()
-            .getInt(LATENCY_OFFSET_MS, 0)
+            .getInt(LATENCY_OFFSET_MS, DEFAULT_LATENCY_OFFSET_MS)
             .coerceIn(LATENCY_OFFSET_MIN_MS, LATENCY_OFFSET_MAX_MS)
     }
 

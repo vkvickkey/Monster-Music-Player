@@ -18,7 +18,7 @@ class AudioInfoStagesTest {
             tone: String = "Bass 90 Hz, Q: 0.80 (flat)\nTreble 10K, Q: 0.60 (flat)",
             decoder: String = "Android (hardware)",
             best: BestSoundCheck.State? = null,
-            resamplerNote: String = "", streamRate: Int = 0
+            resamplerNote: String = "", streamRate: Int = 0, noDvcReductionDb: Float = 0f
     ) = AudioPipelineSnapshot(
             trackFormat = "FLAC", bitDepth = 24, sampleRateHz = 88200, bitrateKbps = 2823, channels = 2,
             decoderName = decoder, inputSampleRate = inRate, outputSampleRate = outRate,
@@ -27,7 +27,7 @@ class AudioInfoStagesTest {
             dspFormat = "Float32", dspSampleRate = dspRate, activeEqName = null, stereoExpandPercent = 100,
             buffers = buffers, latencyMs = latency, visualizerLatencyMs = 160,
             replayGainTrackGain = null, replayGainTrackPeak = null, replayGainAlbumGain = null,
-            replayGainAlbumPeak = null, appliedReplayGainDb = 0f, audioOutputMode = "AAudio",
+            replayGainAlbumPeak = null, appliedReplayGainDb = 0f, audioOutputMode = "OpenSL ES Output",
             deviceName = "LinkBuds S", deviceBitDepthIn = 32, deviceBitDepthOut = 24, deviceSampleRate = 96000,
             outputConnection = connection, bitPerfect = bitPerfect, fidelityScore = 80, buffersMeasured = measured,
             outputLatencyMs = outputLatency, vizDelayMs = 300, libraryLabel = library, gapless = true,
@@ -42,14 +42,14 @@ class AudioInfoStagesTest {
             artworkLabel = "Embedded", lyricsLabel = "Not found",
             decoderReason = "Automatic: Android has a decoder for this format", underruns = underruns,
             streamFormatLabel = streamFormat, bestSound = best,
-            resamplerNote = resamplerNote, streamSampleRate = streamRate)
+            resamplerNote = resamplerNote, streamSampleRate = streamRate, noDvcReductionDb = noDvcReductionDb)
 
     private fun stage(s: List<Stage>, title: String) = s.first { it.title == title }
     private fun headings(st: Stage) = st.groups.map { it.heading }
 
     @Test
     fun stagesComeInPowerampOrder() {
-        assertEquals(listOf("Library", "Track", "Decoder", "Resampler", "DSP", "Output", "Output Device"),
+        assertEquals(listOf("Library", "Track", "Decoder", "Upsampling", "DSP", "Volume Control", "Output", "Output Device"),
                 AudioInfoStages.build(snapshot()).map { it.title })
     }
 
@@ -93,14 +93,14 @@ class AudioInfoStagesTest {
 
     @Test
     fun resamplerShowsSettingCutoffAndRates() {
-        val lines = stage(AudioInfoStages.build(snapshot()), "Resampler").groups.single().lines.map { it.text }
-        assertEquals(listOf("Built-in sinc – high quality", "Cutoff: 97%", "88.2 kHz → 192 kHz"), lines)
+        val lines = stage(AudioInfoStages.build(snapshot()), "Upsampling").groups.single().lines.map { it.text }
+        assertEquals(listOf("Built-in sinc – high quality", "Cutoff: 97%", "88.2 kHz → 192 kHz", "24 bit → Float32"), lines)
     }
 
     @Test
     fun aResamplerFallbackIsShownUnderTheEngine() {
         val lines = stage(AudioInfoStages.build(snapshot(
-                resamplerNote = "SoX could not start for this rate; Built-in sinc is used")), "Resampler")
+                resamplerNote = "SoX could not start for this rate; Built-in sinc is used")), "Upsampling")
             .groups.single().lines.map { it.text }
         assertEquals("SoX could not start for this rate; Built-in sinc is used", lines[1])
     }
@@ -109,18 +109,18 @@ class AudioInfoStagesTest {
     fun aStreamThatOpenedAtAnotherRateIsFlagged() {
         val lines = stage(AudioInfoStages.build(snapshot(inRate = 96000, outRate = 96000, streamRate = 48000)), "Resampler")
             .groups.single().lines.map { it.text }
-        assertEquals(listOf("No resampling", "Output stream opened at 48 kHz, not 96 kHz"), lines)
+        assertEquals(listOf("No resampling", "Selected: Built-in sinc – high quality", "Output stream opened at 48 kHz, not 96 kHz"), lines)
         // The same rate read back says nothing extra.
         val same = stage(AudioInfoStages.build(snapshot(inRate = 96000, outRate = 96000, streamRate = 96000)), "Resampler")
             .groups.single().lines.map { it.text }
-        assertEquals(listOf("No resampling"), same)
+        assertEquals(listOf("No resampling", "Selected: Built-in sinc – high quality"), same)
     }
 
     @Test
     fun resamplerSaysNoResamplingWhenRatesMatch() {
         val lines = stage(AudioInfoStages.build(snapshot(inRate = 96000, outRate = 96000)), "Resampler")
             .groups.single().lines.map { it.text }
-        assertEquals(listOf("No resampling"), lines)
+        assertEquals(listOf("No resampling", "Selected: Built-in sinc – high quality"), lines)
     }
 
     @Test
@@ -156,10 +156,12 @@ class AudioInfoStagesTest {
 
     @Test
     fun outputShowsTheStreamFormatInsteadOfTheDeviceGuessWhenKnown() {
-        val known = stage(AudioInfoStages.build(snapshot(streamFormat = "24-bit integer")), "Output")
-        assertEquals(listOf("AAudio", "Stream: 24-bit integer", "Device: 24 bit", "192 kHz"), known.groups.first().lines.map { it.text })
+        val known = stage(AudioInfoStages.build(snapshot(streamFormat = "16-bit integer")), "Output")
+        assertEquals(listOf("OpenSL ES Output", "192 kHz", "32 bit → 24 bit", "Stream: 16-bit integer"),
+                known.groups.first().lines.map { it.text })
         val unknown = stage(AudioInfoStages.build(snapshot()), "Output")
-        assertEquals(listOf("AAudio", "24 bit", "192 kHz"), unknown.groups.first().lines.map { it.text })
+        assertEquals(listOf("OpenSL ES Output", "192 kHz", "32 bit → 24 bit"),
+                unknown.groups.first().lines.map { it.text })
     }
 
     @Test
@@ -184,7 +186,7 @@ class AudioInfoStagesTest {
     fun resamplingByAndroidIsShownEvenWhenMadMaxDoesNone() {
         val lines = stage(AudioInfoStages.build(snapshot(inRate = 44100, outRate = 44100,
                 androidResampling = "44.1 kHz → 48 kHz")), "Resampler").groups.single().lines.map { it.text }
-        assertEquals(listOf("No MadMax resampling", "Android resamples 44.1 kHz → 48 kHz"), lines)
+        assertEquals(listOf("No MadMax resampling", "Selected: Built-in sinc – high quality", "Android resamples 44.1 kHz → 48 kHz"), lines)
     }
 
     @Test
@@ -205,22 +207,30 @@ class AudioInfoStagesTest {
 
     @Test
     fun dspHasPowerampsGroupsWithLinks() {
-        val dsp = stage(AudioInfoStages.build(snapshot()), "DSP")
-        assertEquals(listOf(null, "Equalizer", "Tone", "Preamp", "RG preamp", "Volume Control", "Crossfade",
+        val built = AudioInfoStages.build(snapshot(noDvcReductionDb = -6.0f))
+        val dsp = stage(built, "DSP")
+        assertEquals(listOf(null, "Equalizer", "Tone", "RG preamp", "Crossfade",
                 "Buffers", "Latency"), headings(dsp))
         assertTrue(dsp.groups.first { it.heading == "Tone" }.lines.all { it.target == Target.TONE })
-        assertEquals(Target.DVC, dsp.groups.first { it.heading == "Volume Control" }.lines.single().target)
         assertEquals(Line("Equalizer mode: graphic", Target.EQUALIZER),
                 dsp.groups.first { it.heading == "Equalizer" }.lines.first())
+        val vol = stage(built, "Volume Control")
+        assertEquals(listOf(null, "No DVC - Preamp Reduction", "Preamp"), headings(vol))
+        assertEquals(Line("-6.0 dB", Target.DVC),
+                vol.groups.first { it.heading == "No DVC - Preamp Reduction" }.lines.single())
+        assertEquals(Line("0.0 dB", Target.EQUALIZER),
+                vol.groups.first { it.heading == "Preamp" }.lines.single())
     }
 
     @Test
     fun bitPerfectShowsProcessingAsBypassed() {
-        val dsp = stage(AudioInfoStages.build(snapshot(bitPerfect = true)), "DSP")
+        val built = AudioInfoStages.build(snapshot(bitPerfect = true))
+        val dsp = stage(built, "DSP")
         val h = headings(dsp)
         assertFalse(h.contains("Equalizer") || h.contains("Tone") || h.contains("Preamp"))
         assertEquals("Bypassed for bit-perfect output", dsp.groups.first { it.heading == "Processing" }.lines.single().text)
-        assertEquals("No DVC (bit-perfect)", dsp.groups.first { it.heading == "Volume Control" }.lines.single().text)
+        val vol = stage(built, "Volume Control")
+        assertTrue(vol.groups.first().lines.any { it.text == "No DVC (bit-perfect)" })
     }
 
     @Test
@@ -233,7 +243,7 @@ class AudioInfoStagesTest {
     fun outputHasDriverFlagsLatencyAndVizDelayLink() {
         val out = stage(AudioInfoStages.build(snapshot()), "Output")
         assertEquals(Target.OUTPUT, out.titleTarget)
-        assertEquals(listOf("AAudio", "24 bit", "192 kHz"), out.groups[0].lines.map { it.text })
+        assertEquals(listOf("OpenSL ES Output", "192 kHz", "32 bit → 24 bit"), out.groups[0].lines.map { it.text })
         assertEquals(listOf(null, "Flags", "Latency", "Underruns"), headings(out))
         val latency = out.groups.first { it.heading == "Latency" }.lines
         assertEquals("120 ms", latency[0].text)
@@ -272,7 +282,7 @@ class AudioInfoStagesTest {
         val rows = listOf(com.madmax.player.core.audioinfo.RequestedActual.Row("Sample format", "24-bit integer", "32-bit float"))
         val s = AudioInfoStages.build(snapshot().copy(stageStatus = items, requestedVsActual = rows,
                 deviceSource = "reported by the output stream"))
-        assertEquals(listOf("Library", "Track", "Decoder", "Resampler", "DSP", "Processing stages", "Output", "Output Device"),
+        assertEquals(listOf("Library", "Track", "Decoder", "Upsampling", "DSP", "Volume Control", "Processing stages", "Output", "Output Device"),
                 s.map { it.title })
         val eq = stage(s, "Processing stages").groups[0].lines.first { it.text.startsWith("Equalizer") }
         assertEquals("Equalizer: bypassed · Bypass all DSP is on", eq.text)

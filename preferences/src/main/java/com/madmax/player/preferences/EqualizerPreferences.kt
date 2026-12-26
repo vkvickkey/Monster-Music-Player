@@ -98,11 +98,11 @@ object EqualizerPreferences {
     const val DEFAULT_SHELF_Q_X100 = 71
     val SHELF_Q_CHOICES = intArrayOf(50, 71, 100, 141, 200)
 
-    const val DEFAULT_BASS_FREQ_HZ = 250
-    const val DEFAULT_TREBLE_FREQ_HZ = 4000
+    const val DEFAULT_BASS_FREQ_HZ = 90
+    const val DEFAULT_TREBLE_FREQ_HZ = 10000
 
     /** Bass shelf frequencies offered in Settings. */
-    val BASS_FREQ_CHOICES = intArrayOf(60, 80, 100, 125, 150, 200, 250, 300, 400, 500)
+    val BASS_FREQ_CHOICES = intArrayOf(60, 80, 90, 100, 125, 150, 200, 250, 300, 400, 500)
 
     /** Treble shelf frequencies offered in Settings. */
     val TREBLE_FREQ_CHOICES = intArrayOf(2000, 3000, 4000, 5000, 6000, 8000, 10000, 12000)

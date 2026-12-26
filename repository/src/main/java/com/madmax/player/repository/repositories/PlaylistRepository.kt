@@ -283,6 +283,15 @@ class PlaylistRepository @Inject constructor(
     }
 
     /**
+     * Removes a single playlist entry by its primary key [entryId], preserving any other
+     * duplicate copies of the same song, and stamps {@code date_modified}.
+     */
+    suspend fun removeEntry(playlistId: Long, entryId: Long) = withContext(Dispatchers.IO) {
+        dao.removeEntryFromPlaylist(entryId)
+        dao.touchModified(playlistId, System.currentTimeMillis())
+    }
+
+    /**
      * Removes all songs from the playlist without deleting the playlist row, then
      * stamps {@code date_modified}.
      *

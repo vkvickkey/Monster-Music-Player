@@ -124,13 +124,15 @@ class AudioPipelineDialog : MediaBottomDialogFragment() {
 
         startLiveMeter()
 
-        lifecycleScope.launch {
-            AudioPipelineManager.snapshotFlow
-                .filterNotNull()
-                .collect { snapshot ->
-                    Log.d(TAG, "Received new snapshot: $snapshot")
-                    bindSnapshot(snapshot)
-                }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                AudioPipelineManager.snapshotFlow
+                    .filterNotNull()
+                    .collect { snapshot ->
+                        Log.d(TAG, "Received new snapshot: $snapshot")
+                        bindSnapshot(snapshot)
+                    }
+            }
         }
     }
 
@@ -653,6 +655,7 @@ class AudioPipelineDialog : MediaBottomDialogFragment() {
         StageIcon.BEST -> R.drawable.ic_star_16dp
         StageIcon.RESAMPLER -> R.drawable.ic_swap
         StageIcon.DSP -> R.drawable.ic_graphic_eq
+        StageIcon.VOLUME -> R.drawable.ic_volume_up
         StageIcon.OUTPUT -> R.drawable.ic_waves
         StageIcon.SPEAKER -> R.drawable.ic_speaker
         StageIcon.WIRED -> R.drawable.ic_headset
