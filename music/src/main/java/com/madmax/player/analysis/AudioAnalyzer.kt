@@ -21,6 +21,7 @@ import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import com.madmax.player.core.signal.BandEnergyMeter
+import com.madmax.player.core.signal.ThirdOctaveBands
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.log10
@@ -626,6 +627,8 @@ object AudioAnalyzer {
                 DoubleArray(powerSum.size) { powerSum[it] / fftFramesAnalyzed }
             } else DoubleArray(0)
             val bands = BandEnergyMeter.compute(avgPower, sampleRate, FFT_SIZE)
+            val thirdOctaveDb = ThirdOctaveBands.computeDb(avgPower, sampleRate, FFT_SIZE)
+            val noiseFloorDb = ThirdOctaveBands.estimateNoiseFloorDb(blockRms.flatMap { it })
 
             return AudioAnalysisResult(
                     mime = mime,
@@ -672,7 +675,9 @@ object AudioAnalyzer {
                     trailingSilenceMs = stereo.trailingSilenceMs,
                     likelyUpsampledFromHz = likelyUpsampledFrom(bandwidthHz),
                     usedBits = bitDepth.usedBits,
-                    spectrogramDb = spectrogram.result())
+                    spectrogramDb = spectrogram.result(),
+                    thirdOctaveDb = thirdOctaveDb,
+                    noiseFloorDb = noiseFloorDb)
         }
 
         /**

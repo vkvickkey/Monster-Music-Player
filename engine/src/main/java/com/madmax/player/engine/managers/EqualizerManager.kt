@@ -297,6 +297,65 @@ object EqualizerManager {
         setAllGains(GraphicEqLayout.resample(gains, GraphicEqLayout.BANDS_10, count))
     }
 
+    /** Snapshot of the live EQ state so per-track overrides can restore it without touching prefs. */
+    data class EqSnapshot(
+            val mode: String,
+            val graphicBandCount: Int,
+            val graphicGains: FloatArray,
+            val peqBands: List<ParsedBand>,
+            val preampDb: Float
+    )
+
+    /** Captures the current live EQ configuration in memory. */
+    fun captureSnapshot(): EqSnapshot = EqSnapshot(
+            mode = _eqModeFlow.value,
+            graphicBandCount = _graphicBandCountFlow.value,
+            graphicGains = _bandGainsFlow.value.copyOf(),
+            peqBands = _peqBandsFlow.value.toList(),
+            preampDb = _preampFlow.value
+    )
+
+    /** Applies a transient graphic/parametric override to the DSP without overwriting saved global prefs. */
+    fun applyTransientGraphic(gains10: FloatArray, preampDb: Float) {
+        val count = _graphicBandCountFlow.value
+        val resampled = GraphicEqLayout.resample(gains10, GraphicEqLayout.BANDS_10, count)
+        processor?.let {
+            pushGraphicBands(it, count, resampled)
+            it.setPreamp(preampDb)
+        }
+        _eqModeFlow.value = EqualizerPreferences.EQ_MODE_GRAPHIC
+        _bandGainsFlow.value = resampled
+        _preampFlow.value = preampDb
+    }
+
+    fun applyTransientPeq(bands: List<ParsedBand>, preampDb: Float) {
+        val capped = bands.take(ParsedBand.MAX_PEQ_BANDS)
+        processor?.let {
+            pushPeqBands(it, capped)
+            it.setPreamp(preampDb)
+        }
+        _eqModeFlow.value = EqualizerPreferences.EQ_MODE_PARAMETRIC
+        _peqBandsFlow.value = capped
+        _preampFlow.value = preampDb
+    }
+
+    fun restoreSnapshot(snapshot: EqSnapshot) {
+        if (snapshot.mode == EqualizerPreferences.EQ_MODE_PARAMETRIC) {
+            applyTransientPeq(snapshot.peqBands, snapshot.preampDb)
+        } else {
+            val count = snapshot.graphicBandCount
+            val gains = snapshot.graphicGains.copyOf()
+            processor?.let {
+                pushGraphicBands(it, count, gains)
+                it.setPreamp(snapshot.preampDb)
+            }
+            _eqModeFlow.value = EqualizerPreferences.EQ_MODE_GRAPHIC
+            _graphicBandCountFlow.value = count
+            _bandGainsFlow.value = gains
+            _preampFlow.value = snapshot.preampDb
+        }
+    }
+
     /**
      * Pushes the graphic layout to [target]: the native ISO path for 10 bands, otherwise
      * one peaking filter per band at the layout's fixed frequencies.

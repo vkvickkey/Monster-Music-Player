@@ -93,12 +93,27 @@ internal fun BasePreferenceFragment.dvcRows(): List<Preference> {
             if (btInfo.bitsPerSample > 0) append(" ${btInfo.bitsPerSample}-bit")
         }
     } else ""
+    val resolvedSink = com.madmax.player.engine.output.OutputBackendSupport.resolve(AudioPreferences.getOutputSink())
+    val outputLabel = when (resolvedSink) {
+        AudioPreferences.SINK_AAUDIO -> "AAudio Output"
+        AudioPreferences.SINK_OBOE -> "Oboe Output"
+        AudioPreferences.SINK_AUDIO_TRACK -> "AudioTrack Output"
+        else -> "OpenSL ES Output"
+    }
+    val headroomChoice = PlaybackPreferences.getNoDvcHeadroomChoiceX10()
+    val isBitPerfect = AudioPreferences.isBitPerfectEnabled()
+    val untouchedOutput = isBitPerfect && resolvedSink == AudioPreferences.SINK_AUDIO_TRACK && !UsbDacManager.isActive
     val statusText = DvcStatusLines.format(DvcStatusLines.Input(
             dvcEnabled = PlaybackPreferences.isDvcEnabled(),
             dvcBluetoothEnabled = PlaybackPreferences.isDvcBluetoothEnabled(),
             bluetoothConnected = btInfo != null,
             bluetoothCodecSummary = btCodecSummary,
-            usbDacActive = UsbDacManager.isActive
+            usbDacActive = UsbDacManager.isActive,
+            outputLabel = outputLabel,
+            untouchedOutput = untouchedOutput,
+            noDvcHeadroomDb = if (headroomChoice > 0) -headroomChoice / 10f else 0f,
+            noDvcHeadroomAuto = headroomChoice == PlaybackPreferences.NO_DVC_HEADROOM_AUTO_X10,
+            noDvcHeadroomBypass = PlaybackPreferences.isNoDvcHeadroomBypass()
     ))
     return listOf(
         Preference(type = PreferenceType.SUB_HEADER, title = R.string.dvc),
@@ -288,6 +303,87 @@ internal fun BasePreferenceFragment.equalizerExtraRows(): List<Preference> = lis
                 EqualizerPreferences::isEqLabelsShown, EqualizerPreferences::setEqLabelsShown),
         switchRow(R.string.eq_auto_save_preset, R.string.eq_auto_save_preset_summary,
                 EqualizerPreferences::isAutoSavePresetEnabled, EqualizerPreferences::setAutoSavePreset),
+        Preference(
+                title = R.string.reverb_preset,
+                summary = com.madmax.player.core.dsp.ReverbPresets.match(
+                        EqualizerPreferences.getReverbMix(),
+                        EqualizerPreferences.getReverbDecay(),
+                        EqualizerPreferences.getReverbDamp(),
+                        EqualizerPreferences.getReverbSize()
+                )?.name ?: getString(R.string.reverb_preset_custom),
+                icon = -1,
+                type = PreferenceType.NORMAL,
+                onPreferenceAction = { _, _ ->
+                    val presets = com.madmax.player.core.dsp.ReverbPresets.ALL
+                    val labels = presets.map { it.name }.toTypedArray()
+                    val current = com.madmax.player.core.dsp.ReverbPresets.match(
+                            EqualizerPreferences.getReverbMix(),
+                            EqualizerPreferences.getReverbDecay(),
+                            EqualizerPreferences.getReverbDamp(),
+                            EqualizerPreferences.getReverbSize()
+                    )
+                    val checked = if (current == null) -1 else presets.indexOfFirst { it.id == current.id }
+                    android.app.AlertDialog.Builder(requireContext())
+                        .setTitle(R.string.reverb_preset)
+                        .setSingleChoiceItems(labels, checked) { dialog, which ->
+                            val chosen = presets[which]
+                            EqualizerPreferences.setReverbMix(chosen.mix)
+                            EqualizerPreferences.setReverbDecay(chosen.decay)
+                            EqualizerPreferences.setReverbDamp(chosen.damp)
+                            EqualizerPreferences.setReverbSize(chosen.size)
+                            panelRefreshPreferences()
+                            dialog.dismiss()
+                        }
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show()
+                }
+        ),
+        Preference(
+                title = R.string.eq_per_track_preset,
+                summary = R.string.eq_per_track_preset_summary,
+                icon = -1,
+                type = PreferenceType.NORMAL,
+                onPreferenceAction = { _, _ ->
+                    val song = com.madmax.player.engine.managers.MediaPlaybackManager.getCurrentSong()
+                    if (song == null) {
+                        Toast.makeText(requireContext(), R.string.eq_per_track_no_song, Toast.LENGTH_SHORT).show()
+                    } else {
+                        val appContext = requireContext().applicationContext
+                        val songHash = song.hash.toString()
+                        val songTitle = song.title?.takeIf { it.isNotBlank() } ?: song.name.orEmpty()
+                        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                            val presets = EqualizerDatabase.getInstance(appContext).equalizerPresetDao().getAllPresets()
+                            val currentId = EqualizerPreferences.getTrackEqPresetId(songHash)
+                            withContext(Dispatchers.Main) {
+                                val labels = Array(presets.size + 1) { i ->
+                                    if (i == 0) getString(R.string.eq_per_track_none) else presets[i - 1].name
+                                }
+                                val checked = if (currentId <= 0L) 0 else presets.indexOfFirst { it.id == currentId } + 1
+                                android.app.AlertDialog.Builder(requireContext())
+                                    .setTitle(songTitle)
+                                    .setSingleChoiceItems(labels, checked) { dialog, which ->
+                                        if (which == 0) {
+                                            EqualizerPreferences.clearTrackEqPresetId(songHash)
+                                            Toast.makeText(appContext, getString(R.string.eq_per_track_cleared, songTitle), Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            val chosen = presets[which - 1]
+                                            EqualizerPreferences.setTrackEqPresetId(songHash, chosen.id)
+                                            if (chosen.isPEQ()) {
+                                                com.madmax.player.engine.managers.EqualizerManager.applyTransientPeq(chosen.getPeqBands(), chosen.preampDb)
+                                            } else {
+                                                com.madmax.player.engine.managers.EqualizerManager.applyTransientGraphic(chosen.getBandGains(), chosen.preampDb)
+                                            }
+                                            Toast.makeText(appContext, getString(R.string.eq_per_track_saved, chosen.name, songTitle), Toast.LENGTH_SHORT).show()
+                                        }
+                                        dialog.dismiss()
+                                    }
+                                    .setNegativeButton(android.R.string.cancel, null)
+                                    .show()
+                            }
+                        }
+                    }
+                }
+        ),
         Preference(
                 title = R.string.eq_reset_built_in_presets,
                 summary = R.string.eq_reset_built_in_presets_summary,

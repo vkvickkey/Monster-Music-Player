@@ -75,7 +75,7 @@ object AudioSettingsReset {
             AudioPreferences.STREAM_USER_AGENT, AudioPreferences.FFT_RESOLUTION,
             PlaybackPreferences.DVC_SAVED_SYSTEM_VOLUME,
             EqualizerPreferences.EQ_SHOW_LABELS, EqualizerPreferences.EQ_AUTO_SAVE_PRESET,
-            EqualizerPreferences.PRESETS_LIST_TYPE)
+            EqualizerPreferences.PRESETS_LIST_TYPE, EqualizerPreferences.PER_TRACK_EQ_BINDINGS)
 
     /**
      * True for a setting that changes the sound, the output or what Audio Info shows (reset or

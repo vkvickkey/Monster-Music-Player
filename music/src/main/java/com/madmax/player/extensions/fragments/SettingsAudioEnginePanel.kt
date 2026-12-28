@@ -675,7 +675,7 @@ internal fun BasePreferenceFragment.buildEngineSection(section: String?): List<P
             }
     )
 
-    val cutoffChoices = listOf(0.90f, 0.93f, 0.95f, 0.97f, 0.99f)
+    val cutoffChoices = listOf(0.80f, 0.85f, 0.90f, 0.93f, 0.95f, 0.97f, 0.99f)
     fun cutoffLabel(value: Float): String = String.format(Locale.US, "%d%%", (value * 100f).roundToInt())
 
     val resamplerCutoffPopup = Preference(

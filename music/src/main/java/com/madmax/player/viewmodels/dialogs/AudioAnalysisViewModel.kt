@@ -91,7 +91,7 @@ class AudioAnalysisViewModel @AssistedInject constructor(
             add(data(R.string.mime_type, result.mime))
             add(data(R.string.duration, (result.durationUs / 1000L).toDynamicTimeString()))
             add(data(R.string.sample_rate, "${result.sampleRate} Hz"))
-            add(data(R.string.channels, result.channelCount.toString()))
+            add(data(R.string.channels, com.madmax.player.core.audioinfo.AudioInfoLabels.channelLayout(result.channelCount)))
             add(data(R.string.bit_depth, if (audio.bitPerSample > 0) "${audio.bitPerSample}-bit" else "–"))
             add(data(R.string.analysis_decoded_as, decodedAsText(result.decodedEncoding)))
             // Padded depth: e.g. 16-bit audio stored in a 24-bit file ("16 of 24 bits").
@@ -128,6 +128,9 @@ class AudioAnalysisViewModel @AssistedInject constructor(
             add(data(R.string.analysis_dynamic_range, result.dynamicRange?.let { "DR$it" }
                 ?: getString(R.string.analysis_dr_too_short)))
             add(data(R.string.analysis_crest_factor, formatDb(ratioToDb(result.overallPeak, result.overallRms), "dB")))
+            result.noiseFloorDb?.let {
+                add(data(R.string.analysis_noise_floor, formatDb(it, "dBFS")))
+            }
 
             add(data(R.string.analysis_clipped_samples, formatClipping(result), fullSpan = true))
             add(data(R.string.analysis_bandwidth, bandwidthText(result)))

@@ -69,6 +69,16 @@
     <string name="eq_reset_built_in_presets">Reset Built-In Presets</string>
     <string name="eq_reset_built_in_presets_summary">Restore the factory presets to their original values. Your own presets are kept.</string>
     <string name="eq_reset_built_in_presets_done">Built-in presets restored</string>
+    <string name="eq_per_track_preset">Per-Track EQ Preset</string>
+    <string name="eq_per_track_preset_summary">Assign or clear an equalizer preset for the currently playing song. Applied automatically on track change.</string>
+    <string name="eq_per_track_none">Use global / output preset</string>
+    <string name="eq_per_track_no_song">Play a song first to assign a per-track EQ preset</string>
+    <string name="eq_per_track_saved">Assigned \"%1$s\" to \"%2$s\"</string>
+    <string name="eq_per_track_cleared">Cleared per-track EQ preset for \"%1$s\"</string>
+    <string name="reverb_preset">Reverb Preset</string>
+    <string name="reverb_preset_summary">Choose a room profile for the stereo reverb (Off, Small Room, Studio, Chamber, Plate, Concert Hall, Cathedral).</string>
+    <string name="reverb_preset_custom">Custom</string>
+    <string name="analysis_noise_floor">Noise Floor (Quietest Block)</string>
 
     <!-- Tone shelf Q -->
     <string name="bass_q">Bass Q</string>

@@ -1,4 +1,4 @@
-﻿package com.madmax.player.preferences
+package com.madmax.player.preferences
 
 import androidx.core.content.edit
 import com.madmax.player.core.playback.SpeedScale
@@ -696,4 +696,26 @@ object EqualizerPreferences {
     fun setAutoSavePreset(enabled: Boolean) = SharedPreferences.getSharedPreferences().edit { putBoolean(EQ_AUTO_SAVE_PRESET, enabled) }
     fun getLastPresetId(): Long = SharedPreferences.getSharedPreferences().getLong(EQ_LAST_PRESET_ID, -1L)
     fun setLastPresetId(id: Long) = SharedPreferences.getSharedPreferences().edit { putLong(EQ_LAST_PRESET_ID, id) }
+
+    /** Per-track EQ preset bindings (`songHash=presetId` newline-separated). */
+    const val PER_TRACK_EQ_BINDINGS = "eq_per_track_bindings"
+
+    fun getTrackEqBindingsRaw(): String =
+        SharedPreferences.getSharedPreferences().getString(PER_TRACK_EQ_BINDINGS, "").orEmpty()
+
+    fun getTrackEqPresetId(songHash: String?): Long =
+        com.madmax.player.core.eq.TrackEqBindings.resolvePresetId(getTrackEqBindingsRaw(), songHash, -1L)
+
+    fun setTrackEqPresetId(songHash: String, presetId: Long) {
+        val updated = com.madmax.player.core.eq.TrackEqBindings.withBinding(getTrackEqBindingsRaw(), songHash, presetId)
+        SharedPreferences.getSharedPreferences().edit { putString(PER_TRACK_EQ_BINDINGS, updated) }
+    }
+
+    fun clearTrackEqPresetId(songHash: String) {
+        val updated = com.madmax.player.core.eq.TrackEqBindings.withoutBinding(getTrackEqBindingsRaw(), songHash)
+        SharedPreferences.getSharedPreferences().edit { putString(PER_TRACK_EQ_BINDINGS, updated) }
+    }
+
+    fun getAllTrackEqBindings(): Map<String, Long> =
+        com.madmax.player.core.eq.TrackEqBindings.parse(getTrackEqBindingsRaw())
 }

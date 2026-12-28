@@ -174,7 +174,7 @@ class AudioPipelineDialog : MediaBottomDialogFragment() {
                     0 -> "—"
                     1 -> getString(R.string.channel_mono)
                     2 -> getString(R.string.channel_stereo)
-                    else -> "${snapshot.channels}"
+                    else -> com.madmax.player.core.audioinfo.AudioInfoLabels.channelLayout(snapshot.channels)
                 })
 
         // Decoder

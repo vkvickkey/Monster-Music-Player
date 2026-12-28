@@ -1376,6 +1376,58 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
             // Refresh the notification custom layout so the favorite button reflects
             // the new song's favorite state straight away, without any extra user interaction.
             refreshNotificationButtons()
+            applyPerTrackEqIfAssigned(mediaItem?.mediaId)
+        }
+
+        private var savedEqBeforeTrackOverride: EqualizerManager.EqSnapshot? = null
+        private var lastAppliedTrackEqPresetId: Long = -1L
+        private var pendingTrackEqMediaId: String? = null
+
+        private fun applyPerTrackEqIfAssigned(mediaId: String?) {
+            pendingTrackEqMediaId = mediaId
+            val bindings = EqualizerPreferences.getAllTrackEqBindings()
+            if (bindings.isEmpty() && savedEqBeforeTrackOverride == null) return
+            val audioId = mediaId?.toLongOrNull()
+            if (audioId == null) {
+                restoreTrackEqIfNeeded()
+                return
+            }
+            serviceScope.launch(Dispatchers.IO) {
+                val audio = audioRepository.getAudioById(audioId)
+                val targetPresetId = audio?.hash?.toString()?.let { bindings[it] } ?: -1L
+                if (targetPresetId <= 0L) {
+                    withContext(Dispatchers.Main) {
+                        if (pendingTrackEqMediaId == mediaId) restoreTrackEqIfNeeded()
+                    }
+                    return@launch
+                }
+                val db = com.madmax.player.repository.database.instances.EqualizerDatabase.getInstance(this@MadMaxPlayerService)
+                val preset = db.equalizerPresetDao().getPresetById(targetPresetId)
+                withContext(Dispatchers.Main) {
+                    if (pendingTrackEqMediaId != mediaId) return@withContext
+                    if (preset == null) {
+                        restoreTrackEqIfNeeded()
+                        return@withContext
+                    }
+                    if (preset.id == lastAppliedTrackEqPresetId) return@withContext
+                    if (savedEqBeforeTrackOverride == null) {
+                        savedEqBeforeTrackOverride = EqualizerManager.captureSnapshot()
+                    }
+                    lastAppliedTrackEqPresetId = preset.id
+                    if (preset.isPEQ()) {
+                        EqualizerManager.applyTransientPeq(preset.getPeqBands(), preset.preampDb)
+                    } else {
+                        EqualizerManager.applyTransientGraphic(preset.getBandGains(), preset.preampDb)
+                    }
+                }
+            }
+        }
+
+        private fun restoreTrackEqIfNeeded() {
+            val saved = savedEqBeforeTrackOverride ?: return
+            savedEqBeforeTrackOverride = null
+            lastAppliedTrackEqPresetId = -1L
+            EqualizerManager.restoreSnapshot(saved)
         }
 
         override fun onPositionDiscontinuity(

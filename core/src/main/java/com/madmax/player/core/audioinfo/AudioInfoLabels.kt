@@ -114,6 +114,25 @@ object AudioInfoLabels {
         if (outBits <= 0 || outBits == inBits) "$inBits bit" else "$inBits bit → $outBits bit"
 
     /**
+     * Human-readable channel layout label from channel count and optional Android/standard
+     * channel bitmask (FL=0x1, FR=0x2, FC=0x4, LFE=0x8, BL=0x10, BR=0x20, SL=0x200, SR=0x400).
+     */
+    fun channelLayout(channelCount: Int, channelMask: Int = 0): String = when {
+        channelCount <= 0 -> DASH
+        channelCount == 1 -> "Mono"
+        channelCount == 2 -> "Stereo"
+        channelCount == 3 && (channelMask and 0x8) != 0 -> "2.1 (FL/FR/LFE)"
+        channelCount == 3 -> "3.0 (FL/FR/FC)"
+        channelCount == 4 && (channelMask and 0x8) != 0 -> "3.1 (FL/FR/FC/LFE)"
+        channelCount == 4 -> "Quad (4.0)"
+        channelCount == 5 -> "5.0 (FL/FR/FC/BL/BR)"
+        channelCount == 6 -> "5.1 (FL/FR/FC/LFE/BL/BR)"
+        channelCount == 7 -> "6.1 (FL/FR/FC/LFE/BC/SL/SR)"
+        channelCount == 8 -> "7.1 (FL/FR/FC/LFE/BL/BR/SL/SR)"
+        else -> "$channelCount Channels"
+    }
+
+    /**
      * Who decodes the file. Google's own codecs (`c2.android.*`, `OMX.google.*`) run in software;
      * other MediaCodec names belong to the phone or chip maker (hardware or their own software).
      */

@@ -1,6 +1,6 @@
 # MadMax — Audio Testing Matrix
 
-**Date:** 2026-12-28 · **Current Status:** JVM unit tests passing (`612` tests, `129` suites, `0` failures); physical device tests pending (`NOT TESTED` — no ADB device connected).
+**Date:** 2026-12-28 · **Current Status:** JVM unit tests passing across `:core`, `:shared`, `:preferences`, `:engine` (0 failures; new tests added for `DvcStatusLines`, `AudioInfoLabels.channelLayout`, `ThirdOctaveBands`, `TrackEqBindings`, `ReverbPresets`, `PlaylistFileParser`); physical device tests pending (`NOT TESTED` — no ADB device connected).
 
 ## 1. Automated JVM / Contract Tests (Verified)
 | Module | Scope | Status |

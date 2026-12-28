@@ -89,7 +89,13 @@ data class AudioAnalysisResult(
         val usedBits: Int? = null,
 
         /** Time × frequency grid of dB levels (see [SpectrogramBuilder]); null when too short. */
-        val spectrogramDb: Array<FloatArray>? = null
+        val spectrogramDb: Array<FloatArray>? = null,
+
+        /** 31 ISO 1/3-octave band levels in dBFS (20 Hz – 20 kHz). */
+        val thirdOctaveDb: FloatArray = FloatArray(0),
+
+        /** Estimated quietest-block RMS noise floor in dBFS, null when track is silent/too short. */
+        val noiseFloorDb: Float? = null
 ) {
 
     /** Peak-to-loudness ratio in dB (true peak − integrated loudness), null when not measurable. */

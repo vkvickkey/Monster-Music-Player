@@ -52,10 +52,10 @@ Source File (MP3/FLAC/ALAC/WAV/AIFF/APE/WV/TAK/TTA/MPC/WMA/MKA/DSF/DFF/MOD...)
       → PeakGuard (tanh above −0.18 dBFS only; bit-exact below)
       → VisualizerProcessor feed → SpeedStage (Media3 Sonic) → trailing PeakGuard
   → Output Sink (exclusive route):
-      • USB DAC direct (libusb 1.0.30, UAC1/UAC2, read-back rate verify, DoP/native DSD, dither)
-      • Oboe → OpenSL ES Output (current locked Android default; dither via pcm_convert.h)
-      • AAudio / Oboe-AAudio (implemented & compiled; locked out by AudioPreferences.getOutputSink())
-      • DefaultAudioSink / AudioTrack (float fallback; bit-perfect int16 passthrough only)
+      • USB DAC direct (libusb 1.0.30, UAC1/UAC2, read-back rate verify, DoP/native DSD, dither, measured buffered latency)
+      • Oboe → OpenSL ES Output (default Android output; dither via pcm_convert.h)
+      • AAudio / Oboe-AAudio (selectable when supported via OutputBackendSupport; API 26+ & native lib)
+      • DefaultAudioSink / AudioTrack (selectable fallback; bit-perfect int16 passthrough only)
   → Android Audio HAL / USB Endpoint → DAC
 ```
 
@@ -70,8 +70,8 @@ Source File (MP3/FLAC/ALAC/WAV/AIFF/APE/WV/TAK/TTA/MPC/WMA/MKA/DSF/DFF/MOD...)
 
 | # | Area | Status | Key Evidence & Notes |
 |---:|---|---|---|
-| 1 | Audio decoding & codec support | **PASS** *(3 PARTIAL, 1 NOT TESTED)* | FFmpeg n7.1.1 + `libffmpegJNI.so` + MediaCodec + AIFF + DSD + OpenMPT; CBR seeking fixed; DTS/TrueHD lack standalone raw extractors. |
-| 2 | Audio output engine | **PARTIAL** | Oboe(OpenSL ES) + USB direct active; `AudioTrack` & `AAudio` locked out by `AudioPreferences.getOutputSink()`. HDMI priority fixed (`50`). |
+| 1 | Audio decoding & codec support | **PASS** *(BUG-17 mitigated, hw NOT TESTED)* | FFmpeg n7.1.1 + `libffmpegJNI.so` + MediaCodec + AIFF + DSD + OpenMPT; CBR seeking fixed; raw `.dts`/`.thd`/`.truehd` excluded from scanner (containerized streams remain). |
+| 2 | Audio output engine | **PASS** *(hw NOT TESTED)* | Selectable `OpenSL ES` (default), `AAudio`, `Oboe`, `AudioTrack` gated by `OutputBackendSupport`; fallback type/label bugs fixed (BUG-15/18/19/20); HDMI priority `50`. |
 | 3 | Hi-Res & bit-perfect output | **PARTIAL** | True DSP/RG/volume/channel-downmix bypass verified (`BitPerfectRules.channelRefusal` added). Physical rates, DoP & native DSD are `NOT TESTED`. |
 | 4 | Equalizer & DSP | **PASS** *(1 PARTIAL, 1 MISSING)* | 5/10/15/31 graphic + 64-band PEQ (8 shapes, Float64), Loudness UI exposed. Missing: 20-band option, per-track EQ. |
 | 5 | Advanced audio effects | **PARTIAL** | Reverb, Bass Enhance (soft-gated), Clarity, Spatial, Crossfeed, Musical Balance (Beat/Bass/Harmony/Melody). Missing: delay/chorus/flanger/phaser/FIR room-correction/FX order. |
@@ -79,14 +79,14 @@ Source File (MP3/FLAC/ALAC/WAV/AIFF/APE/WV/TAK/TTA/MPC/WMA/MKA/DSF/DFF/MOD...)
 | 7 | Audio mixer & routing | **PASS** | Float32 mixer, ITU downmix, `ProcessedBlock` prevents double processing, Float64 EQ cascade, unity-center balance. |
 | 8 | Playback quality & stability | **NOT TESTED** | Code has refcounted recovery, fades, seqlock, mutex-free DSP. Needs physical device long-duration/BT/glitch testing. |
 | 9 | Volume & gain management | **PASS** | DVC, No-DVC `-6.0 dB` / auto headroom, `DvcSmoothEq`, ReplayGain + R128 + peak guard, `levelerInputGain` fix, USB HW/SW/Fixed volume modes (no transient 0 dB jump). |
-| 10 | USB DAC & external devices | **PASS** *(hw NOT TESTED)* | `libusb 1.0.30`, UAC2 `0x01` read-back verify, async feedback clock, deferred attach/detach swaps, per-device profiles. USB latency is still a 200 ms estimate. |
+| 10 | USB DAC & external devices | **PASS** *(hw NOT TESTED)* | `libusb 1.0.30`, UAC2 `0x01` read-back verify, async feedback clock, deferred attach/detach swaps, per-device profiles, measured `getBufferedLatencyUs()` (BUG-16 fixed). |
 | 11 | Audio Info & signal-chain inspector | **PASS** | `AudioInfoStages`, `RequestedActual`, `StageStatus`, `RoutedDevice`, live L/R meter, Fidelity/DSP scores. Minor: channel layout text shows count only. |
 | 12 | Audio analysis & measurements | **PASS** *(1 PARTIAL)* | EBU R128 LUFS/LRA, BS.1770 true peak, DR, clipping, stereo correlation, polarity, FFT spectrum, spectrogram. `FfmpegDemuxer` fallback added! No 31-band bar chart or file THD. |
 | 13 | Playback speed & pitch | **PARTIAL** | `SpeedStage` (`0.5×–3.0×`, `-12..+12` st, lock toggle, trailing `PeakGuard`). Missing: formant & transient preservation modes. |
 | 14 | Queue & playback transitions | **PASS** *(acoustic NOT TESTED)* | Gapless, crossfade curves, rate-switch drain, decoder error recovery, state persistence. |
-| 15 | Audio settings | **PASS** *(1 PARTIAL)* | Complete `AudioSettingsReset`, migrations, per-device profiles (`"effects_"` includes Musical Balance). Output driver selector locked to `OpenSL ES Output`. |
+| 15 | Audio settings | **PASS** *(hw NOT TESTED)* | Complete `AudioSettingsReset`, migrations, per-device profiles (`"effects_"` includes Musical Balance), selectable output backend popup gated by `OutputBackendSupport`. |
 | 16 | Android device compatibility | **NOT TESTED** | `minSdk 29` (Android 10) – `targetSdk 37`. Requires physical OEM/SoC matrix testing. |
 | 17 | Native C/C++ engine quality | **PASS** | Zero hot-path allocations (`RealtimeAllocationContractTest`), seqlock `eqSeq`, NEON `float64x2_t`, denormal flush (`<1e-20`), refcounted teardown. No ASan/UBSan CI job yet. |
 | 18 | CPU, memory & battery | **NOT TESTED** | Structural bypasses exist; on-device profiling required. |
-| 19 | Audio testing & validation | **PASS** *(hw NOT TESTED)* | **654+ JVM unit tests** (0 failures), `SignalTest` on-device toolkit, `DeviceTestingFragment`. Missing: corrupt-file fuzzing, physical loopback tests. |
+| 19 | Audio testing & validation | **PASS** *(hw NOT TESTED)* | **612 JVM unit tests** (129 suites, 0 failures), `SignalTest` on-device toolkit, `DeviceTestingFragment`. Missing: corrupt-file fuzzing, physical loopback tests. |
 | 20 | Security & reliability | **PASS** *(2 PARTIAL)* | Bounds checks, caps (`MAX_ID3_BYTES`, `MAX_COMM_CHUNK_SIZE`, `kDspMaxEqBands`), minimal permissions, read-only playback paths. No automated CVE scan in CI. |

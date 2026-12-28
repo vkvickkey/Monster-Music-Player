@@ -24,9 +24,12 @@ object PlaylistFileParser {
         }
     }
 
-    /** True if [path] is a network stream (http/https/icy etc.) rather than a local file. */
+    /** True if [path] is a network stream (http/https/icy/icyx) rather than a local file. */
     fun isStreamUrl(path: String): Boolean {
         val lower = path.trim().lowercase()
-        return lower.startsWith("http://") || lower.startsWith("https://")
+        return lower.startsWith("http://") ||
+                lower.startsWith("https://") ||
+                lower.startsWith("icy://") ||
+                lower.startsWith("icyx://")
     }
 }

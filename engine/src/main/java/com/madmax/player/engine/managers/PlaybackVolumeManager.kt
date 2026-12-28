@@ -10,6 +10,7 @@ import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.DeviceInfo
 import androidx.media3.common.util.UnstableApi
+import com.madmax.player.core.dsp.DvcPolicy
 import com.madmax.player.core.dsp.EqHeadroom
 import com.madmax.player.core.playback.SleepFade
 import com.madmax.player.engine.processors.VolumeFadeProcessor
@@ -216,18 +217,13 @@ object PlaybackVolumeManager {
     }
 
     /** Maps a 0..100 step to linear gain: 0 = mute, 1..100 = -60 dB .. +boost dB, linear in dB. */
-    fun stepToLinear(step: Int, boostDb: Float = PlaybackPreferences.getDvcMaxBoostDb()): Double {
-        if (step <= 0) return 0.0
-        val db = MIN_DB + (boostDb.toDouble() - MIN_DB) * (step.coerceAtMost(100) / 100.0)
-        return 10.0.pow(db / 20.0)
-    }
+    fun stepToLinear(step: Int, boostDb: Float = PlaybackPreferences.getDvcMaxBoostDb()): Double =
+        DvcPolicy.stepToLinear(step, boostDb)
 
-    private fun shouldDvcBeActive(): Boolean {
-        if (!PlaybackPreferences.isDvcEnabled()) return false
-        if (outputCategory == OutputProfilePreferences.CATEGORY_BLUETOOTH &&
-                !PlaybackPreferences.isDvcBluetoothEnabled()) return false
-        return true
-    }
+    private fun shouldDvcBeActive(): Boolean = DvcPolicy.shouldBeActive(
+            dvcEnabled = PlaybackPreferences.isDvcEnabled(),
+            dvcBluetoothEnabled = PlaybackPreferences.isDvcBluetoothEnabled(),
+            isBluetooth = outputCategory == OutputProfilePreferences.CATEGORY_BLUETOOTH)
 
     private fun refreshDvc(seedFromSystem: Boolean, outputChanged: Boolean = false) {
         val shouldBeActive = shouldDvcBeActive()
@@ -319,22 +315,13 @@ object PlaybackVolumeManager {
         if (snap) processor.snapVolumeGain(gain) else processor.setVolumeGain(gain)
     }
 
-    private fun dvcGain(step: Int): Double {
-        var gain = stepToLinear(step)
-        if (gain > 0.0 && PlaybackPreferences.isDvcCompensateVolume() &&
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-            // Android 15+ firmware DVC attenuation compensation (+6.0 dB, protected by limiter).
-            gain *= 10.0.pow(ANDROID15_DVC_COMPENSATE_DB / 20.0)
-        }
-        if (gain > 0.0 && PlaybackPreferences.isDvcSmoothEq()) {
-            // Smooth EQ At High Volume: give EQ boosts their headroom back near the top.
-            val reduction = EqHeadroom.reductionDb(20.0 * log10(gain), eqBoostDb())
-            if (reduction > 0.0) gain *= 10.0.pow(-reduction / 20.0)
-        }
-        return gain
-    }
-
-    private val ANDROID15_DVC_COMPENSATE_DB = 6.0
+    private fun dvcGain(step: Int): Double = DvcPolicy.dvcGainLinear(
+            step = step,
+            boostDb = PlaybackPreferences.getDvcMaxBoostDb(),
+            compensateEnabled = PlaybackPreferences.isDvcCompensateVolume(),
+            sdkInt = Build.VERSION.SDK_INT,
+            smoothEq = PlaybackPreferences.isDvcSmoothEq(),
+            eqBoostDb = if (PlaybackPreferences.isDvcSmoothEq()) eqBoostDb() else 0.0)
 
     /** EQ settings that change how much the EQ can boost (see [applyVolumeGain]). */
     private fun isEqGainKey(key: String?): Boolean {

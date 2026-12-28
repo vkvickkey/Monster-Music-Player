@@ -16,14 +16,21 @@ object GraphicEqLayout {
 
     const val BANDS_5 = 5
     const val BANDS_10 = 10
+    const val BANDS_12 = 12
     const val BANDS_15 = 15
+    const val BANDS_16 = 16
+    const val BANDS_20 = 20
+    const val BANDS_24 = 24
     const val BANDS_31 = 31
+    const val BANDS_32 = 32
 
     /** Layout used on new installs and when a saved value is not supported. */
     const val DEFAULT_BAND_COUNT = BANDS_10
 
     /** Every band count the graphic equalizer supports, smallest first. */
-    val SUPPORTED_BAND_COUNTS: IntArray = intArrayOf(BANDS_5, BANDS_10, BANDS_15, BANDS_31)
+    val SUPPORTED_BAND_COUNTS: IntArray = intArrayOf(
+            BANDS_5, BANDS_10, BANDS_12, BANDS_15, BANDS_16, BANDS_20, BANDS_24, BANDS_31, BANDS_32
+    )
 
     private val FREQUENCIES_5 = floatArrayOf(60f, 230f, 910f, 3600f, 14000f)
 
@@ -32,11 +39,26 @@ object GraphicEqLayout {
             31f, 62f, 125f, 250f, 500f, 1000f, 2000f, 4000f, 8000f, 16000f
     )
 
+    /** 12 log-spaced bands covering 31.5 Hz to 16 kHz. */
+    private val FREQUENCIES_12 = customFrequencies(BANDS_12, 31.5f, 16000f)
+
     /** ISO 2/3-octave centers. */
     private val FREQUENCIES_15 = floatArrayOf(
             25f, 40f, 63f, 100f, 160f, 250f, 400f, 630f,
             1000f, 1600f, 2500f, 4000f, 6300f, 10000f, 16000f
     )
+
+    /** 16 log-spaced bands covering 25 Hz to 16 kHz. */
+    private val FREQUENCIES_16 = customFrequencies(BANDS_16, 25f, 16000f)
+
+    /** ISO 1/2-octave centers (20 bands, 22 Hz to 16 kHz). */
+    private val FREQUENCIES_20 = floatArrayOf(
+            22f, 31.5f, 45f, 63f, 90f, 125f, 180f, 250f, 355f, 500f,
+            710f, 1000f, 1400f, 2000f, 2800f, 4000f, 5600f, 8000f, 11200f, 16000f
+    )
+
+    /** 24 log-spaced bands covering 20 Hz to 20 kHz. */
+    private val FREQUENCIES_24 = customFrequencies(BANDS_24, 20f, 20000f)
 
     /** ISO 1/3-octave centers. */
     private val FREQUENCIES_31 = floatArrayOf(
@@ -44,6 +66,25 @@ object GraphicEqLayout {
             250f, 315f, 400f, 500f, 630f, 800f, 1000f, 1250f, 1600f, 2000f,
             2500f, 3150f, 4000f, 5000f, 6300f, 8000f, 10000f, 12500f, 16000f, 20000f
     )
+
+    /** 32 log-spaced bands covering 20 Hz to 20 kHz. */
+    private val FREQUENCIES_32 = customFrequencies(BANDS_32, 20f, 20000f)
+
+    /**
+     * Generates [count] logarithmically spaced band center frequencies between [firstHz]
+     * and [lastHz] (clamped to `[20, 20000]` Hz and `[2, 64]` bands).
+     */
+    fun customFrequencies(count: Int, firstHz: Float = 20f, lastHz: Float = 20000f): FloatArray {
+        val n = count.coerceIn(2, ParsedBand.MAX_PEQ_BANDS)
+        val f0 = firstHz.coerceIn(20f, 20000f).toDouble()
+        val f1 = lastHz.coerceIn(f0.toFloat() + 1f, 20000f).toDouble()
+        val log0 = ln(f0)
+        val log1 = ln(f1)
+        return FloatArray(n) { i ->
+            val t = i.toDouble() / (n - 1).toDouble()
+            kotlin.math.exp(log0 + (log1 - log0) * t).toFloat()
+        }
+    }
 
     /** Returns true when [count] is one of [SUPPORTED_BAND_COUNTS]. */
     fun isSupported(count: Int): Boolean = SUPPORTED_BAND_COUNTS.contains(count)
@@ -54,20 +95,31 @@ object GraphicEqLayout {
     /** Center frequencies in Hz for the [count]-band layout, lowest first. */
     fun frequenciesFor(count: Int): FloatArray = when (sanitize(count)) {
         BANDS_5 -> FREQUENCIES_5.copyOf()
+        BANDS_12 -> FREQUENCIES_12.copyOf()
         BANDS_15 -> FREQUENCIES_15.copyOf()
+        BANDS_16 -> FREQUENCIES_16.copyOf()
+        BANDS_20 -> FREQUENCIES_20.copyOf()
+        BANDS_24 -> FREQUENCIES_24.copyOf()
         BANDS_31 -> FREQUENCIES_31.copyOf()
+        BANDS_32 -> FREQUENCIES_32.copyOf()
         else -> FREQUENCIES_10.copyOf()
     }
 
     /**
      * Q of every peaking filter in the [count]-band layout. Each value matches the
      * bandwidth between neighboring bands: about 1.41 for octave spacing, 2.15 for
-     * 2/3-octave and 4.32 for 1/3-octave spacing. The 5-band layout is two octaves apart.
+     * 2/3-octave, 2.87 for 1/2-octave and 4.32 for 1/3-octave spacing. The 5-band
+     * layout is two octaves apart.
      */
     fun qFor(count: Int): Float = when (sanitize(count)) {
         BANDS_5 -> 0.9f
+        BANDS_12 -> 1.72f
         BANDS_15 -> 2.15f
+        BANDS_16 -> 2.30f
+        BANDS_20 -> 2.87f
+        BANDS_24 -> 3.45f
         BANDS_31 -> 4.32f
+        BANDS_32 -> 4.46f
         else -> 1.41f
     }
 

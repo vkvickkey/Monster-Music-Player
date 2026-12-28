@@ -125,6 +125,7 @@ object PlaybackPreferences {
 
     const val DEFAULT_DVC_VOLUME = 70
     const val MAX_DVC_BOOST_DB = 6f
+    const val DEFAULT_FADE_DURATION_MS = 250
     const val MAX_FADE_DURATION_MS = 2000
     const val MIN_DUCK_LEVEL = 20
     const val MAX_DUCK_LEVEL = 50
@@ -204,7 +205,7 @@ object PlaybackPreferences {
     }
 
     fun getFadeInDuration(): Int {
-        return SharedPreferences.getSharedPreferences().getInt(FADE_IN_DURATION, 0).coerceIn(0, MAX_FADE_DURATION_MS)
+        return SharedPreferences.getSharedPreferences().getInt(FADE_IN_DURATION, DEFAULT_FADE_DURATION_MS).coerceIn(0, MAX_FADE_DURATION_MS)
     }
 
     fun setFadeOutDuration(ms: Int) {
@@ -212,7 +213,7 @@ object PlaybackPreferences {
     }
 
     fun getFadeOutDuration(): Int {
-        return SharedPreferences.getSharedPreferences().getInt(FADE_OUT_DURATION, 0).coerceIn(0, MAX_FADE_DURATION_MS)
+        return SharedPreferences.getSharedPreferences().getInt(FADE_OUT_DURATION, DEFAULT_FADE_DURATION_MS).coerceIn(0, MAX_FADE_DURATION_MS)
     }
 
     fun setSeekFadeDuration(ms: Int) {
@@ -220,7 +221,7 @@ object PlaybackPreferences {
     }
 
     fun getSeekFadeDuration(): Int {
-        return SharedPreferences.getSharedPreferences().getInt(SEEK_FADE_DURATION, 0).coerceIn(0, MAX_FADE_DURATION_MS)
+        return SharedPreferences.getSharedPreferences().getInt(SEEK_FADE_DURATION, DEFAULT_FADE_DURATION_MS).coerceIn(0, MAX_FADE_DURATION_MS)
     }
 
     fun setFadeCurve(curve: Int) {

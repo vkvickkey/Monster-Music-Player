@@ -268,4 +268,16 @@ class AudioInfoLabelsTest {
         assertTrue(host, host.contains("host-paced") && host.contains("not read back"))
         assertTrue(L.usbClock(false, 0.0, 44_100, 48_000).contains("44100 Hz"))
     }
+
+    @Test
+    fun channelLayoutFormatsMultichannelLabels() {
+        assertEquals("—", L.channelLayout(0))
+        assertEquals("Mono", L.channelLayout(1))
+        assertEquals("Stereo", L.channelLayout(2))
+        assertEquals("2.1 (FL/FR/LFE)", L.channelLayout(3, 0x1 or 0x2 or 0x8))
+        assertEquals("Quad (4.0)", L.channelLayout(4))
+        assertEquals("5.1 (FL/FR/FC/LFE/BL/BR)", L.channelLayout(6))
+        assertEquals("7.1 (FL/FR/FC/LFE/BL/BR/SL/SR)", L.channelLayout(8))
+        assertEquals("10 Channels", L.channelLayout(10))
+    }
 }

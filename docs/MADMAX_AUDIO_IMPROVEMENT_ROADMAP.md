@@ -15,9 +15,11 @@
 - **Next:** Run physical-device smoke tests (speaker, wired, BT, USB DAC) and log any glitches, pops, stalls, or underruns into `MADMAX_AUDIO_BUG_REGISTER.md`.
 
 ## Phase 2 — Decoder & Output Engine (P0/P1)
-- Unlock selectable output drivers (`OpenSL ES`, `AAudio`, `Oboe`, `AudioTrack`) while preserving `OpenSL ES` as safe default.
-- Validate HDMI / HDMI ARC routing (priority added in `PipelineInfo.kt`).
-- Investigate standalone raw `.dts` / `.thd` / `.truehd` extractor support if needed by users.
+- **Already Completed (2026-12-28):**
+  - Unlocked selectable output drivers (`OpenSL ES`, `AAudio`, `Oboe`, `AudioTrack`) gated by `OutputBackendSupport` while preserving `OpenSL ES` as safe default (BUG-15).
+  - Fixed fallback sink type derivation, hardcoded Audio Info labels, and stale route flags on backend switch (BUG-18/19/20).
+  - Excluded unsupported standalone raw `.dts` / `.thd` / `.truehd` files from `AudioScanner` while keeping containerized streams indexed (BUG-17).
+- **Next:** Validate backend switching and HDMI / HDMI ARC routing on real hardware; rebuild static FFmpeg with `dts`/`dca`/`truehd` if standalone raw support is required.
 
 ## Phase 3 — Hi-Res & Bit-Perfect Audio (P1)
 - **Already Completed:** `BitPerfectRules.channelRefusal()` + `OutputPolicy` / `SharedAudioMixer` guard preventing silent stereo downmixing while claiming bit-perfect.
@@ -28,8 +30,8 @@
 - **Next:** Per-track EQ preset binding, optional 20-band graphic EQ layout, optional studio FX (stereo/ping-pong delay, chorus, phaser) and FIR room correction only if CPU/battery budgets pass Phase 7.
 
 ## Phase 5 — USB DAC & Output Profiles (P1)
-- Replace 200 ms USB latency estimate with real ring-buffer + URB latency telemetry.
-- Validate USB DAC quirk matrix (warm-up, full-speed cap, idle release, HW/SW/Fixed volume modes) across multiple dongles/desktop DACs.
+- **Already Completed (2026-12-28):** Replaced hardcoded 200 ms / 50 ms USB latency estimates with measured `UsbIsoStream::getBufferedLatencyUs()` ring-buffer + in-flight URB telemetry (BUG-16).
+- **Next:** Validate USB DAC latency telemetry and quirk matrix (warm-up, full-speed cap, idle release, HW/SW/Fixed volume modes) across multiple dongles/desktop DACs.
 
 ## Phase 6 — Audio Info & Analysis (P2)
 - Add descriptive channel layout labels (`5.1`, `7.1`), 31-band analysis bar chart, and quietest-block noise-floor metric.
