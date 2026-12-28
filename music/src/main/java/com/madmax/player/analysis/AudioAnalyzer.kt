@@ -1,14 +1,22 @@
 package com.madmax.player.analysis
 
+import android.content.ContentResolver
 import android.content.Context
 import android.media.AudioFormat
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
+import android.os.ParcelFileDescriptor
+import com.madmax.player.core.ffmpeg.FfmpegFormats
+import com.madmax.player.core.ffmpeg.FfmpegSupport
+import com.madmax.player.engine.dsd.DsdPcmDecimator
+import com.madmax.player.engine.ffmpeg.FfmpegDemuxer
+import com.madmax.player.preferences.AudioPreferences
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -69,9 +77,22 @@ object AudioAnalyzer {
             "audio/x-flac",
             "audio/wav",
             "audio/x-wav",
+            "audio/wave",
+            "audio/x-pcm",
+            "audio/aiff",
+            "audio/x-aiff",
+            "audio/aifc",
             "audio/ape",
             "audio/x-ape",
-            "audio/wavpack"
+            "audio/wavpack",
+            "audio/x-wavpack",
+            "audio/x-tak",
+            "audio/x-tta",
+            "audio/x-dsf",
+            "audio/x-dff",
+            "audio/true-hd",
+            "audio/truehd",
+            "audio/x-wmalossless"
     )
 
     enum class Reason {
@@ -93,6 +114,23 @@ object AudioAnalyzer {
      * @throws AnalysisException if the file has no audio track or can't be decoded.
      */
     suspend fun analyze(context: Context, uri: Uri, onProgress: (Float) -> Unit): AudioAnalysisResult {
+        try {
+            return analyzeWithMediaCodec(context, uri, onProgress)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: AnalysisException) {
+            if (!FfmpegSupport.isAvailable) throw e
+            return try {
+                analyzeWithFfmpeg(context, uri, onProgress)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                throw e
+            }
+        }
+    }
+
+    private suspend fun analyzeWithMediaCodec(context: Context, uri: Uri, onProgress: (Float) -> Unit): AudioAnalysisResult {
         val extractor = MediaExtractor()
         var codec: MediaCodec? = null
 
@@ -161,6 +199,89 @@ object AudioAnalyzer {
             }
             codec?.release()
             extractor.release()
+        }
+    }
+
+    /**
+     * Fallback analyzer powered by MadMax's native FFmpeg demuxer/decoder for formats
+     * Android's MediaExtractor/MediaCodec cannot handle (APE, WMA, TAK, WavPack, Musepack,
+     * TTA, DSF, DSDIFF).
+     */
+    private suspend fun analyzeWithFfmpeg(context: Context, uri: Uri, onProgress: (Float) -> Unit): AudioAnalysisResult {
+        val pfd = when (uri.scheme) {
+            ContentResolver.SCHEME_CONTENT -> context.contentResolver.openFileDescriptor(uri, "r")
+            ContentResolver.SCHEME_FILE, null -> uri.path?.let {
+                ParcelFileDescriptor.open(File(it), ParcelFileDescriptor.MODE_READ_ONLY)
+            }
+            else -> null
+        } ?: throw AnalysisException(Reason.DECODE_ERROR)
+
+        val demuxer = pfd.use { FfmpegDemuxer.open(it.fd) }
+        demuxer.use { d ->
+            val containerName = d.formatAndCodec.substringBefore('/')
+            val codecName = d.formatAndCodec.substringAfter('/')
+            val encoding = when (d.kind) {
+                FfmpegDemuxer.KIND_S16 -> AudioFormat.ENCODING_PCM_16BIT
+                FfmpegDemuxer.KIND_S24 -> AudioFormat.ENCODING_PCM_24BIT_PACKED
+                FfmpegDemuxer.KIND_S32 -> AudioFormat.ENCODING_PCM_32BIT
+                else -> AudioFormat.ENCODING_PCM_FLOAT
+            }
+            val isDsd = codecName.startsWith("dsd_")
+            val factor = if (isDsd && encoding == AudioFormat.ENCODING_PCM_FLOAT) {
+                DsdPcmDecimator.factorFor(d.sampleRate, AudioPreferences.getDsdPcmRate())
+            } else {
+                1
+            }
+            val decimator = if (factor > 1) DsdPcmDecimator(d.channelCount, factor) else null
+            val effectiveSampleRate = d.sampleRate / factor
+            val mime = when {
+                codecName == "wmalossless" -> "audio/x-wmalossless"
+                else -> FfmpegFormats.mimeTypeForDemuxer(containerName) ?: "audio/$codecName"
+            }
+
+            val accumulator = Accumulator(
+                    sampleRate = effectiveSampleRate,
+                    channels = d.channelCount,
+                    encoding = encoding,
+                    expectedDurationUs = d.durationUs.coerceAtLeast(0L)
+            )
+            val buffer = ByteArray(64 * 1024)
+            var scratch = FloatArray(0)
+            var decOut = FloatArray(0)
+            var lastPercent = -1
+
+            while (true) {
+                currentCoroutineContext().ensureActive()
+                val n = d.read(buffer)
+                when {
+                    n > 0 -> {
+                        val bb = ByteBuffer.wrap(buffer, 0, n).order(ByteOrder.LITTLE_ENDIAN)
+                        val maxSamples = n / bytesPerSample(encoding)
+                        if (scratch.size < maxSamples) scratch = FloatArray(maxSamples)
+                        val count = toFloats(bb, encoding, scratch)
+                        if (decimator != null) {
+                            val frames = count / d.channelCount
+                            val maxOut = decimator.maxOutputFrames(frames) * d.channelCount
+                            if (decOut.size < maxOut) decOut = FloatArray(maxOut)
+                            val outFrames = decimator.process(scratch, frames, decOut)
+                            if (outFrames > 0) accumulator.process(decOut, outFrames * d.channelCount)
+                        } else if (count > 0) {
+                            accumulator.process(scratch, count)
+                        }
+                        if (d.durationUs > 0) {
+                            val percent = (d.lastPtsUs * 100 / d.durationUs).toInt().coerceIn(0, 100)
+                            if (percent != lastPercent) {
+                                lastPercent = percent
+                                onProgress(percent / 100f)
+                            }
+                        }
+                    }
+                    n == 0 -> continue
+                    n == FfmpegDemuxer.RESULT_END -> break
+                    else -> throw AnalysisException(Reason.DECODE_ERROR)
+                }
+            }
+            return accumulator.finish(mime)
         }
     }
 

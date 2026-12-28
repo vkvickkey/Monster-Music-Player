@@ -129,6 +129,9 @@ class OutputPolicy(
     @Volatile
     private var lastPreferBaseRate: Boolean = false
 
+    @Volatile
+    private var lastForceStereoDownmix: Boolean = false
+
     /**
      * True when the bit-perfect preference, output sample-rate policy, or USB DAC state changed
      * since the last [onHardwareConfigure], so the mixer reconfigures the hardware even if the
@@ -136,6 +139,7 @@ class OutputPolicy(
      */
     fun needsReconfigure(): Boolean =
         AudioPreferences.isBitPerfectEnabled() != lastWanted ||
+                AudioPreferences.isStereoDownmixForced() != lastForceStereoDownmix ||
                 ratePolicyChanged() ||
                 UsbDacManager.isActive != lastUsb ||
                 UsbDacDriver.rejectionCount != lastRejections ||
@@ -170,6 +174,7 @@ class OutputPolicy(
         val wanted = AudioPreferences.isBitPerfectEnabled()
         if (wanted != lastWanted) return true
         if (!wanted) return false
+        if (AudioPreferences.isStereoDownmixForced() != lastForceStereoDownmix) return true
         return volumeRefusal() != lastVolumeRefusal
     }
 
@@ -188,8 +193,9 @@ class OutputPolicy(
      * @param sourceBits Bits per sample of the track about to play (16, 24, 32; 0 = unknown).
      * @return true when bit-perfect playback is active for this stream.
      */
-    fun onHardwareConfigure(rate: Int, channels: Int, floatOutput: Boolean, sourceBits: Int = 0): Boolean {
+    fun onHardwareConfigure(rate: Int, channels: Int, floatOutput: Boolean, sourceBits: Int = 0, sourceChannels: Int = channels): Boolean {
         lastWanted = AudioPreferences.isBitPerfectEnabled()
+        lastForceStereoDownmix = AudioPreferences.isStereoDownmixForced()
         lastOutputSampleRate = AudioPreferences.getOutputSampleRate()
         lastAllowedSampleRates = AudioPreferences.getAllowedSampleRates()
         lastPreferBaseRate = AudioPreferences.isPreferBaseRateEnabled()
@@ -197,6 +203,11 @@ class OutputPolicy(
         lastRejections = UsbDacDriver.rejectionCount
         val volumeRefusal = if (lastWanted) volumeRefusal() else null
         lastVolumeRefusal = volumeRefusal
+        val channelRefusal = if (lastWanted) {
+            BitPerfectRules.channelRefusal(lastForceStereoDownmix, sourceChannels)
+        } else {
+            null
+        }
         val trackRefusal = if (lastWanted && !UsbDacManager.isActive) {
             BitPerfectRules.trackRefusal(floatOutput, sourceBits)
         } else {
@@ -208,9 +219,9 @@ class OutputPolicy(
                 bitPerfectStatus = ""
                 false
             }
-            volumeRefusal != null || trackRefusal != null -> {
+            volumeRefusal != null || channelRefusal != null || trackRefusal != null -> {
                 bitPerfect.release()
-                bitPerfectStatus = "Not active — ${volumeRefusal ?: trackRefusal}"
+                bitPerfectStatus = "Not active — ${volumeRefusal ?: channelRefusal ?: trackRefusal}"
                 Log.i(TAG, bitPerfectStatus)
                 false
             }

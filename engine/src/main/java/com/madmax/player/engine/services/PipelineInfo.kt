@@ -41,6 +41,11 @@ internal fun mimeTypeToFormatString(mimeType: String?): String = when {
     mimeType.contains("x-tta") -> "TTA"
     mimeType.contains("x-tak") -> "TAK"
     mimeType.contains("x-dff") -> "DSD"
+    mimeType.contains("true-hd") || mimeType.contains("truehd") -> "TrueHD"
+    mimeType.contains("eac3") || mimeType.contains("e-ac-3") -> "E-AC-3"
+    mimeType.contains("ac3") || mimeType.contains("ac-3") -> "AC-3"
+    mimeType.contains("dts") -> "DTS"
+    mimeType.contains("matroska") -> "MKA"
     mimeType.contains("flac", ignoreCase = true) -> "FLAC"
     mimeType.contains("mp4a") || mimeType.contains("aac") -> "AAC"
     mimeType.contains("mpeg") || mimeType.contains("mp3") -> "MP3"
@@ -220,6 +225,8 @@ internal fun outputDevicePriority(type: Int): Int = when (type) {
     AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> 75
     AudioDeviceInfo.TYPE_WIRED_HEADSET -> 60
     AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> 55
+    AudioDeviceInfo.TYPE_HDMI,
+    AudioDeviceInfo.TYPE_HDMI_ARC -> 50
     AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> 20
     AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> 10
     else -> 0

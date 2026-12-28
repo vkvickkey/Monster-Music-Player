@@ -134,7 +134,7 @@
 
     <!-- OpenSL ES output -->
     <string name="opensl_es" translatable="false">OpenSL ES Output</string>
-    <string name="opensl_es_desc">MadMax\'s single Android audio output path.</string>
+    <string name="opensl_es_desc">Oboe forced onto its OpenSL ES backend. The default, safest choice for compatibility.</string>
 
     <!-- Mixes -->
     <string name="mix_size">Mix size</string>

@@ -20,4 +20,14 @@ object DecoderPolicy {
         FFMPEG -> EXTENSION_PREFER
         else -> EXTENSION_ON
     }
+
+    /**
+     * Alternate decoder to try once when the primary decoder fails:
+     * - FFmpeg → Android platform decoder (`ANDROID`)
+     * - Android / Automatic → FFmpeg (`FFMPEG`)
+     */
+    fun fallbackDecoder(currentDecoder: Int): Int = when (currentDecoder) {
+        FFMPEG -> ANDROID
+        else -> FFMPEG
+    }
 }

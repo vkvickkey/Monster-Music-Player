@@ -55,6 +55,7 @@ object EffectsManager {
         pushClarity()
         pushLoudness()
         pushLeveler()
+        pushMusicalBalance()
     }
 
     private fun applyKey(key: String?) {
@@ -76,6 +77,11 @@ object EffectsManager {
             EffectsPreferences.LEVELER_ENABLED,
             EffectsPreferences.LEVELER_AMOUNT,
             EffectsPreferences.LEVELER_TARGET -> pushLeveler()
+
+            EffectsPreferences.MB_BEAT_DB,
+            EffectsPreferences.MB_BASS_DB,
+            EffectsPreferences.MB_HARMONY_DB,
+            EffectsPreferences.MB_MELODY_DB -> pushMusicalBalance()
 
             // A cleared file reloads everything.
             null -> pushAll()
@@ -117,6 +123,15 @@ object EffectsManager {
                 EffectsPreferences.isLevelerEnabled(),
                 EffectsPreferences.getLevelerAmount() / 100f,
                 EffectsPreferences.getLevelerTarget().toFloat()
+        )
+    }
+
+    private fun pushMusicalBalance() {
+        processor?.setMusicalBalance(
+                EffectsPreferences.getMusicalBeatDb().toFloat(),
+                EffectsPreferences.getMusicalBassDb().toFloat(),
+                EffectsPreferences.getMusicalHarmonyDb().toFloat(),
+                EffectsPreferences.getMusicalMelodyDb().toFloat()
         )
     }
 }

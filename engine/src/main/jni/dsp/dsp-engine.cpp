@@ -1292,8 +1292,8 @@ static void applyDither(float *__restrict buf, int numFrames, int ch, DspContext
  * ========================================================================================== */
 
 /** Bass Enhance: harmonic level at full strength, low-shelf boost at full strength, cutoff range. */
-static constexpr float kBassEnhHarmGain = 1.2f;
-static constexpr float kBassEnhShelfMaxDb = 4.0f;
+static constexpr float kBassEnhHarmGain = 0.25f;
+static constexpr float kBassEnhShelfMaxDb = 6.0f;
 static constexpr float kBassEnhMinHz = 60.f;
 static constexpr float kBassEnhMaxHz = 150.f;
 static constexpr double kBassEnhEnvReleaseSec = 0.1;
@@ -1303,17 +1303,17 @@ static constexpr double kBassEnhEnvReleaseSec = 0.1;
  * below the reference. Values follow the spread of the ISO 226 equal-loudness contours
  * between roughly 40 and 90 phon (bass needs much more help than treble at low levels).
  */
-static constexpr float kLoudLowHz = 120.f;
-static constexpr float kLoudHighHz = 9000.f;
-static constexpr float kLoudLowDbPerPhon = 0.22f;
+static constexpr float kLoudLowHz = 85.f;
+static constexpr float kLoudHighHz = 10000.f;
+static constexpr float kLoudLowDbPerPhon = 0.18f;
 static constexpr float kLoudHighDbPerPhon = 0.07f;
 
 /** Clarity: band split, exciter drive and mix, dynamic presence limits. */
 static constexpr float kClarityHpHz = 4000.f;
 static constexpr float kClarityHarmHpHz = 5000.f;
 static constexpr float kClarityDrive = 8.f;
-static constexpr float kClarityExciterGain = 0.8f;
-static constexpr float kClarityPresenceMax = 0.7f;
+static constexpr float kClarityExciterGain = 0.35f;
+static constexpr float kClarityPresenceMax = 0.45f;
 static constexpr float kClarityBrightRatio = 0.35f;
 static constexpr double kClarityEnvSec = 0.03;
 
@@ -1433,6 +1433,41 @@ static void updateLeveler(DspContext *ctx) {
             1.0 - exp(-static_cast<double>(kLevelerBlock) / (kLevelerReleaseSec * sr)));
 }
 
+/** Musical Balance crossover/focus constants. */
+static constexpr float kMbBassShelfHz = 135.f;
+static constexpr float kMbKickBpHz = 75.f;
+static constexpr float kMbSnapHpHz = 2800.f;
+static constexpr float kMbHarmonySideHz = 900.f;
+static constexpr float kMbHarmonyMidHz = 320.f;
+static constexpr float kMbMelodyMidHz = 1850.f;
+static constexpr double kMbFastEnvSec = 0.002;
+static constexpr double kMbSlowEnvSec = 0.045;
+
+/** Recomputes 4-band Musical Balance filter targets and transient speeds. */
+static void updateMusicalBalance(DspContext *ctx) {
+    const int sr = effectRate(ctx);
+    const double srD = static_cast<double>(sr);
+    const float maxHz = 0.45f * static_cast<float>(sr);
+
+    ctx->mbFastCoeff = 1.0 - exp(-1.0 / (kMbFastEnvSec * srD));
+    ctx->mbSlowCoeff = 1.0 - exp(-1.0 / (kMbSlowEnvSec * srD));
+
+    const float bassDb = ctx->mbEnabled ? ctx->mbBassDb : 0.f;
+    const float harmonyDb = ctx->mbEnabled ? ctx->mbHarmonyDb : 0.f;
+    const float melodyDb = ctx->mbEnabled ? ctx->mbMelodyDb : 0.f;
+    const float beatDb = ctx->mbEnabled ? ctx->mbBeatDb : 0.f;
+
+    ctx->mbBassTarget = computeLowShelf(fminf(kMbBassShelfHz, maxHz), bassDb, sr, 0.70710678f);
+    ctx->mbKickBpCoeffs = computePeakingEqWithQ(fminf(kMbKickBpHz, maxHz), 0.f, 1.0f, sr, kPeqTypeBandPass);
+    ctx->mbSnapHpCoeffs = computePeakingEqWithQ(fminf(kMbSnapHpHz, maxHz), 0.f, 0.70710678f, sr, kPeqTypeHighPass);
+    ctx->mbHarmonySideTarget = computePeakingEqWithQ(fminf(kMbHarmonySideHz, maxHz), harmonyDb, 0.55f, sr, kPeqTypePeaking);
+    ctx->mbHarmonyMidTarget = computePeakingEqWithQ(fminf(kMbHarmonyMidHz, maxHz), 0.35f * harmonyDb, 0.70f, sr, kPeqTypePeaking);
+    ctx->mbMelodyMidTarget = computePeakingEqWithQ(fminf(kMbMelodyMidHz, maxHz), melodyDb, 0.65f, sr, kPeqTypePeaking);
+    ctx->mbBeatAmount = (fabsf(beatDb) >= kDspFlatThresholdDb)
+                        ? (powf(10.f, beatDb / 20.f) - 1.f)
+                        : 0.f;
+}
+
 /** Recomputes every effect's sample-rate dependent values. */
 static void updateAllEffects(DspContext *ctx) {
     updateBassEnhance(ctx);
@@ -1440,6 +1475,7 @@ static void updateAllEffects(DspContext *ctx) {
     updateClarity(ctx);
     updateSpatial(ctx);
     updateLeveler(ctx);
+    updateMusicalBalance(ctx);
 }
 
 /**
@@ -1487,6 +1523,22 @@ static void resetEffectsState(DspContext *ctx) {
     ctx->levelerMs = 0.0;
     ctx->levelerGainDb = 0.f;
     ctx->levelerGainLin = 1.f;
+
+    ctx->mbBassCoeffs = ctx->mbBassTarget;
+    ctx->mbHarmonySideCoeffs = ctx->mbHarmonySideTarget;
+    ctx->mbHarmonyMidCoeffs = ctx->mbHarmonyMidTarget;
+    ctx->mbMelodyMidCoeffs = ctx->mbMelodyMidTarget;
+    for (int c = 0; c < kDspMaxChannels; ++c) {
+        ctx->mbBassState[c] = BiquadState{};
+    }
+    ctx->mbKickBpState = BiquadState{};
+    ctx->mbSnapHpState = BiquadState{};
+    ctx->mbHarmonySideState = BiquadState{};
+    ctx->mbHarmonyMidState = BiquadState{};
+    ctx->mbMelodyMidState = BiquadState{};
+    ctx->mbKickFastEnv = ctx->mbKickSlowEnv = 0.0;
+    ctx->mbSnapFastEnv = ctx->mbSnapSlowEnv = 0.0;
+    ctx->mbBeatAmountCur = ctx->mbBeatAmount;
 }
 
 /**
@@ -1520,12 +1572,17 @@ static void applyBassEnhance(float *__restrict buf, int numFrames, int ch, DspCo
             const double a = fabs(static_cast<double>(lp));
             env = (a > env) ? a : env * rel;
 
-            double n = (env > 1e-9) ? static_cast<double>(lp) / env : 0.0;
-            n = (n > 1.0) ? 1.0 : ((n < -1.0) ? -1.0 : n);
-            const double n2 = n * n;
-            const double t2 = 2.0 * n2 - 1.0;          // Chebyshev T2: 2nd harmonic
-            const double t3 = (4.0 * n2 - 3.0) * n;    // Chebyshev T3: 3rd harmonic
-            const float gen = static_cast<float>(env * (0.6 * t2 + 0.4 * t3));
+            float gen = 0.f;
+            if (env > 1e-5) {
+                double n = static_cast<double>(lp) / env;
+                n = (n > 1.0) ? 1.0 : ((n < -1.0) ? -1.0 : n);
+                const double n2 = n * n;
+                const double t2 = 2.0 * n2 - 1.0;          // Chebyshev T2: 2nd harmonic
+                const double t3 = (4.0 * n2 - 3.0) * n;    // Chebyshev T3: 3rd harmonic
+                // Soft gate ramp across [1e-5, 1e-4] avoids a step/click when bass decays into silence.
+                const double gate = fmin(1.0, (env - 1e-5) / 9e-5);
+                gen = static_cast<float>(gate * env * (0.65 * t2 + 0.35 * t3));
+            }
 
             float h = applyBiquadScalar(gen, hpC, hpS);
             h = applyBiquadScalar(h, bpC, bpS);
@@ -1816,6 +1873,98 @@ static void applyLeveler(float *__restrict buf, int numFrames, int ch, DspContex
     ctx->levelerGainLin = gLin;
 }
 
+/**
+ * 4-band Musical Balance stage:
+ *  - Bass: mono-coherent RBJ low-shelf at 135 Hz.
+ *  - Beat / percussion: dual-band transient shaper (kick 75 Hz + snare/hat > 2.8 kHz).
+ *  - Harmonic filler: stereo side-channel body (900 Hz) + gentle mid warmth (320 Hz).
+ *  - Melody / lead: mid-channel presence focus (1850 Hz).
+ * Exact zero-cost bypass when all four bands are 0 dB.
+ */
+static void applyMusicalBalance(float *__restrict buf, int numFrames, int ch, DspContext *ctx) {
+    if (numFrames <= 0) return;
+
+    // 1. Bass low-shelf (135 Hz)
+    if (!isNearIdentity(ctx->mbBassCoeffs)) {
+        if (ch == 2) {
+            applyBiquadStereo(buf, numFrames, ctx->mbBassCoeffs,
+                              ctx->mbBassState[0], ctx->mbBassState[1]);
+        } else {
+            applyBiquadMono(buf, numFrames, ctx->mbBassCoeffs, ctx->mbBassState[0]);
+        }
+    }
+
+    // 2. Beat / percussion transient shaper (kick + snare/hi-hat onset emphasis)
+    const float beatTarget = ctx->mbBeatAmount;
+    float beatAmt = ctx->mbBeatAmountCur;
+    if (fabsf(beatTarget) > kEffectEpsilon || fabsf(beatAmt) > kEffectEpsilon) {
+        const float step = (beatTarget - beatAmt) / static_cast<float>(numFrames);
+        const double kFast = ctx->mbFastCoeff;
+        const double kSlow = ctx->mbSlowCoeff;
+        double kf = ctx->mbKickFastEnv, ks = ctx->mbKickSlowEnv;
+        double sf = ctx->mbSnapFastEnv, ss = ctx->mbSnapSlowEnv;
+        const BiquadCoeffs &kickC = ctx->mbKickBpCoeffs;
+        const BiquadCoeffs &snapC = ctx->mbSnapHpCoeffs;
+
+        for (int i = 0; i < numFrames; ++i) {
+            beatAmt += step;
+            const float x = (ch == 2) ? 0.5f * (buf[2 * i] + buf[2 * i + 1]) : buf[i];
+            const float kick = fabsf(applyBiquadScalar(x, kickC, ctx->mbKickBpState));
+            const float snap = fabsf(applyBiquadScalar(x, snapC, ctx->mbSnapHpState));
+
+            kf += kFast * (static_cast<double>(kick) - kf);
+            ks += kSlow * (static_cast<double>(kick) - ks);
+            sf += kFast * (static_cast<double>(snap) - sf);
+            ss += kSlow * (static_cast<double>(snap) - ss);
+
+            const double tKick = (kf > ks && kf > 1e-4) ? ((kf - ks) / (kf + 1e-4)) : 0.0;
+            const double tSnap = (sf > ss && sf > 1e-4) ? ((sf - ss) / (sf + 1e-4)) : 0.0;
+            const double t = fmin(1.0, 2.2 * fmax(tKick, tSnap));
+            float gain = 1.0f + beatAmt * static_cast<float>(t);
+            gain = fmaxf(0.25f, fminf(2.2f, gain));
+
+            if (ch == 2) {
+                buf[2 * i] *= gain;
+                buf[2 * i + 1] *= gain;
+            } else {
+                buf[i] *= gain;
+            }
+        }
+        ctx->mbKickFastEnv = (kf < 1e-20) ? 0.0 : kf;
+        ctx->mbKickSlowEnv = (ks < 1e-20) ? 0.0 : ks;
+        ctx->mbSnapFastEnv = (sf < 1e-20) ? 0.0 : sf;
+        ctx->mbSnapSlowEnv = (ss < 1e-20) ? 0.0 : ss;
+    }
+    ctx->mbBeatAmountCur = beatTarget;
+
+    // 3. Harmonic filler (Side 900 Hz + gentle Mid warmth 320 Hz) & Melody / lead (Mid 1850 Hz)
+    const bool hSide = !isNearIdentity(ctx->mbHarmonySideCoeffs);
+    const bool hMid = !isNearIdentity(ctx->mbHarmonyMidCoeffs);
+    const bool mMid = !isNearIdentity(ctx->mbMelodyMidCoeffs);
+    if (hSide || hMid || mMid) {
+        if (ch == 2) {
+            for (int i = 0; i < numFrames; ++i) {
+                const float l = buf[2 * i];
+                const float r = buf[2 * i + 1];
+                float m = 0.5f * (l + r);
+                float s = 0.5f * (l - r);
+                if (hMid) m = applyBiquadScalar(m, ctx->mbHarmonyMidCoeffs, ctx->mbHarmonyMidState);
+                if (mMid) m = applyBiquadScalar(m, ctx->mbMelodyMidCoeffs, ctx->mbMelodyMidState);
+                if (hSide) s = applyBiquadScalar(s, ctx->mbHarmonySideCoeffs, ctx->mbHarmonySideState);
+                buf[2 * i] = m + s;
+                buf[2 * i + 1] = m - s;
+            }
+        } else {
+            for (int i = 0; i < numFrames; ++i) {
+                float m = buf[i];
+                if (hMid) m = applyBiquadScalar(m, ctx->mbHarmonyMidCoeffs, ctx->mbHarmonyMidState);
+                if (mMid) m = applyBiquadScalar(m, ctx->mbMelodyMidCoeffs, ctx->mbMelodyMidState);
+                buf[i] = m;
+            }
+        }
+    }
+}
+
 /** Starts publishing EQ / tone settings: other writers wait, the audio thread skips the set. */
 static void eqWriteBegin(DspContext *ctx) {
     pthread_mutex_lock(&ctx->eqWriteLock);
@@ -2032,7 +2181,7 @@ Java_com_madmax_player_engine_processors_DspProcessor_nativeDspCreate(
 
     ctx->bassEnhEnabled = false;
     ctx->bassEnhAmount = 0.5f;
-    ctx->bassEnhCutoffHz = 100.f;
+    ctx->bassEnhCutoffHz = 85.f;
     ctx->loudnessEnabled = false;
     ctx->loudnessLevel = 60.f;
     ctx->clarityEnabled = false;
@@ -2044,6 +2193,16 @@ Java_com_madmax_player_engine_processors_DspProcessor_nativeDspCreate(
     ctx->levelerAmount = 0.5f;
     ctx->levelerTargetDb = -18.f;
     ctx->levelerInputGain = 1.f;
+
+    ctx->mbBassCoeffs = ctx->mbBassTarget = identityBiquad();
+    ctx->mbKickBpCoeffs = identityBiquad();
+    ctx->mbSnapHpCoeffs = identityBiquad();
+    ctx->mbHarmonySideCoeffs = ctx->mbHarmonySideTarget = identityBiquad();
+    ctx->mbHarmonyMidCoeffs = ctx->mbHarmonyMidTarget = identityBiquad();
+    ctx->mbMelodyMidCoeffs = ctx->mbMelodyMidTarget = identityBiquad();
+    ctx->mbEnabled = false;
+    ctx->mbBeatDb = ctx->mbBassDb = ctx->mbHarmonyDb = ctx->mbMelodyDb = 0.f;
+    ctx->mbBeatAmount = ctx->mbBeatAmountCur = 0.f;
 
     ctx->spatialBufL = static_cast<float *>(calloc(kSpatialBufSize, sizeof(float)));
     ctx->spatialBufR = static_cast<float *>(calloc(kSpatialBufSize, sizeof(float)));
@@ -2545,6 +2704,7 @@ static void takeEffectChanges(DspContext *ctx) {
     if (dirty & kEffectDirtyBass) updateBassEnhance(ctx);
     if (dirty & kEffectDirtyLoudness) updateLoudness(ctx);
     if (dirty & kEffectDirtySpatial) updateSpatial(ctx);
+    if (dirty & kEffectDirtyMusicalBalance) updateMusicalBalance(ctx);
 }
 
 /** Everything before the limiter: EQ, tone, stereo stages, effects, reverb, crossfeed, mono. */
@@ -2620,6 +2780,10 @@ static void processMain(DspContext *ctx, float *buf, int totalSamples) {
     smoothBiquad(ctx->bassEnhShelfCoeffs, ctx->bassEnhShelfTarget);
     smoothBiquad(ctx->loudLowCoeffs, ctx->loudLowTarget);
     smoothBiquad(ctx->loudHighCoeffs, ctx->loudHighTarget);
+    smoothBiquad(ctx->mbBassCoeffs, ctx->mbBassTarget);
+    smoothBiquad(ctx->mbHarmonySideCoeffs, ctx->mbHarmonySideTarget);
+    smoothBiquad(ctx->mbHarmonyMidCoeffs, ctx->mbHarmonyMidTarget);
+    smoothBiquad(ctx->mbMelodyMidCoeffs, ctx->mbMelodyMidTarget);
 
     /**
      * Stage 1: 10-Band peaking EQ.
@@ -2773,6 +2937,14 @@ static void processMain(DspContext *ctx, float *buf, int totalSamples) {
         } else {
             ctx->spatialRunning = false;
             ctx->spatialAmountCur = 0.f;
+        }
+
+        if (ctx->mbEnabled || fabsf(ctx->mbBeatAmountCur) > kEffectEpsilon
+            || !isNearIdentity(ctx->mbBassCoeffs)
+            || !isNearIdentity(ctx->mbHarmonySideCoeffs)
+            || !isNearIdentity(ctx->mbHarmonyMidCoeffs)
+            || !isNearIdentity(ctx->mbMelodyMidCoeffs)) {
+            applyMusicalBalance(buf, numFrames, ch, ctx);
         }
 
         if (ctx->levelerEnabled || fabsf(ctx->levelerGainDb) > 0.01f) {
@@ -3362,6 +3534,31 @@ Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetLevelerInputGa
     if (!ctx) return;
     const float g = static_cast<float>(gain);
     ctx->levelerInputGain = (g >= 0.f && g <= 16.f) ? g : 1.f;
+}
+
+/**
+ * Configures the 4-band Musical Balance stage (Beat/percussion, Bass, Harmonic filler, Melody/lead).
+ * Each parameter is in dB, clamped to [-12, +12]. All zero = exact bypass.
+ */
+JNIEXPORT void JNICALL
+Java_com_madmax_player_engine_processors_DspProcessor_nativeDspSetMusicalBalance(
+        JNIEnv * /*env*/, jobject /*thiz*/,
+        jlong handle, jfloat beatDb, jfloat bassDb, jfloat harmonyDb, jfloat melodyDb) {
+    auto *ctx = reinterpret_cast<DspContext *>(handle);
+    if (!ctx) return;
+    const float bt = fmaxf(-12.f, fminf(12.f, static_cast<float>(beatDb)));
+    const float bs = fmaxf(-12.f, fminf(12.f, static_cast<float>(bassDb)));
+    const float hm = fmaxf(-12.f, fminf(12.f, static_cast<float>(harmonyDb)));
+    const float ml = fmaxf(-12.f, fminf(12.f, static_cast<float>(melodyDb)));
+    ctx->mbBeatDb = bt;
+    ctx->mbBassDb = bs;
+    ctx->mbHarmonyDb = hm;
+    ctx->mbMelodyDb = ml;
+    ctx->mbEnabled = fabsf(bt) >= kDspFlatThresholdDb
+                     || fabsf(bs) >= kDspFlatThresholdDb
+                     || fabsf(hm) >= kDspFlatThresholdDb
+                     || fabsf(ml) >= kDspFlatThresholdDb;
+    ctx->effectsDirty.fetch_or(kEffectDirtyMusicalBalance, std::memory_order_release);
 }
 
 } // extern "C"

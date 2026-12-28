@@ -35,7 +35,7 @@ class DspThreadContractTest {
                 "fun setTrebleDb(", "fun setPeqBands(", "fun setToneFrequencies(", "fun setToneQ(",
                 "fun setStereoWidth(", "fun setBalance(", "fun setSaturation(", "fun setReverb(",
                 "fun setOutputLatency(", "fun setFloat64(", "fun setBassEnhance(", "fun setLoudness(",
-                "fun setClarity(", "fun setSpatial(", "fun setLeveler(", "fun setMonoOutput(",
+                "fun setClarity(", "fun setSpatial(", "fun setLeveler(", "fun setMusicalBalance(", "fun setMonoOutput(",
                 "fun setChannelSwap(", "fun setCrossfeed(", "fun setLimiter(", "fun readMeters(",
                 "var eqEnabled")
         for (s in setters) {

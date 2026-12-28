@@ -1,7 +1,9 @@
 package com.madmax.player.viewmodels.dialogs
 
 import android.app.Application
+import android.content.ContentResolver
 import android.media.MediaMetadataRetriever
+import android.os.ParcelFileDescriptor
 import android.text.format.Formatter
 import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
@@ -10,11 +12,13 @@ import com.madmax.player.BuildConfig
 import com.madmax.player.R
 import com.madmax.player.adapters.dialogs.AdapterAudioInformation.Data
 import com.madmax.player.repository.constants.FileConstants.getAudioFormat
+import com.madmax.player.repository.metadata.TagLibBridge
 import com.madmax.player.repository.models.Audio
 import com.madmax.player.repository.repositories.LrcRepository
 import com.madmax.player.repository.utils.AudioUtils.getProperBitrate
 import com.madmax.player.shared.utils.TimeUtils.toDynamicTimeString
 import com.madmax.player.utils.DateUtils.toDate
+import java.io.File
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -59,7 +63,7 @@ class AudioInformationViewModel @AssistedInject constructor(
                 add(data(R.string.duration, audio.duration.toDynamicTimeString()))
                 add(data(R.string.size, Formatter.formatShortFileSize(getApplication(), audio.size)))
                 add(data(R.string.bitrate, audio.getProperBitrate()))
-                add(data(R.string.sample_rate, "${audio.sampleRate} Hz"))
+                add(data(R.string.sample_rate, if (audio.sampleRate > 0) "${audio.sampleRate} Hz" else "–"))
                 add(data(R.string.bit_depth, if (audio.bitPerSample > 0) "${audio.bitPerSample}-bit" else "–"))
                 add(data(R.string.mime_type, audio.mimeType ?: "–"))
                 add(data(R.string.format, audio.uri.getAudioFormat() ?: "–"))
@@ -110,21 +114,41 @@ class AudioInformationViewModel @AssistedInject constructor(
     }
 
     /**
-     * Checks whether the audio file has embedded cover art by opening it through
-     * the content resolver. We use the Uri overload of setDataSource so it works
-     * correctly with both SAF content:// URIs and regular file paths — the plain
-     * String overload only works for file paths and silently fails on content URIs.
+     * Checks whether the audio file has embedded cover art. Uses TagLib first (covers FLAC,
+     * APE, WavPack, TAK, TTA, MPC, DSF, WAV, MP3, M4A, OGG, etc. reliably across ROMs), then
+     * falls back to [MediaMetadataRetriever] with safe resource release.
      */
     private fun checkEmbeddedArt(path: String?): Boolean {
         if (path == null) return false
+        val uri = path.toUri()
+        val tagLibHasArt = try {
+            val pfd = when (uri.scheme) {
+                ContentResolver.SCHEME_CONTENT ->
+                    getApplication<Application>().contentResolver.openFileDescriptor(uri, "r")
+                ContentResolver.SCHEME_FILE, null -> {
+                    val filePath = uri.path
+                    if (filePath != null) ParcelFileDescriptor.open(File(filePath), ParcelFileDescriptor.MODE_READ_ONLY)
+                    else null
+                }
+                else -> null
+            }
+            pfd?.use { TagLibBridge.nativeExtractArtworkFromFd(it.fd)?.isNotEmpty() == true }
+        } catch (_: Throwable) {
+            null
+        }
+        if (tagLibHasArt == true) return true
+
+        val retriever = MediaMetadataRetriever()
         return try {
-            val retriever = MediaMetadataRetriever()
-            retriever.setDataSource(getApplication(), path.toUri())
-            val art = retriever.embeddedPicture
-            retriever.release()
-            art != null
+            retriever.setDataSource(getApplication(), uri)
+            retriever.embeddedPicture != null
         } catch (_: Exception) {
             false
+        } finally {
+            try {
+                retriever.release()
+            } catch (_: Exception) {
+            }
         }
     }
 

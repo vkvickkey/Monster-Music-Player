@@ -116,6 +116,13 @@ public:
     int64_t getPlaybackPositionUs(int channelCount, int sampleRate) const;
 
     /**
+     * Measured queued audio depth in microseconds, computed from the ring buffer's
+     * current fill plus the frames still in flight in submitted URBs, at the
+     * negotiated clock and channel count. Returns -1 when the stream is stopped.
+     */
+    int64_t getBufferedLatencyUs() const;
+
+    /**
      * Called from the libusb transfer callback — not for external use.
      * Refills and resubmits the transfer, or decrements the pending count if
      * we are shutting down.

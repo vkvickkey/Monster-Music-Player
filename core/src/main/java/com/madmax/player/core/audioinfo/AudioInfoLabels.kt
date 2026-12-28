@@ -165,8 +165,8 @@ object AudioInfoLabels {
         else String.format(Locale.US, "%d:%02d", m, s)
     }
 
-    private val LOSSLESS = setOf("FLAC", "ALAC", "WAV", "PCM", "AIFF", "AIFC", "APE", "TTA", "TAK", "DSD")
-    private val LOSSY = setOf("MP3", "AAC", "OGG", "VORBIS", "OPUS", "MPC", "AC3", "EAC3", "AMR")
+    private val LOSSLESS = setOf("FLAC", "ALAC", "WAV", "PCM", "AIFF", "AIFC", "APE", "TTA", "TAK", "DSD", "TRUEHD", "TRUE-HD")
+    private val LOSSY = setOf("MP3", "AAC", "OGG", "VORBIS", "OPUS", "MPC", "AC3", "AC-3", "EAC3", "E-AC-3", "DTS", "AMR")
 
     /**
      * Lossless or lossy, from the codec (not the file name). Null when the codec alone can't

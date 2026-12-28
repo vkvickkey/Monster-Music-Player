@@ -399,10 +399,30 @@ object UserInterfacePreferences {
         }
     }
 
-    /** Look of the app: Skins.SKIN_POWERAMP (default) or Skins.SKIN_PROXIMA. */
+    /** Look of the app: Skins.SKIN_PROXIMA (default) or Skins.SKIN_POWERAMP. */
     const val SKIN = "ui_skin"
 
-    fun getSkin(): Int = com.madmax.player.core.ui.Skins.skinOrDefault(getSharedPreferences().getInt(SKIN, 0))
+    private const val SKIN_PROXIMA_MIGRATED = "ui_skin_proxima_default_migrated_v1"
+
+    /**
+     * One-time upgrade so existing installs that defaulted to the old skin land on the
+     * Proxima-inspired UI (skin + album gradient backdrop + Obsidian theme) once.
+     * Any later manual switch stays persisted.
+     */
+    fun migrateSkinToProximaOnce() {
+        val prefs = getSharedPreferences()
+        if (prefs.getBoolean(SKIN_PROXIMA_MIGRATED, false)) return
+        AppearancePreferences.setLastDarkTheme(com.madmax.player.core.constants.ThemeConstants.OBSIDIAN)
+        prefs.edit {
+            putInt(SKIN, com.madmax.player.core.ui.Skins.SKIN_PROXIMA)
+            putInt(AlbumArtPreferences.PLAYER_BACKDROP_STYLE, com.madmax.player.core.ui.PlayerBackdrop.STYLE_GRADIENT)
+            putInt(AppearancePreferences.THEME, com.madmax.player.core.constants.ThemeConstants.OBSIDIAN)
+            putBoolean(SKIN_PROXIMA_MIGRATED, true)
+        }
+    }
+
+    fun getSkin(): Int = com.madmax.player.core.ui.Skins.skinOrDefault(
+            getSharedPreferences().getInt(SKIN, com.madmax.player.core.ui.Skins.SKIN_PROXIMA))
 
     fun setSkin(skin: Int) {
         getSharedPreferences().edit { putInt(SKIN, com.madmax.player.core.ui.Skins.skinOrDefault(skin)) }

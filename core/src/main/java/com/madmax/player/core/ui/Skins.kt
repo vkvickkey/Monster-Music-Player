@@ -15,7 +15,7 @@ object Skins {
     /** Player-interface id of the Proxima player (next free id after the other styles). */
     const val PLAYER_PROXIMA = 5
 
-    fun skinOrDefault(stored: Int): Int = if (stored in SKINS) stored else SKIN_POWERAMP
+    fun skinOrDefault(stored: Int): Int = if (stored in SKINS) stored else SKIN_PROXIMA
 
     /** The player screen to show: the Proxima skin always uses its own; otherwise the user's choice. */
     fun playerStyle(skin: Int, chosenStyle: Int): Int =

@@ -28,6 +28,7 @@ import com.madmax.player.ui.preferences.sub.AudioSubPanel
 import com.madmax.player.manager.TrackPositionStore
 import com.madmax.player.engine.output.AudioAutoConfigurator
 import com.madmax.player.engine.output.AudioCapabilityProbe
+import com.madmax.player.engine.output.OutputBackendSupport
 import com.madmax.player.engine.output.SampleRatePolicy
 import com.madmax.player.engine.audio.NativeResampler
 import com.madmax.player.preferences.AudioPreferences
@@ -195,15 +196,45 @@ internal fun BasePreferenceFragment.buildEngineSection(section: String?): List<P
     val outputHeader = Preference(type = PreferenceType.SUB_HEADER, title = R.string.output)
 
     /**
-     * MadMax uses OpenSL ES Output as its single Android audio output path.
+     * Popup that lets the user choose which low-level audio API writes the final PCM
+     * to the hardware. OpenSL ES Output is the safe default; AAudio, generic Oboe and
+     * AudioTrack are available for device testing and comparison.
      */
     val sinkPopup = Preference(
-            title = R.string.opensl_es,
-            summary = R.string.opensl_es_desc,
+            title = R.string.output_sink,
+            summary = R.string.output_sink_summary,
             icon = R.drawable.ic_speaker,
-            type = PreferenceType.NORMAL,
-            onPreferenceAction = { _, _ ->
-                AudioPreferences.setOutputSink(AudioPreferences.SINK_OPENSL)
+            type = PreferenceType.POPUP,
+            valueProvider = {
+                when (AudioPreferences.getOutputSink()) {
+                    AudioPreferences.SINK_AAUDIO -> getString(R.string.aaudio_enabled)
+                    AudioPreferences.SINK_OBOE -> getString(R.string.oboe)
+                    AudioPreferences.SINK_OPENSL -> getString(R.string.opensl_es)
+                    else -> getString(R.string.audiotrack)
+                }
+            },
+            onPreferenceAction = { view, _ ->
+                val supported = OutputBackendSupport.supportedSinks()
+                val choices = listOf(
+                        AudioPreferences.SINK_OPENSL to (R.string.opensl_es to R.string.opensl_es_desc),
+                        AudioPreferences.SINK_AAUDIO to (R.string.aaudio_enabled to R.string.aaudio_desc),
+                        AudioPreferences.SINK_OBOE to (R.string.oboe to R.string.oboe_desc),
+                        AudioPreferences.SINK_AUDIO_TRACK to (R.string.audiotrack to R.string.audiotrack_desc)
+                ).filter { (sink, _) -> sink in supported }
+                SharedScrollViewPopup(
+                        container = panelContainerView(),
+                        anchorView = view,
+                        menuItems = choices.map { (_, labels) ->
+                            PopupMenuItem(title = labels.first, summary = getString(labels.second))
+                        },
+                        onMenuItemClick = { itemResId ->
+                            choices.firstOrNull { (_, labels) -> labels.first == itemResId }?.let { (sink, labels) ->
+                                AudioPreferences.setOutputSink(sink)
+                                (view as TextView).text = getString(labels.first)
+                            }
+                        },
+                        onDismiss = {}
+                ).show()
             }
     )
 

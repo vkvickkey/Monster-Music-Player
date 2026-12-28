@@ -157,6 +157,13 @@ struct OboeContext {
     std::atomic<bool> destroyed{false};
 
     /**
+     * Reference count keeping [OboeContext] alive across [nativeOboeDestroy] and
+     * any in-flight detached disconnect-recovery thread (starts at 1 for the
+     * Kotlin handle; each recovery thread holds +1 until it exits).
+     */
+    std::atomic<int> refCount{1};
+
+    /**
      * Owns the [oboe::AudioStreamErrorCallback] instance registered on every
      * (re)opened stream so disconnects are always caught, even across reopens.
      * Declared as a forward-declared opaque type here; the concrete class lives

@@ -53,6 +53,18 @@ namespace {
     constexpr auto kRecoveryLockTimeout = std::chrono::milliseconds(1000);
 
     void aaudioErrorCallback(AAudioStream *stream, void *userData, aaudio_result_t error);
+
+    /** Frees [ctx] once both the Kotlin handle and any recovery thread have released it. */
+    void releaseAaudioContext(AaudioContext *ctx) {
+        if (ctx->refCount.fetch_sub(1, std::memory_order_acq_rel) == 1) {
+            free(ctx->conversionBuffer);
+            ctx->conversionBuffer = nullptr;
+            free(ctx->inputBuffer);
+            ctx->inputBuffer = nullptr;
+            delete ctx;
+            AAUDIO_LOGI("AaudioContext destroyed");
+        }
+    }
 }  // namespace
 
 /** The AAudio format for a requested bit depth (0 = float). */
@@ -256,10 +268,19 @@ namespace {
  */
     void aaudioErrorCallback(AAudioStream * /*stream*/, void *userData, aaudio_result_t error) {
         auto *ctx = static_cast<AaudioContext *>(userData);
-        if (!ctx) return;
+        if (!ctx || ctx->destroyed.load(std::memory_order_acquire)) return;
         AAUDIO_LOGW("aaudioErrorCallback: stream error %d — scheduling recovery", error);
         ctx->running.store(false);
-        std::thread(recoverAaudioStream, ctx).detach();
+        ctx->refCount.fetch_add(1, std::memory_order_acq_rel);
+        try {
+            std::thread([ctx]() {
+                recoverAaudioStream(ctx);
+                releaseAaudioContext(ctx);
+            }).detach();
+        } catch (...) {
+            AAUDIO_LOGE("aaudioErrorCallback: failed to spawn recovery thread");
+            releaseAaudioContext(ctx);
+        }
     }
 
 }  // namespace
@@ -328,7 +349,8 @@ Java_com_madmax_player_engine_processors_AAudioOutputProcessor_nativeAaudioCreat
 
     AAudioStream *stream = openAaudioStream(ctx, &ctx->actualFormat);
     if (!stream) {
-        delete ctx;
+        ctx->destroyed.store(true, std::memory_order_release);
+        releaseAaudioContext(ctx);
         return 0L;
     }
     ctx->stream = stream;
@@ -748,7 +770,7 @@ Java_com_madmax_player_engine_processors_AAudioOutputProcessor_nativeAaudioDestr
     auto *ctx = reinterpret_cast<AaudioContext *>(handle);
     if (!ctx) return;
 
-    ctx->destroyed.store(true);
+    ctx->destroyed.store(true, std::memory_order_release);
     ctx->running.store(false);
 
     AAudioStream *stream = nullptr;
@@ -759,7 +781,7 @@ Java_com_madmax_player_engine_processors_AAudioOutputProcessor_nativeAaudioDestr
             ctx->stream = nullptr;
         } else {
             AAUDIO_LOGE("nativeAaudioDestroy: could not acquire stream lock in time — "
-                        "freeing context without closing the stream (will be reclaimed by "
+                        "releasing context without closing the stream (will be reclaimed by "
                         "the OS on process exit if this ever happens)");
         }
     }
@@ -769,12 +791,7 @@ Java_com_madmax_player_engine_processors_AAudioOutputProcessor_nativeAaudioDestr
         AAudioStream_close(stream);
     }
 
-    free(ctx->conversionBuffer);
-    ctx->conversionBuffer = nullptr;
-    free(ctx->inputBuffer);
-    ctx->inputBuffer = nullptr;
-    delete ctx;
-    AAUDIO_LOGI("AaudioContext destroyed");
+    releaseAaudioContext(ctx);
 }
 
 /**

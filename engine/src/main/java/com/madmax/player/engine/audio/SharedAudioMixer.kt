@@ -148,6 +148,8 @@ class SharedAudioMixer(
 
     /** Bits of the track about to open the hardware; set right before [configureHardware]. */
     private var nextBits = 0
+    /** Source channel count (before forced downmix) of the track about to open the hardware. */
+    private var nextSourceChannels = 0
 
     /** Last time [OutputPolicy.bitPerfectStale] was asked; it reads preferences, so not every cycle. */
     private var staleCheckMs = 0L
@@ -517,6 +519,7 @@ class SharedAudioMixer(
             val formatRate = (format shr 8).toInt()
             val formatChannels = (format and 0xFF).toInt()
             nextBits = primary.sink.peekBits()
+            nextSourceChannels = formatChannels
             if (format < 0 || !configureHardware(hardwareRateFor(formatRate), hardwareChannelsFor(formatChannels))) {
                 return STARVED_MS
             }
@@ -605,7 +608,8 @@ class SharedAudioMixer(
             // Must run before the sink opens its stream: the platform applies a preferred
             // (bit-perfect) mixer only to streams created after it was set.
             bitPerfect = try {
-                outputPolicy?.onHardwareConfigure(rate, channels, wantFloat, nextBits) ?: false
+                val srcCh = if (nextSourceChannels > 0) nextSourceChannels else channels
+                outputPolicy?.onHardwareConfigure(rate, channels, wantFloat, nextBits, srcCh) ?: false
             } catch (e: Exception) {
                 Log.e(TAG, "Output policy configure failed", e)
                 false
@@ -664,6 +668,7 @@ class SharedAudioMixer(
                 // A flush landed between the cycle start and this read.
                 syncFlush(s, s.block.generation)
                 nextBits = s.block.bits
+                nextSourceChannels = s.block.channels
                 if (!hwConfigured && !configureHardware(hardwareRateFor(s.block.sampleRate), hardwareChannelsFor(s.block.channels))) return
             }
             if (wantsRateSwitch(s)) {

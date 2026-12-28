@@ -28,6 +28,7 @@ class AppExtractorsFactory(context: Context) : ExtractorsFactory {
 
     private val appContext = context.applicationContext
     private val defaultFactory = DefaultExtractorsFactory()
+        .setConstantBitrateSeekingEnabled(true)
 
     override fun createExtractors(): Array<Extractor> {
         return defaultFactory.createExtractors() + AiffExtractor()

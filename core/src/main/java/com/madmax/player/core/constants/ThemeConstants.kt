@@ -27,4 +27,8 @@ object ThemeConstants {
 
     /** Dark theme that adapts its colors to the current album art's dominant hue. */
     const val ALBUM_ART_DARK = 14
+    const val OBSIDIAN = 15
+    const val VELVET_NIGHT = 16
+    const val DEEP_OCEAN = 17
+    const val FOREST_DUSK = 18
 }

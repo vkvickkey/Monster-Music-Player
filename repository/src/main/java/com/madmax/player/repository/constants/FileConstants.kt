@@ -18,6 +18,7 @@ object FileConstants {
             "m4a" to "MPEG-4 Audio",
             "m4b" to "MPEG-4 Audiobook",
             "ogg" to "Ogg Vorbis",
+            "oga" to "Ogg Audio",
             "opus" to "Opus Audio Codec",
             "wma" to "Windows Media Audio",
             // WMV is a video container, but it can hold audio-only streams too.
@@ -53,8 +54,11 @@ object FileConstants {
 
             // Cinematic / Surround Formats
             "ac3" to "Dolby Digital (AC-3)",
+            "eac3" to "Dolby Digital Plus (E-AC-3)",
             "ec3" to "Dolby Digital Plus (E-AC-3)",
             "dts" to "Digital Theater Systems",
+            "thd" to "Dolby TrueHD",
+            "truehd" to "Dolby TrueHD",
             "mka" to "Matroska Audio",
 
             // MIDI & Legacy Android Ringtone Formats
@@ -89,6 +93,13 @@ object FileConstants {
             "m4p" to "audio/mp4",
             "alac" to "audio/mp4",
             "opus" to "audio/opus",
+            "oga" to "audio/ogg",
+            "ac3" to "audio/ac3",
+            "eac3" to "audio/eac3",
+            "ec3" to "audio/eac3",
+            "dts" to "audio/vnd.dts",
+            "thd" to "audio/true-hd",
+            "truehd" to "audio/true-hd",
             "ape" to "audio/x-ape",
             "tak" to "audio/x-tak",
             "dsf" to "audio/x-dsf",

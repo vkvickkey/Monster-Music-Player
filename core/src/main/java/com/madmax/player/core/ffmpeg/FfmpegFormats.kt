@@ -85,6 +85,17 @@ object FfmpegFormats {
         return pos.coerceIn(0, fileSize - 1)
     }
 
+    /**
+     * Average container bitrate in bits/sec derived from [fileSize] bytes and [durationUs]
+     * microseconds, or -1 when either value is missing or non-positive.
+     */
+    fun estimateAverageBitrateBps(fileSize: Long, durationUs: Long): Int {
+        if (fileSize <= 0L || durationUs <= 0L) return -1
+        val bps = (fileSize.toDouble() * 8.0 * 1_000_000.0) / durationUs.toDouble()
+        if (!bps.isFinite() || bps <= 0.0) return -1
+        return bps.coerceAtMost(Int.MAX_VALUE.toDouble()).toInt()
+    }
+
     /** Every MIME type [mimeTypeForDemuxer] can return. */
     val DEMUXER_MIME_TYPES: Set<String> = setOf(
             "audio/x-ape", "audio/x-ms-wma", "audio/x-tak", "audio/x-wavpack",

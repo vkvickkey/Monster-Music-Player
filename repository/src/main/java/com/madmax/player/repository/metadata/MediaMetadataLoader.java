@@ -41,7 +41,12 @@ public class MediaMetadataLoader {
         this.file = file;
         this.contentUri = null;
         this.retriever = new MediaMetadataRetriever();
-        this.retriever.setDataSource(file.getAbsolutePath());
+        try {
+            this.retriever.setDataSource(file.getAbsolutePath());
+        } catch (RuntimeException e) {
+            release();
+            throw e;
+        }
     }
     
     /**
@@ -53,9 +58,21 @@ public class MediaMetadataLoader {
         this.file = null;
         this.contentUri = uri;
         this.retriever = new MediaMetadataRetriever();
-        this.retriever.setDataSource(context, uri);
+        try {
+            this.retriever.setDataSource(context, uri);
+        } catch (RuntimeException e) {
+            release();
+            throw e;
+        }
         this.cachedSize = fileSize;
         this.cachedLastModified = lastModified;
+    }
+
+    private void release() {
+        try {
+            this.retriever.release();
+        } catch (Exception ignored) {
+        }
     }
     
     /**
@@ -66,7 +83,11 @@ public class MediaMetadataLoader {
      */
     public static Audio loadFromFile(File file) {
         MediaMetadataLoader loader = new MediaMetadataLoader(file);
-        return loader.createAudio();
+        try {
+            return loader.createAudio();
+        } finally {
+            loader.release();
+        }
     }
     
     /**
@@ -94,7 +115,11 @@ public class MediaMetadataLoader {
      */
     public static Audio loadFromUri(Context context, Uri uri, long fileSize, long lastModified) {
         MediaMetadataLoader loader = new MediaMetadataLoader(context, uri, fileSize, lastModified);
-        return loader.createAudio();
+        try {
+            return loader.createAudio();
+        } finally {
+            loader.release();
+        }
     }
     
     /**
@@ -106,7 +131,11 @@ public class MediaMetadataLoader {
     @Deprecated
     public static void populateAudio(File file, Audio audio) {
         MediaMetadataLoader loader = new MediaMetadataLoader(file);
-        loader.setAudioMetadata(audio);
+        try {
+            loader.setAudioMetadata(audio);
+        } finally {
+            loader.release();
+        }
     }
     
     private Audio createAudio() {

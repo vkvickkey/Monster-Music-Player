@@ -380,7 +380,9 @@ Java_com_madmax_player_engine_usb_UsbDacDriver_nativeNegotiateFormat(
         g_cached_channels = channels;
         g_cached_native_dsd = wantDsd;
         g_native_dsd = wantDsd;
-        uac_set_volume(g_usb_handle, &g_device_info, /*0 dB in Q8.8 =*/0x0000);
+        // Do NOT reset hardware volume to 0 dB here: Kotlin immediately applies the user's
+        // chosen USB volume mode (Hardware/Software/Fixed) via syncSystemVolumeToDac(),
+        // avoiding a transient full-scale volume jump on connect or sample-rate switches.
     } else {
         LOGE("Format negotiation failed — DAC cannot stream at %d Hz / %d-bit / %d ch. "
              "Check that the requested format is supported and the DAC is still connected.",
@@ -612,6 +614,19 @@ Java_com_madmax_player_engine_usb_UsbDacDriver_nativeGetPlaybackPositionUs(
             g_iso_stream->getPlaybackPositionUs(
                     static_cast<int>(channelCount),
                     static_cast<int>(sampleRate)));
+}
+
+/**
+ * Returns the measured queued audio depth of the active USB DAC stream in
+ * microseconds (ring buffer fill + in-flight URB frames), or -1 if stopped.
+ */
+JNIEXPORT jlong JNICALL
+Java_com_madmax_player_engine_usb_UsbDacDriver_nativeGetBufferedLatencyUs(
+        JNIEnv * /*env*/, jobject /*thiz*/) {
+    if (g_iso_stream == nullptr || !g_iso_stream->isRunning()) {
+        return -1L;
+    }
+    return static_cast<jlong>(g_iso_stream->getBufferedLatencyUs());
 }
 
 /**

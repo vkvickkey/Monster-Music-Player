@@ -54,7 +54,7 @@ object AppearancePreferences {
     }
 
     fun getTheme(): Int {
-        return getSharedPreferences().getInt(THEME, ThemeConstants.FOLLOW_SYSTEM)
+        return getSharedPreferences().getInt(THEME, ThemeConstants.OBSIDIAN)
     }
 
     fun migrateMaterialYouTheme() {
@@ -75,7 +75,7 @@ object AppearancePreferences {
     }
 
     fun getLastDarkTheme(): Int {
-        return getSharedPreferences().getInt(LAST_DARK_THEME, ThemeConstants.DARK_THEME)
+        return getSharedPreferences().getInt(LAST_DARK_THEME, ThemeConstants.OBSIDIAN)
     }
 
     // ---------------------------------------------------------------------------------------------------------- //

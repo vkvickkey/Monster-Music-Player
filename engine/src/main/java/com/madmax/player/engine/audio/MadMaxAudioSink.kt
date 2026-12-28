@@ -27,6 +27,7 @@ import com.madmax.player.engine.managers.PlaybackVolumeManager
 import com.madmax.player.engine.dsd.DopRoute
 import com.madmax.player.engine.dsd.DopRoutePolicy
 import com.madmax.player.engine.dsd.DsdRemaster
+import com.madmax.player.engine.output.OutputBackendSupport
 import com.madmax.player.engine.output.OutputDitherSetting
 import com.madmax.player.engine.processors.AAudioOutputProcessor
 import com.madmax.player.engine.processors.DspProcessor
@@ -609,7 +610,7 @@ class MadMaxAudioSink(
      * inline before each push so the DAC always hears the fully-processed signal.
      */
     private inner class UsbNativeSink(
-            private val driver: UsbDacDriver,
+            val driver: UsbDacDriver,
             private val sampleRate: Int,
             private val channelCount: Int
     ) : InternalSink {
@@ -677,7 +678,9 @@ class MadMaxAudioSink(
                     startClock()
                 }
 
-                audioSinkListener?.onPositionAdvancing(System.currentTimeMillis() + 50)
+                val latencyMs = (measuredUsbLatencyUs(driver, 50_000L) / 1000L)
+                    .coerceIn(10L, 1000L).toInt()
+                audioSinkListener?.onPositionAdvancing(System.currentTimeMillis() + latencyMs)
             }
 
             // The chain and the USB-only steps run once per block (DSD remastering keeps state, so
@@ -813,7 +816,7 @@ class MadMaxAudioSink(
             } else 0L
 
             val totalPlayedUs = accumulatedPlayedUs + currentElapsedUs
-            val latencyUs = 50_000L // 50ms estimated USB latency
+            val latencyUs = measuredUsbLatencyUs(driver, 50_000L)
             val actualElapsedUs = (totalPlayedUs - latencyUs).coerceAtLeast(0L)
 
             return basePresentationTimeUs + actualElapsedUs
@@ -1032,6 +1035,10 @@ class MadMaxAudioSink(
      */
     private val rerouteNeeded = AtomicBoolean(false)
 
+    /** Deferred USB DAC attach/detach swaps executed on the audio thread to avoid racing [activeSink]. */
+    private val usbAttachPending = AtomicBoolean(false)
+    private val usbDetachPending = AtomicBoolean(false)
+
     /** Posts Bluetooth reroute requests to the main thread to avoid duplicate scheduling. */
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -1087,37 +1094,60 @@ class MadMaxAudioSink(
      */
     private val usbDacListener = object : UsbDacManager.Listener {
         override fun onUsbDacAttached(sampleRate: Int, channelCount: Int) {
-            if (currentSampleRate > 0 && currentChannelCount > 0) {
-                val bitDepth = usbRequestBitDepth()
-                Log.i(TAG, "USB DAC attached mid-stream — switching to USB route " +
-                        "($currentSampleRate Hz / ${bitDepth}-bit / $currentChannelCount ch)")
-                activeSink.release()
-                val driver = UsbDacDriver.getInstance(context)
-                driver.negotiateFormat(currentSampleRate, bitDepth, currentChannelCount)
-                activeSink = UsbNativeSink(driver, currentSampleRate, currentChannelCount)
-                activeSinkType = SinkType.USB
-                isAAudioStreamActive = false
-                isOboeStreamActive = false
-                if (!isPaused) driver.startStream()
-            }
+            if (isReleased) return
+            Log.i(TAG, "USB DAC attached — queuing switch to USB route on audio thread")
+            usbDetachPending.set(false)
+            usbAttachPending.set(true)
         }
 
         override fun onUsbDacDetached() {
-            // If the sink is already being torn down, skip. The player's own release()
-            // call (which runs on the correct ExoPlayer playback thread) will clean
-            // everything up. Trying to do it here from whatever thread fired the detach
-            // event is what caused the IllegalStateException crash.
+            // Defer sink teardown/swap to the audio thread so handleBuffer()/play() can never
+            // race against a release() fired from the USB listener callback thread.
             if (isReleased) return
-            Log.i(TAG, "USB DAC detached — reverting to configured output sink")
-            activeSink.release()
-            if (currentSampleRate > 0 && currentChannelCount > 0) {
-                val targetType = targetSinkType()
-                activeSink = createSink(targetType, currentSampleRate, currentChannelCount)
-                activeSinkType = targetType
-                if (!isPaused) activeSink.play()
-            } else {
-                activeSink = DefaultSinkWrapper()
-                activeSinkType = SinkType.DEFAULT
+            Log.i(TAG, "USB DAC detached — queuing revert to configured output sink on audio thread")
+            usbAttachPending.set(false)
+            usbDetachPending.set(true)
+        }
+    }
+
+    private fun applyPendingRouteChanges() {
+        when {
+            usbDetachPending.compareAndSet(true, false) -> {
+                if (isReleased) return
+                Log.i(TAG, "Applying USB DAC detach on audio thread — reverting to configured output sink")
+                activeSink.release()
+                if (currentSampleRate > 0 && currentChannelCount > 0) {
+                    val targetType = targetSinkType()
+                    activeSink = createSink(targetType, currentSampleRate, currentChannelCount)
+                    activeSinkType = sinkTypeOf(activeSink)
+                    if (!isPaused) activeSink.play()
+                } else {
+                    activeSink = DefaultSinkWrapper()
+                    activeSinkType = SinkType.DEFAULT
+                    activeApiName = "AudioTrack"
+                    isAAudioStreamActive = false
+                    isOboeStreamActive = false
+                }
+            }
+            usbAttachPending.compareAndSet(true, false) -> {
+                if (isReleased || !UsbDacManager.isActive) return
+                if (currentSampleRate > 0 && currentChannelCount > 0) {
+                    val bitDepth = usbRequestBitDepth()
+                    Log.i(TAG, "Applying USB DAC attach on audio thread — switching to USB route " +
+                            "($currentSampleRate Hz / ${bitDepth}-bit / $currentChannelCount ch)")
+                    activeSink.release()
+                    val driver = UsbDacDriver.getInstance(context)
+                    driver.negotiateFormat(currentSampleRate, bitDepth, currentChannelCount)
+                    activeSink = UsbNativeSink(driver, currentSampleRate, currentChannelCount)
+                    activeSinkType = SinkType.USB
+                    activeApiName = "USB DAC (Direct)"
+                    isAAudioStreamActive = false
+                    isOboeStreamActive = false
+                    if (!isPaused) driver.startStream()
+                }
+            }
+            rerouteNeeded.compareAndSet(true, false) -> {
+                rerouteStreamForDeviceChange()
             }
         }
     }
@@ -1173,6 +1203,8 @@ class MadMaxAudioSink(
             Log.w(TAG, "Visualizer kept its previous format", e)
         }
 
+        usbAttachPending.set(false)
+        usbDetachPending.set(false)
         val targetType = targetSinkType()
         val formatChanged = sr != prevSr || ch != prevCh
         val typeChanged = targetType != activeSinkType
@@ -1181,7 +1213,7 @@ class MadMaxAudioSink(
         if (typeChanged || formatChanged || streamBroken) {
             activeSink.release()
             activeSink = createSink(targetType, sr, ch)
-            activeSinkType = targetType
+            activeSinkType = sinkTypeOf(activeSink)
         }
 
         activeSink.configure(inputFormat, specifiedBufferSize, outputChannels)
@@ -1194,11 +1226,9 @@ class MadMaxAudioSink(
             encodedAccessUnitCount: Int
     ): Boolean {
         refreshStatsIfDue()
-        // Pick up any pending Bluetooth reroute before writing audio, so the
-        // stream objects are always in the right state before we touch them.
-        if (rerouteNeeded.compareAndSet(true, false)) {
-            rerouteStreamForDeviceChange()
-        }
+        // Pick up any pending USB DAC attach/detach or Bluetooth reroute on the audio thread
+        // before writing audio, so activeSink is never touched from another thread.
+        applyPendingRouteChanges()
         return activeSink.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
     }
 
@@ -1208,6 +1238,7 @@ class MadMaxAudioSink(
 
     override fun play() {
         isPaused = false
+        applyPendingRouteChanges()
         visualizer.setPlaybackPaused(false)
         activeSink.play()
     }
@@ -1245,7 +1276,11 @@ class MadMaxAudioSink(
                     ?.stream?.getLatencyMs()?.coerceAtLeast(40) ?: 100
                 SinkType.OBOE -> (activeSink as? OboeNativeSink)
                     ?.stream?.getLatencyMs()?.coerceAtLeast(40) ?: 100
-                else -> 200 // USB pipeline depth estimate
+                SinkType.USB -> (activeSink as? UsbNativeSink)
+                    ?.let { (measuredUsbLatencyUs(it.driver, 200_000L) / 1000L)
+                        .coerceAtLeast(40L).toInt() }
+                    ?: 200
+                else -> 200
             }
             nativeEndDeadlineMs = System.currentTimeMillis() + latencyMs
         }
@@ -1271,6 +1306,7 @@ class MadMaxAudioSink(
         activeSink.release()
         activeSink = DefaultSinkWrapper()
         activeSinkType = SinkType.DEFAULT
+        activeApiName = "AudioTrack"
         isAAudioStreamActive = false
         isOboeStreamActive = false
         latestStats = null
@@ -1438,6 +1474,10 @@ class MadMaxAudioSink(
         else SinkStats.reuseOrNew(latestStats, 1, size, rate, latencyMs, xruns, bits, deviceId)
     }
 
+    private fun measuredUsbLatencyUs(driver: UsbDacDriver, fallbackUs: Long): Long {
+        return driver.getBufferedLatencyUs().takeIf { it > 0L } ?: fallbackUs
+    }
+
     override fun getAudioTrackBufferSizeUs(): Long {
         return when (activeSinkType) {
             SinkType.DEFAULT -> defaultSink.getAudioTrackBufferSizeUs()
@@ -1451,7 +1491,9 @@ class MadMaxAudioSink(
                 ?.coerceAtLeast(10)
                 ?.let { it * 1000L }
                 ?: 40_000L // ~40ms default for Oboe
-            SinkType.USB -> 200_000L // ~200ms estimate for USB isochronous pipeline
+            SinkType.USB -> (activeSink as? UsbNativeSink)
+                ?.let { measuredUsbLatencyUs(it.driver, 200_000L) }
+                ?: 200_000L
         }
     }
 
@@ -1472,9 +1514,20 @@ class MadMaxAudioSink(
      * USB connection state and the user's output preference. USB always wins when
      * a DAC is physically connected.
      */
-    private fun targetSinkType(): SinkType = when {
-        UsbDacManager.isActive -> SinkType.USB
-        else -> SinkType.OBOE
+    private fun targetSinkType(): SinkType {
+        if (UsbDacManager.isActive) return SinkType.USB
+        return when (OutputBackendSupport.resolve(AudioPreferences.getOutputSink())) {
+            AudioPreferences.SINK_AAUDIO -> SinkType.AAUDIO
+            AudioPreferences.SINK_AUDIO_TRACK -> SinkType.DEFAULT
+            else -> SinkType.OBOE
+        }
+    }
+
+    private fun sinkTypeOf(sink: InternalSink): SinkType = when (sink) {
+        is UsbNativeSink -> SinkType.USB
+        is AaudioNativeSink -> SinkType.AAUDIO
+        is OboeNativeSink -> SinkType.OBOE
+        else -> SinkType.DEFAULT
     }
 
     /**
@@ -1483,9 +1536,15 @@ class MadMaxAudioSink(
      * so audio never stops playing due to a stream-open error.
      */
     private fun createSink(type: SinkType, sr: Int, ch: Int): InternalSink = when (type) {
-        SinkType.DEFAULT -> DefaultSinkWrapper()
+        SinkType.DEFAULT -> {
+            isAAudioStreamActive = false
+            isOboeStreamActive = false
+            activeApiName = "AudioTrack"
+            DefaultSinkWrapper()
+        }
 
         SinkType.AAUDIO -> {
+            isOboeStreamActive = false
             val useSafeBuffers = isBluetoothOutputActive()
             if (useSafeBuffers) Log.i(TAG, "Bluetooth detected — opening AAudio stream in safe-buffer mode")
             val bufferMs = AudioPreferences.getOutputBufferMs()
@@ -1496,43 +1555,54 @@ class MadMaxAudioSink(
             if (stream.isReady) {
                 currentStreamSafeBufferMode = useSafeBuffers
                 isAAudioStreamActive = true
+                activeApiName = "AAudio (${stream.getActualFormatName()})"
                 Log.i(TAG, "AAudio route created — $sr Hz / $ch ch / " +
                         "${stream.getActualFormatName()} / safeBuffers=$useSafeBuffers")
                 AaudioNativeSink(stream, ch)
             } else {
                 Log.e(TAG, "AAudio stream creation failed for $sr Hz / $ch ch — falling back to AudioTrack")
                 isAAudioStreamActive = false
+                activeApiName = "AudioTrack (fallback)"
                 DefaultSinkWrapper()
             }
         }
 
         SinkType.OBOE -> {
+            isAAudioStreamActive = false
             val useSafeBuffers = isBluetoothOutputActive()
             if (useSafeBuffers) Log.i(TAG, "Bluetooth detected — opening Oboe stream in safe-buffer mode")
             val bufferMs = AudioPreferences.getOutputBufferMs()
+            val forceOpenSl = AudioPreferences.isOpenSlEnabled()
             val stream = OboeOutputProcessor(sr, ch,
                     OutputBuffer.useSharedModeFor(bufferMs, useSafeBuffers),
                     OutputBuffer.targetMsFor(bufferMs, useSafeBuffers),
-                    forceOpenSl = AudioPreferences.isOpenSlEnabled(),
+                    forceOpenSl = forceOpenSl,
                     pcmBits = AudioPreferences.getOutputPcmFormat())
             if (stream.isReady) {
                 currentStreamSafeBufferMode = useSafeBuffers
                 isOboeStreamActive = true
-                Log.i(TAG, "OpenSL ES Output route created — $sr Hz / $ch ch / " +
-                        "api=${stream.getActualApiName()} / safeBuffers=$useSafeBuffers")
+                val api = stream.getActualApiName()
+                activeApiName = if (forceOpenSl) "OpenSL ES Output ($api)" else "Oboe ($api)"
+                Log.i(TAG, "${if (forceOpenSl) "OpenSL ES Output" else "Oboe"} route created — $sr Hz / $ch ch / " +
+                        "api=$api / safeBuffers=$useSafeBuffers")
                 OboeNativeSink(stream, ch)
             } else {
-                Log.e(TAG, "OpenSL ES Output stream creation failed for $sr Hz / $ch ch — using internal fallback")
+                Log.e(TAG, "${if (forceOpenSl) "OpenSL ES Output" else "Oboe"} stream creation failed " +
+                        "for $sr Hz / $ch ch — falling back to AudioTrack")
                 isOboeStreamActive = false
+                activeApiName = "AudioTrack (fallback)"
                 DefaultSinkWrapper()
             }
         }
 
         SinkType.USB -> {
+            isAAudioStreamActive = false
+            isOboeStreamActive = false
             val bitDepth = usbRequestBitDepth()
             val driver = UsbDacDriver.getInstance(context)
             driver.negotiateFormat(sr, bitDepth, ch)
             Log.i(TAG, "USB DAC route created — $sr Hz / ${bitDepth}-bit / $ch ch")
+            activeApiName = "USB DAC (Direct)"
             UsbNativeSink(driver, sr, ch)
         }
     }
@@ -1568,9 +1638,9 @@ class MadMaxAudioSink(
 
         Log.i(TAG, "Rerouting — safeBuffers: $currentStreamSafeBufferMode → $needSafeBuffers")
         activeSink.release()
-        val targetType = SinkType.OBOE
+        val targetType = targetSinkType()
         activeSink = createSink(targetType, currentSampleRate, currentChannelCount)
-        activeSinkType = targetType
+        activeSinkType = sinkTypeOf(activeSink)
         if (!isPaused) activeSink.play()
     }
 
@@ -1611,8 +1681,8 @@ class MadMaxAudioSink(
      * MadMax's post-mix chain, the same on every output route, run once per mixer block on the
      * [n] float samples in [chainInput]; the result goes into [out]:
      *
-     * vocal remover → DVC / fades / ducking → DSP (preamp, EQ, tone, effects, limiter) →
-     * Night Mode compressor → peak guard → visualizer → speed and pitch.
+     * DVC / fades / ducking → vocal remover → DSP (preamp, EQ, tone, effects, limiter) →
+     * Night Mode compressor → peak guard → visualizer → speed and pitch (with trailing peak guard).
      *
      * A DoP block ([isDop]) and a bit-perfect stream get no gain, effects or speed: any change
      * would turn DSD into noise or break the bit-perfect promise.
@@ -1646,7 +1716,13 @@ class MadMaxAudioSink(
         if (!isDop && !bitPerfect) PeakGuard.process(a, n)
         visualizer.feedFloat(a, n, channels)
         val stretched = if (isDop || bitPerfect) SpeedStage.PASSTHROUGH else speedStage.process(a, n, channels, rate)
-        if (stretched == SpeedStage.PASSTHROUGH) out.load(a, n, ptsUs) else out.load(speedStage.output, stretched, ptsUs)
+        if (stretched == SpeedStage.PASSTHROUGH) {
+            out.load(a, n, ptsUs)
+        } else {
+            // Speed/pitch resampling can introduce small overshoots past the limiter/PeakGuard.
+            PeakGuard.process(speedStage.output, stretched)
+            out.load(speedStage.output, stretched, ptsUs)
+        }
         return out.remaining
     }
 
@@ -1712,6 +1788,10 @@ class MadMaxAudioSink(
          */
         @Volatile
         var isOboeStreamActive: Boolean = false
+
+        /** Human-readable label for the backend actually producing audio, for Audio Info. */
+        @Volatile
+        var activeApiName: String = "AudioTrack"
 
         /**
          * The most recently created [MadMaxAudioSink], if any is still alive. Kept so

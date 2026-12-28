@@ -401,8 +401,8 @@ class UsbDacDriver private constructor(private val context: Context) {
         formatGeneration.incrementAndGet()
         if (ok) {
             Log.i(TAG, "Format negotiation succeeded — call startStream() to begin playback")
-            // The native negotiator resets volume to unity (0 dB). Re-apply the
-            // current system volume so the DAC does not suddenly blast at 100%.
+            // Apply the user's configured USB volume mode (Hardware / Software / Fixed)
+            // immediately after negotiation without any transient 0 dB jump.
             syncSystemVolumeToDac()
         } else {
             val confirmed = streamInfo()?.confirmedRate ?: 0
@@ -539,6 +539,15 @@ class UsbDacDriver private constructor(private val context: Context) {
     fun getPlaybackPositionUs(channelCount: Int, sampleRate: Int): Long {
         if (connection == null) return -1L
         return nativeGetPlaybackPositionUs(channelCount, sampleRate)
+    }
+
+    /**
+     * Measured queued audio depth in microseconds (ring buffer fill + in-flight
+     * URB frames) for the active USB stream, or -1 when no stream is running.
+     */
+    fun getBufferedLatencyUs(): Long {
+        if (connection == null) return -1L
+        return nativeGetBufferedLatencyUs()
     }
 
     // JNI declarations — implemented in madmax_usb_dac.cpp
@@ -693,6 +702,9 @@ class UsbDacDriver private constructor(private val context: Context) {
 
     /** Returns the estimated playback position in microseconds from the ring buffer state. */
     private external fun nativeGetPlaybackPositionUs(channelCount: Int, sampleRate: Int): Long
+
+    /** Returns the measured queued audio depth in microseconds, or -1 when inactive. */
+    private external fun nativeGetBufferedLatencyUs(): Long
 
     /** Tells the native layer to stop the stream, release libusb, and exit. */
     private external fun nativeReleaseUsb()

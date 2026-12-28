@@ -94,12 +94,13 @@ object AudioAutoConfig {
         // Float (Hi-Res) output.
         val highResCapable = input.usbExclusiveActive || input.supportsHighResEncoding || maxRate > 48_000
         val hires = when (input.kind) {
-            OutputKind.SPEAKER, OutputKind.BLUETOOTH -> false
-            OutputKind.WIRED, OutputKind.USB, OutputKind.OTHER -> highResCapable
+            OutputKind.SPEAKER -> false
+            OutputKind.WIRED, OutputKind.USB, OutputKind.BLUETOOTH, OutputKind.OTHER -> highResCapable
         }
         reasons += when {
+            hires && input.kind == OutputKind.BLUETOOTH -> "Hi-Res output on: Bluetooth link reports more than 16-bit / 48 kHz"
             hires -> "Hi-Res output on: the output takes more than 16-bit / 48 kHz"
-            input.kind == OutputKind.BLUETOOTH -> "Hi-Res output off: Bluetooth re-encodes the audio"
+            input.kind == OutputKind.BLUETOOTH -> "Hi-Res output off: Bluetooth link reports standard 16-bit / 48 kHz"
             input.kind == OutputKind.SPEAKER -> "Hi-Res output off: no audible gain on the speaker"
             else -> "Hi-Res output off: the output reports no high-resolution format"
         }

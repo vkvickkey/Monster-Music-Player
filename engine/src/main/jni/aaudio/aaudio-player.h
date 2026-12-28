@@ -141,4 +141,11 @@ struct AaudioContext {
      * of resurrecting a stream nobody owns anymore.
      */
     std::atomic<bool> destroyed{false};
+
+    /**
+     * Reference count keeping [AaudioContext] alive across [nativeAaudioDestroy] and
+     * any in-flight detached disconnect-recovery thread (starts at 1 for the Kotlin
+     * handle; each recovery thread holds +1 until it exits).
+     */
+    std::atomic<int> refCount{1};
 };

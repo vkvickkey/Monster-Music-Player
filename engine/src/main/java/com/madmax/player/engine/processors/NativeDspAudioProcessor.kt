@@ -8,6 +8,7 @@ import com.madmax.player.core.audioinfo.LiveLevels
 import com.madmax.player.core.dsp.Dither
 import com.madmax.player.core.dsp.DirtyBits
 import com.madmax.player.core.dsp.Dynamics
+import com.madmax.player.core.dsp.MusicalBalance
 import com.madmax.player.engine.audio.DspBypassFade
 import com.madmax.player.engine.utils.PcmUtils
 import java.nio.ByteBuffer
@@ -306,6 +307,18 @@ class NativeDspAudioProcessor(
 
     @Volatile
     private var spatialRoomSize: Float = 0.4f
+
+    @Volatile
+    private var mbBeatDb: Float = 0f
+
+    @Volatile
+    private var mbBassDb: Float = 0f
+
+    @Volatile
+    private var mbHarmonyDb: Float = 0f
+
+    @Volatile
+    private var mbMelodyDb: Float = 0f
 
     @Volatile
     private var levelerEnabled: Boolean = false
@@ -953,6 +966,7 @@ class NativeDspAudioProcessor(
         if (d and DIRTY_CLARITY != 0) dsp.setClarity(clarityEnabled, clarityAmount)
         if (d and DIRTY_SPATIAL != 0) dsp.setSpatial(spatialEnabled, spatialAmount, spatialRoomSize)
         if (d and DIRTY_LEVELER != 0) dsp.setLeveler(levelerEnabled, levelerAmount, levelerTargetDb)
+        if (d and DIRTY_MUSICAL_BALANCE != 0) dsp.setMusicalBalance(mbBeatDb, mbBassDb, mbHarmonyDb, mbMelodyDb)
         if (d and DIRTY_LATENCY != 0) dsp.setOutputLatency(outputLatencyMs)
     }
 
@@ -1026,7 +1040,8 @@ class NativeDspAudioProcessor(
         return bassDb != 0f || trebleDb != 0f || stereoWidth != 1f || pan != 0f ||
                 saturationDrive > 0f || reverbMix > 0f || crossfeedEnabled || monoOutput ||
                 bassEnhanceEnabled || loudnessEnabled || clarityEnabled || spatialEnabled ||
-                levelerEnabled
+                levelerEnabled ||
+                MusicalBalance.isActive(mbBeatDb, mbBassDb, mbHarmonyDb, mbMelodyDb)
     }
 
     /** Swaps left and right (headphones worn the other way round). */
@@ -1098,6 +1113,18 @@ class NativeDspAudioProcessor(
     /** Audio thread: the gain applied before the DSP this block (see [DspProcessor.setLevelerInputGain]). */
     fun setLevelerInputGain(gain: Double) {
         dspProcessor?.setLevelerInputGain(gain.toFloat())
+    }
+
+    /**
+     * 4-band Musical Balance (Beat/percussion, Bass, Harmonic filler, Melody/lead), each in dB
+     * clamped to [-12, +12]. All zero = exact bypass.
+     */
+    fun setMusicalBalance(beatDb: Float, bassDb: Float, harmonyDb: Float, melodyDb: Float) {
+        mbBeatDb = MusicalBalance.clampDb(beatDb)
+        mbBassDb = MusicalBalance.clampDb(bassDb)
+        mbHarmonyDb = MusicalBalance.clampDb(harmonyDb)
+        mbMelodyDb = MusicalBalance.clampDb(melodyDb)
+        markDirty(DIRTY_MUSICAL_BALANCE)
     }
 
     /** Turns dither on or off. The bit depth is picked from the output encoding. */
@@ -1199,6 +1226,7 @@ class NativeDspAudioProcessor(
         dsp.setClarity(clarityEnabled, clarityAmount)
         dsp.setSpatial(spatialEnabled, spatialAmount, spatialRoomSize)
         dsp.setLeveler(levelerEnabled, levelerAmount, levelerTargetDb)
+        dsp.setMusicalBalance(mbBeatDb, mbBassDb, mbHarmonyDb, mbMelodyDb)
         appliedDitherBits = -1
         appliedDitherType = -1
         // Re-apply the output latency so the pre-delay ring buffer is seeded at the correct
@@ -1250,6 +1278,7 @@ class NativeDspAudioProcessor(
             if (clarityEnabled) add("Clarity")
             if (spatialEnabled) add("Spatial")
             if (levelerEnabled) add("Leveler")
+            if (MusicalBalance.isActive(mbBeatDb, mbBassDb, mbHarmonyDb, mbMelodyDb)) add("Musical Balance")
             if (channelSwap) add("L/R swapped")
             if (monoOutput) add("Mono")
             if (isLimiterEngaged()) add("Limiter")
@@ -1275,6 +1304,7 @@ class NativeDspAudioProcessor(
         private const val DIRTY_CLARITY = 1 shl 9
         private const val DIRTY_SPATIAL = 1 shl 10
         private const val DIRTY_LEVELER = 1 shl 11
+        private const val DIRTY_MUSICAL_BALANCE = 1 shl 12
 
         /** First size of the dry copy kept while the bypass fades (grows if a block is bigger). */
         private const val MIN_DRY_SAMPLES = 16384

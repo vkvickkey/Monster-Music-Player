@@ -243,6 +243,7 @@ static constexpr int kDspStageAll = kDspStageMain | kDspStageFinish;
 static constexpr uint32_t kEffectDirtyBass = 1u;
 static constexpr uint32_t kEffectDirtyLoudness = 2u;
 static constexpr uint32_t kEffectDirtySpatial = 4u;
+static constexpr uint32_t kEffectDirtyMusicalBalance = 8u;
 
 struct DspContext {
 
@@ -606,6 +607,32 @@ struct DspContext {
      * never undoes the volume control. 1 when unknown.
      */
     float levelerInputGain;
+
+    /* ---- 4-band Musical Balance (Beat/percussion, Bass, Harmonic filler, Melody/lead) ---- */
+    bool mbEnabled;
+    float mbBeatDb;
+    float mbBassDb;
+    float mbHarmonyDb;
+    float mbMelodyDb;
+    float mbBeatAmount;         ///< Linear transient delta (10^(beatDb/20) - 1), smoothed.
+    float mbBeatAmountCur;      ///< Ramped transient delta (audio thread).
+    double mbFastCoeff;         ///< ~2 ms fast transient envelope.
+    double mbSlowCoeff;         ///< ~45 ms slow body envelope.
+    double mbKickFastEnv;
+    double mbKickSlowEnv;
+    double mbSnapFastEnv;
+    double mbSnapSlowEnv;
+    BiquadCoeffs mbBassCoeffs, mbBassTarget;
+    BiquadCoeffs mbKickBpCoeffs, mbSnapHpCoeffs;
+    BiquadCoeffs mbHarmonySideCoeffs, mbHarmonySideTarget;
+    BiquadCoeffs mbHarmonyMidCoeffs, mbHarmonyMidTarget;
+    BiquadCoeffs mbMelodyMidCoeffs, mbMelodyMidTarget;
+    BiquadState mbBassState[kDspMaxChannels];
+    BiquadState mbKickBpState;
+    BiquadState mbSnapHpState;
+    BiquadState mbHarmonySideState;
+    BiquadState mbHarmonyMidState;
+    BiquadState mbMelodyMidState;
 
     /* ---- Parameter hand-over (settings threads -> audio thread) ----
      * The EQ and tone settings are written into [eqPending] under [eqWriteLock] with [eqSeq]

@@ -714,3 +714,22 @@ int64_t UsbIsoStream::getPlaybackPositionUs(int channelCount, int sampleRate) co
     const int64_t consumedFrames = consumedSamples / channelCount;
     return consumedFrames * 1000000LL / sampleRate;
 }
+
+int64_t UsbIsoStream::getBufferedLatencyUs() const {
+    const int channelCount = channels_;
+    const int sampleRate = sampleRate_;
+    if (!running_.load(std::memory_order_acquire) ||
+        channelCount <= 0 || sampleRate <= 0 || packetsPerSecond_ <= 0) {
+        return -1LL;
+    }
+
+    const int64_t ringSamples = static_cast<int64_t>(ringBuffer_.available());
+    const int64_t pendingUrbs = static_cast<int64_t>(pendingCount_.load(std::memory_order_acquire));
+    // Multiply before dividing so fractional rates (e.g. 44100 / 8000 = 5.5125) aren't truncated.
+    const int64_t inFlightFrames = (pendingUrbs * PACKETS_PER_URB * static_cast<int64_t>(sampleRate_)) / packetsPerSecond_;
+    if (ringSamples <= 0 && inFlightFrames <= 0) return 0LL;
+
+    const int64_t totalFrames = ringSamples / channelCount + inFlightFrames;
+    const int64_t latencyUs = totalFrames * 1000000LL / sampleRate;
+    return (latencyUs > 1000000LL) ? 1000000LL : latencyUs;
+}

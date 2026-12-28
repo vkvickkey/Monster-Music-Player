@@ -138,6 +138,7 @@ open class BaseActivity : AppCompatActivity(), SharedPreferences.OnSharedPrefere
 
         AppOrientation.setOrientation(BarHeight.isLandscape(this))
         content = findViewById(android.R.id.content)
+        com.madmax.player.preferences.UserInterfacePreferences.migrateSkinToProximaOnce()
         ThemeManager.addListener(this)
         initTheme()
         content.setBackgroundColor(ThemeManager.theme.viewGroupTheme.backgroundColor)

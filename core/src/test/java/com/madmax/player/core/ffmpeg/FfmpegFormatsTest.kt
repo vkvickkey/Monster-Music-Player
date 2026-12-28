@@ -86,4 +86,15 @@ class FfmpegFormatsTest {
         assertEquals(0L, FfmpegFormats.estimateBytePosition(500_000, 0, 1000))
         assertEquals(0L, FfmpegFormats.estimateBytePosition(500_000, 1_000_000, 0))
     }
+
+    @Test
+    fun averageBitrateEstimate() {
+        // 10 MB over 100 s = 800_000 bps (800 kbps)
+        assertEquals(800_000, FfmpegFormats.estimateAverageBitrateBps(10_000_000L, 100_000_000L))
+        // Missing / non-positive values return -1
+        assertEquals(-1, FfmpegFormats.estimateAverageBitrateBps(0L, 1_000_000L))
+        assertEquals(-1, FfmpegFormats.estimateAverageBitrateBps(1000L, 0L))
+        assertEquals(-1, FfmpegFormats.estimateAverageBitrateBps(-100L, 1_000_000L))
+        assertEquals(-1, FfmpegFormats.estimateAverageBitrateBps(1000L, -100L))
+    }
 }

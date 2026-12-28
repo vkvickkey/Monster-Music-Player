@@ -60,6 +60,18 @@ namespace {
 
 /** Longer timeout used only by the recovery thread itself and by destroy(). */
     constexpr auto kRecoveryLockTimeout = std::chrono::milliseconds(1000);
+
+    /** Frees [ctx] once both the Kotlin handle and any recovery thread have released it. */
+    void releaseOboeContext(OboeContext *ctx) {
+        if (ctx->refCount.fetch_sub(1, std::memory_order_acq_rel) == 1) {
+            free(ctx->conversionBuffer);
+            ctx->conversionBuffer = nullptr;
+            free(ctx->inputBuffer);
+            ctx->inputBuffer = nullptr;
+            delete ctx;
+            OBOE_LOGI("OboeContext destroyed");
+        }
+    }
 }  // namespace
 
 /** The Oboe format for a requested bit depth (0 = float). */
@@ -117,10 +129,21 @@ namespace {
         explicit MadMaxOboeErrorCallback(OboeContext *ctx) : mCtx(ctx) {}
 
         void onErrorAfterClose(oboe::AudioStream * /*oldStream*/, oboe::Result error) override {
+            if (mCtx->destroyed.load(std::memory_order_acquire)) return;
             OBOE_LOGW("onErrorAfterClose: stream closed due to error (%s) — scheduling recovery",
                       oboe::convertToText(error));
             mCtx->running.store(false);
-            std::thread(&MadMaxOboeErrorCallback::recover, mCtx).detach();
+            mCtx->refCount.fetch_add(1, std::memory_order_acq_rel);
+            OboeContext *ctx = mCtx;
+            try {
+                std::thread([ctx]() {
+                    recover(ctx);
+                    releaseOboeContext(ctx);
+                }).detach();
+            } catch (...) {
+                OBOE_LOGE("onErrorAfterClose: failed to spawn recovery thread");
+                releaseOboeContext(ctx);
+            }
         }
 
         /**
@@ -150,7 +173,9 @@ namespace {
             builder.setBufferCapacityInFrames(static_cast<int32_t>(
                     (static_cast<int64_t>(ctx->sampleRate) * ctx->targetMs * 2) / 1000));
 
-            if (ctx->safeBufferMode) {
+            if (ctx->safeBufferMode || ctx->forceOpenSl) {
+                // OpenSL ES has no true exclusive mode; avoid forcing LowLatency fast-mixer
+                // on non-BT routes so sample rates and buffering remain stable.
                 builder.setPerformanceMode(oboe::PerformanceMode::None)
                         ->setSharingMode(oboe::SharingMode::Shared);
             } else {
@@ -324,7 +349,8 @@ Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeCreate(
     std::shared_ptr<oboe::AudioStream> stream;
     const oboe::Result result = MadMaxOboeErrorCallback::openStream(ctx, &stream);
     if (result != oboe::Result::OK || !stream) {
-        delete ctx;
+        ctx->destroyed.store(true, std::memory_order_release);
+        releaseOboeContext(ctx);
         return 0L;
     }
     ctx->stream = stream;
@@ -735,7 +761,7 @@ Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeDestroy(
     auto *ctx = reinterpret_cast<OboeContext *>(handle);
     if (!ctx) return;
 
-    ctx->destroyed.store(true);
+    ctx->destroyed.store(true, std::memory_order_release);
     ctx->running.store(false);
 
     std::shared_ptr<oboe::AudioStream> stream;
@@ -746,7 +772,7 @@ Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeDestroy(
             ctx->stream.reset();
         } else {
             OBOE_LOGE("nativeOboeDestroy: could not acquire stream lock in time — "
-                      "freeing context without closing the stream");
+                      "releasing context without closing the stream");
         }
     }
 
@@ -755,12 +781,7 @@ Java_com_madmax_player_engine_processors_OboeOutputProcessor_nativeOboeDestroy(
         stream->close();
     }
 
-    free(ctx->conversionBuffer);
-    ctx->conversionBuffer = nullptr;
-    free(ctx->inputBuffer);
-    ctx->inputBuffer = nullptr;
-    delete ctx;
-    OBOE_LOGI("OboeContext destroyed");
+    releaseOboeContext(ctx);
 }
 
 /**

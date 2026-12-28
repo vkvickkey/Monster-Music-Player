@@ -434,7 +434,7 @@ object AudioPreferences {
     }
 
     fun isDitherEnabled(): Boolean {
-        return SharedPreferences.getSharedPreferences().getBoolean(DITHER, false)
+        return SharedPreferences.getSharedPreferences().getBoolean(DITHER, true)
     }
 
     /** One of `Dither.TYPE_*`: rectangular, triangular, high-pass triangular or a noise-shaped type. */
@@ -506,7 +506,7 @@ object AudioPreferences {
     }
 
     fun getResamplerType(): Int {
-        return SharedPreferences.getSharedPreferences().getInt(RESAMPLER_TYPE, RESAMPLER_TYPE_BUILT_IN)
+        return SharedPreferences.getSharedPreferences().getInt(RESAMPLER_TYPE, RESAMPLER_TYPE_SOX)
     }
 
     /** One of the RESAMPLER_QUALITY_* constants. */
@@ -542,28 +542,38 @@ object AudioPreferences {
     }
 
     /**
-     * Output backend is locked to [SINK_OPENSL] (`OpenSL ES Output`).
+     * Saves the user's chosen audio output sink, defaulting to [SINK_OPENSL] (`OpenSL ES Output`).
+     *
+     * @param sink One of [SINK_AUDIO_TRACK], [SINK_AAUDIO], [SINK_OBOE], or [SINK_OPENSL].
      */
     fun setOutputSink(sink: Int) {
-        SharedPreferences.getSharedPreferences().edit { putInt(OUTPUT_SINK, SINK_OPENSL) }
+        val valid = when (sink) {
+            SINK_AUDIO_TRACK, SINK_AAUDIO, SINK_OBOE, SINK_OPENSL -> sink
+            else -> SINK_OPENSL
+        }
+        SharedPreferences.getSharedPreferences().edit { putInt(OUTPUT_SINK, valid) }
     }
 
     /**
-     * Returns the single Android audio output sink: [SINK_OPENSL] (`OpenSL ES Output`).
+     * Returns the chosen Android audio output sink, defaulting to [SINK_OPENSL].
      */
-    fun getOutputSink(): Int = SINK_OPENSL
+    fun getOutputSink(): Int {
+        val sink = SharedPreferences.getSharedPreferences().getInt(OUTPUT_SINK, SINK_OPENSL)
+        return if (sink == SINK_AUDIO_TRACK || sink == SINK_AAUDIO || sink == SINK_OBOE || sink == SINK_OPENSL) sink
+        else SINK_OPENSL
+    }
 
-    /** AAudio selection is disabled; MadMax uses OpenSL ES Output only. */
-    fun isAaudioEnabled(): Boolean = false
+    /** Convenience check — true when the user chose the AAudio output path. */
+    fun isAaudioEnabled(): Boolean = getOutputSink() == SINK_AAUDIO
 
-    /** Generic Oboe selection is disabled; MadMax uses OpenSL ES Output only. */
-    fun isOboeEnabled(): Boolean = false
+    /** Convenience check — true when the user chose the Oboe output path. */
+    fun isOboeEnabled(): Boolean = getOutputSink() == SINK_OBOE
 
-    /** Always true: MadMax uses OpenSL ES Output exclusively. */
-    fun isOpenSlEnabled(): Boolean = true
+    /** Convenience check — true when the user chose OpenSL ES (Oboe on its OpenSL ES backend). */
+    fun isOpenSlEnabled(): Boolean = getOutputSink() == SINK_OPENSL
 
-    /** Always true: OpenSL ES Output runs through the native stream with float DSP. */
-    fun isDirectOutputSelected(): Boolean = true
+    /** AAudio, Oboe or OpenSL ES: an output MadMax drives itself, with its DSP running on float. */
+    fun isDirectOutputSelected(): Boolean = isAaudioEnabled() || isOboeEnabled() || isOpenSlEnabled()
 
     /**
      * Output buffer for Oboe, AAudio and OpenSL ES in milliseconds, one of

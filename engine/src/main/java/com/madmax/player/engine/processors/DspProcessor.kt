@@ -471,6 +471,21 @@ class DspProcessor(
     }
 
     /**
+     * 4-band Musical Balance (Beat/percussion, Bass, Harmonic filler, Melody/lead), each in dB
+     * clamped to [-12, +12]. All zero = exact bypass.
+     */
+    fun setMusicalBalance(beatDb: Float, bassDb: Float, harmonyDb: Float, melodyDb: Float) {
+        if (nativeHandle == 0L) return
+        nativeDspSetMusicalBalance(
+                nativeHandle,
+                beatDb.coerceIn(-12f, 12f),
+                bassDb.coerceIn(-12f, 12f),
+                harmonyDb.coerceIn(-12f, 12f),
+                melodyDb.coerceIn(-12f, 12f)
+        )
+    }
+
+    /**
      * Returns true when all 10 band gains plus bass and treble gains are all within
      * the flat threshold, i.e., no EQ coloration would be applied regardless of the
      * [eqEnabled] flag. Useful for optimizing UI state display.
@@ -664,6 +679,7 @@ class DspProcessor(
 
     private external fun nativeDspSetLeveler(handle: Long, enabled: Boolean, amount: Float, targetDb: Float)
     private external fun nativeDspSetLevelerInputGain(handle: Long, gain: Float)
+    private external fun nativeDspSetMusicalBalance(handle: Long, beatDb: Float, bassDb: Float, harmonyDb: Float, melodyDb: Float)
 
     /**
      * Frees all resources owned by the native [DspContext]. The bound [FFTContext] is

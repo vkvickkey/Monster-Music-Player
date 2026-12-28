@@ -270,13 +270,16 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
     private var cachedSongList: List<Audio> = emptyList()
 
     /**
-     * Tracks whether we are currently in a silent FFmpeg fallback retry for a failed track.
-     * When true the next decoding error on the same item is treated as a final failure,
-     * the original decoder is restored and the track is skipped.
+     * Tracks whether we are currently in a silent fallback retry (either FFmpeg or Android
+     * platform decoder) for a failed track. When true the next decoding error on the same item
+     * is treated as a final failure, the original decoder is restored and the track is skipped.
      */
+    private var decoderFallbackActive = false
+
+    /** True only when the active fallback retry is specifically using FFmpeg (for Audio Info). */
     private var ffmpegFallbackActive = false
 
-    /** The [MediaItem] that triggered the decoding error we are retrying via FFmpeg. */
+    /** The [MediaItem] that triggered the decoding error we are retrying via fallback. */
     private var ffmpegFallbackItem: MediaItem? = null
 
     /** The decoder the user had configured before a fallback attempt was started. */
@@ -759,18 +762,23 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
     }
 
     /**
-     * Silently retries [failedItem] using the FFmpeg extension decoder.
+     * Silently retries [failedItem] using [fallbackDecoder] (FFmpeg when primary was
+     * Android/Automatic, or Android platform decoder when primary was FFmpeg).
      *
      * The full queue and playback position are preserved; only the renderer mode is changed.
      * The preference store is NOT modified so the user's chosen decoder is kept intact.
      * If [failedItem] is null the call is a no-op (track already gone).
      */
-    private fun retryWithFfmpegFallback(failedItem: MediaItem?) {
+    private fun retryWithDecoderFallback(failedItem: MediaItem?, fallbackDecoder: Int) {
         if (failedItem == null) {
-            Log.w(TAG, "retryWithFfmpegFallback: no failed item, aborting.")
+            Log.w(TAG, "retryWithDecoderFallback: no failed item, aborting.")
+            decoderFallbackActive = false
             ffmpegFallbackActive = false
             return
         }
+
+        val fallbackExtensionMode = DecoderPolicy.extensionMode(fallbackDecoder)
+        val fallbackName = if (fallbackDecoder == AudioPreferences.FFMPEG) "FFmpeg" else "Android platform"
 
         val mediaItems = (0 until player.mediaItemCount).map { player.getMediaItemAt(it) }
         val currentIndex = player.currentMediaItemIndex
@@ -788,37 +796,37 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
          */
         val wasPlayWhenReady = player.playWhenReady || MediaPlaybackManager.isPlaybackActive()
 
-        // Temporarily force the FFmpeg extension without touching user preferences.
-        renderersFactory?.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
+        // Temporarily switch renderer mode without touching user preferences.
+        renderersFactory?.setExtensionRendererMode(fallbackExtensionMode)
 
         playerManager.release()
 
-        buildPlayerWithExtensionMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
+        buildPlayerWithExtensionMode(fallbackExtensionMode)
 
         // Re-attach the session before touching the new player: between release() and this
         // line the session still references the player that was just torn down, and any
         // command arriving in that window (notification, widget, MediaController) is lost.
         val rebuiltPlayer = playerManager.getSessionPlayer() ?: run {
-            Log.w(TAG, "FFmpeg fallback: rebuilt player unavailable, aborting.")
+            Log.w(TAG, "Decoder fallback ($fallbackName): rebuilt player unavailable, aborting.")
             return
         }
         mediaSession?.player = rebuiltPlayer
 
         if (mediaItems.isEmpty()) {
-            Log.w(TAG, "FFmpeg fallback: no media items to restore.")
+            Log.w(TAG, "Decoder fallback ($fallbackName): no media items to restore.")
             return
         }
 
         // Keep the position the user was at. The buffer belonged to the discarded player,
-        // but the file itself is decoded from scratch by FFmpeg, so seeking is safe and
-        // avoids the jump back to 0:00 that made the fallback look like a restart.
+        // but the file itself is decoded from scratch by the fallback decoder, so seeking is
+        // safe and avoids the jump back to 0:00 that made the fallback look like a restart.
         player.setMediaItems(mediaItems, currentIndex, resumePosition)
         player.playWhenReady = wasPlayWhenReady
         player.prepare()
 
         Log.i(
-                TAG, "FFmpeg fallback: re-trying '${failedItem.mediaId}' at ${resumePosition}ms " +
-                "with FFmpeg (playWhenReady=$wasPlayWhenReady)."
+                TAG, "Decoder fallback: re-trying '${failedItem.mediaId}' at ${resumePosition}ms " +
+                "with $fallbackName (playWhenReady=$wasPlayWhenReady)."
         )
     }
 
@@ -1208,9 +1216,10 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
 
                     val failedItem = player.currentMediaItem
 
-                    if (ffmpegFallbackActive) {
-                        // FFmpeg also failed – give up, restore original decoder and skip.
-                        Log.w(TAG, "FFmpeg fallback also failed for '${failedItem?.mediaId}', skipping track and restoring decoder.")
+                    if (decoderFallbackActive) {
+                        // Fallback decoder also failed – give up, restore original decoder and skip.
+                        Log.w(TAG, "Fallback decoder also failed for '${failedItem?.mediaId}', skipping track and restoring decoder.")
+                        decoderFallbackActive = false
                         ffmpegFallbackActive = false
                         ffmpegFallbackItem = null
                         // Notify user that the track could not be played by any available decoder.
@@ -1221,17 +1230,20 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                         // Restore user's original decoder choice silently (no pref write – just engine mode).
                         restoreDecoderMode(preFallbackDecoder)
                         skipOrRestartTrack()
-                    } else if (AudioPreferences.isFallbackToSoftwareDecoderEnabled()
-                            && AudioPreferences.getAudioDecoder() != AudioPreferences.FFMPEG) {
-                        // Primary decoder failed and fallback is enabled – try FFmpeg silently.
-                        Log.i(TAG, "Primary decoder failed; silently retrying '${failedItem?.mediaId}' with FFmpeg.")
-                        preFallbackDecoder = AudioPreferences.getAudioDecoder()
-                        ffmpegFallbackActive = true
+                    } else if (AudioPreferences.isFallbackToSoftwareDecoderEnabled()) {
+                        // Primary decoder failed and fallback is enabled – try the alternate decoder silently.
+                        val currentDecoder = AudioPreferences.getAudioDecoder()
+                        val fallbackDecoder = DecoderPolicy.fallbackDecoder(currentDecoder)
+                        Log.i(TAG, "Primary decoder ($currentDecoder) failed; silently retrying '${failedItem?.mediaId}' with fallback decoder ($fallbackDecoder).")
+                        preFallbackDecoder = currentDecoder
+                        decoderFallbackActive = true
+                        ffmpegFallbackActive = (fallbackDecoder == AudioPreferences.FFMPEG)
                         ffmpegFallbackItem = failedItem
-                        retryWithFfmpegFallback(failedItem)
+                        retryWithDecoderFallback(failedItem, fallbackDecoder)
                     } else {
-                        // Fallback disabled, or already on FFmpeg – just skip.
-                        Log.w(TAG, "Skipping track (fallback disabled or already using FFmpeg).")
+                        // Fallback disabled – just skip.
+                        Log.w(TAG, "Skipping track (decoder fallback disabled).")
+                        decoderFallbackActive = false
                         ffmpegFallbackActive = false
                         ffmpegFallbackItem = null
                         // Notify user why the track was skipped.
@@ -1266,8 +1278,9 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             playerManager.activePlayer?.let { scrobbleBroadcaster.update(MediaPlaybackManager.getCurrentSong(), it.isPlaying) }
             // If a track transition happened naturally (not via fallback retry), clear any stale fallback state.
-            if (ffmpegFallbackActive && mediaItem != ffmpegFallbackItem) {
+            if (decoderFallbackActive && mediaItem != ffmpegFallbackItem) {
                 Log.d(TAG, "Track transitioned away from fallback item; restoring original decoder and clearing fallback state.")
+                decoderFallbackActive = false
                 ffmpegFallbackActive = false
                 ffmpegFallbackItem = null
                 restoreDecoderMode(preFallbackDecoder)
@@ -1987,16 +2000,32 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
             currentOutputDevice = it
         }
 
-        // Track metadata from the compressed source format
+        val mediaId = player.currentMediaItem?.mediaId
+        val audioId = mediaId?.toLongOrNull()
+        val audio = audioId?.let { id -> cachedSongList.find { it.id == id } }
+            ?: MediaPlaybackManager.getCurrentSong()
+
+        // Track metadata from the compressed source format, falling back to library metadata
+        // when Media3 reports NO_VALUE for compressed streams (e.g. FLAC, ALAC, APE, DSF, MP3).
         val trackFormat = mimeTypeToFormatString(inputFormat?.containerMimeType ?: inputFormat?.sampleMimeType)
-        val bitDepth = when {
+        val bitDepth: Int = when {
             inputFormat?.pcmEncoding != null && inputFormat.pcmEncoding != Format.NO_VALUE -> {
                 pcmEncodingToBitDepth(inputFormat.pcmEncoding)
             }
+            audio != null && audio.bitPerSample > 0 -> audio.bitPerSample.toInt()
             else -> 16
         }
-        val sampleRateHz = inputFormat?.sampleRate?.takeIf { it > 0 } ?: 0
-        val bitrateKbps = (inputFormat?.bitrate?.takeIf { it != Format.NO_VALUE } ?: 0) / 1000
+        val sampleRateHz: Int = inputFormat?.sampleRate?.takeIf { it > 0 }
+            ?: audio?.sampleRate?.takeIf { it > 0 }?.toInt()
+            ?: 0
+        val bitrateKbps: Int = (inputFormat?.bitrate?.takeIf { it != Format.NO_VALUE && it > 0 }?.div(1000))
+            ?: audio?.bitrate?.takeIf { it > 0 }?.toInt()
+            ?: audio?.let { a ->
+                val estBps = com.madmax.player.core.ffmpeg.FfmpegFormats.estimateAverageBitrateBps(
+                        a.size, a.duration * 1000L)
+                if (estBps > 0) estBps / 1000 else 0
+            }
+            ?: 0
         val channels = inputFormat?.channelCount?.takeIf { it > 0 } ?: 0
 
         // Decoder info
@@ -2141,16 +2170,7 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
         val effectiveInRate = inputSampleRate
         val effectiveOutRate = outputSampleRate
 
-        // MadMax uses OpenSL ES Output as its single Android output path.
-        val audioOutputMode = when {
-            UsbDacManager.isActive -> "USB DAC (Direct)"
-            MadMaxAudioSink.isOboeStreamActive -> "OpenSL ES Output"
-            else -> "OpenSL ES Output (fallback)"
-        }
-
-        val mediaId = player.currentMediaItem?.mediaId
-        val audioId = mediaId?.toLongOrNull()
-        val audio = audioId?.let { id -> cachedSongList.find { it.id == id } }
+        val audioOutputMode = MadMaxAudioSink.activeApiName
 
         val bitPerfectNow = playerManager.sharedMixer.outputPolicy?.isBitPerfect == true
         // Bit-perfect output skips ReplayGain, so none is applied then.
@@ -2255,8 +2275,14 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
                 else -> "MadMax Native Sinc"
             }
         }
+        val requestedOutput = when (AudioPreferences.getOutputSink()) {
+            AudioPreferences.SINK_AAUDIO -> "AAudio"
+            AudioPreferences.SINK_OBOE -> "Oboe"
+            AudioPreferences.SINK_AUDIO_TRACK -> "AudioTrack"
+            else -> "OpenSL ES Output"
+        }
         val requestedVsActual = RequestedActual.rows(
-                RequestedActual.Row("Output", if (isDirectUsbPath) "USB DAC (Direct)" else "OpenSL ES Output",
+                RequestedActual.Row("Output", if (isDirectUsbPath) "USB DAC (Direct)" else requestedOutput,
                         audioOutputMode),
                 RequestedActual.Row("Sample rate", RequestedActual.rate(outputSampleRate), RequestedActual.rate(when {
                     isDirectUsbPath -> usbFormat?.pipelineRate ?: 0
@@ -2517,12 +2543,35 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
         fileExtrasJob?.cancel()
         fileExtrasJob = serviceScope.launch(Dispatchers.IO) {
             val artwork = try {
-                val retriever = MediaMetadataRetriever()
-                try {
-                    retriever.setDataSource(applicationContext, uri.toUri())
-                    if (retriever.embeddedPicture != null) "Embedded" else "None embedded"
-                } finally {
-                    retriever.release()
+                val parsedUri = uri.toUri()
+                val tagLibArt = try {
+                    val pfd = when (parsedUri.scheme) {
+                        android.content.ContentResolver.SCHEME_CONTENT ->
+                            applicationContext.contentResolver.openFileDescriptor(parsedUri, "r")
+                        android.content.ContentResolver.SCHEME_FILE, null ->
+                            parsedUri.path?.let {
+                                android.os.ParcelFileDescriptor.open(
+                                        java.io.File(it), android.os.ParcelFileDescriptor.MODE_READ_ONLY)
+                            }
+                        else -> null
+                    }
+                    pfd?.use {
+                        com.madmax.player.repository.metadata.TagLibBridge.nativeExtractArtworkFromFd(it.fd)
+                            ?.isNotEmpty() == true
+                    }
+                } catch (_: Throwable) {
+                    null
+                }
+                if (tagLibArt == true) {
+                    "Embedded"
+                } else {
+                    val retriever = MediaMetadataRetriever()
+                    try {
+                        retriever.setDataSource(applicationContext, parsedUri)
+                        if (retriever.embeddedPicture != null) "Embedded" else "None embedded"
+                    } finally {
+                        retriever.release()
+                    }
                 }
             } catch (e: Exception) {
                 ""
@@ -3089,5 +3138,11 @@ class MadMaxPlayerService : MediaLibraryService(), SharedPreferences.OnSharedPre
         if (EffectsPreferences.isSpatialEnabled()) add("Spatial Audio ${EffectsPreferences.getSpatialAmount()}%")
         if (EffectsPreferences.isLevelerEnabled()) add("Volume Leveler ${EffectsPreferences.getLevelerAmount()}%")
         if (EffectsPreferences.isBassEnhanceEnabled()) add("Bass Enhance ${EffectsPreferences.getBassEnhanceAmount()}%")
+        com.madmax.player.core.dsp.MusicalBalance.summary(
+                EffectsPreferences.getMusicalBeatDb(),
+                EffectsPreferences.getMusicalBassDb(),
+                EffectsPreferences.getMusicalHarmonyDb(),
+                EffectsPreferences.getMusicalMelodyDb()
+        )?.let { add(it) }
     }
 }

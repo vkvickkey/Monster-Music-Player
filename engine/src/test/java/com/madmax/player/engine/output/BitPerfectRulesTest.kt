@@ -43,6 +43,16 @@ class BitPerfectRulesTest {
     }
 
     @Test
+    fun multichannelTrackRefusesBitPerfectWhenStereoDownmixIsForced() {
+        assertNull(BitPerfectRules.channelRefusal(forceStereo = false, channels = 6))
+        assertNull(BitPerfectRules.channelRefusal(forceStereo = true, channels = 2))
+        assertNull(BitPerfectRules.channelRefusal(forceStereo = true, channels = 1))
+        val reason = BitPerfectRules.channelRefusal(forceStereo = true, channels = 6)
+        assertNotNull(reason)
+        assertTrue(reason!!.contains("6-channel"))
+    }
+
+    @Test
     fun depthClassSplitsAtSixteenBits() {
         assertFalse(BitPerfectRules.isDeep(0))
         assertFalse(BitPerfectRules.isDeep(16))

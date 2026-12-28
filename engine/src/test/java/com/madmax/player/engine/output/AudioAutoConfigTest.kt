@@ -52,13 +52,24 @@ class AudioAutoConfigTest {
     }
 
     @Test
-    fun bluetoothNeverGetsHiResOrRateSwitching() {
+    fun hiResBluetoothGetsHiResWithoutRateSwitching() {
         val s = AudioAutoConfig.recommend(
                 input(OutputKind.BLUETOOTH, intArrayOf(44_100, 48_000, 96_000), highRes = true)).settings
         assertEquals(SampleRatePolicy.FOLLOW_TRACK, s.outputSampleRate)
-        assertEquals(false, s.hiresOutput)
+        assertEquals(true, s.hiresOutput)
+        assertEquals(false, s.dither)
         assertEquals(false, s.gaplessRateSwitch)
         assertEquals(SampleRatePolicy.maskOf(44_100, 48_000, 96_000), s.allowedRatesMask)
+    }
+
+    @Test
+    fun standardBluetoothStays16BitWithDither() {
+        val s = AudioAutoConfig.recommend(
+                input(OutputKind.BLUETOOTH, intArrayOf(44_100, 48_000), highRes = false, mixer = 48_000)).settings
+        assertEquals(48_000, s.outputSampleRate)
+        assertEquals(false, s.hiresOutput)
+        assertEquals(true, s.dither)
+        assertEquals(false, s.gaplessRateSwitch)
     }
 
     @Test

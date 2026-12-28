@@ -28,6 +28,12 @@ object EffectsPreferences {
     const val LEVELER_AMOUNT = "effects_leveler_amount"
     const val LEVELER_TARGET = "effects_leveler_target"
 
+    // 4-band Musical Balance (dB, -12..+12; all 0 = exact bypass)
+    const val MB_BEAT_DB = "effects_mb_beat_db"
+    const val MB_BASS_DB = "effects_mb_bass_db"
+    const val MB_HARMONY_DB = "effects_mb_harmony_db"
+    const val MB_MELODY_DB = "effects_mb_melody_db"
+
     // --------------------------------------------------------------------------------------------- //
 
     /** Percent sliders: 0..100. */
@@ -45,7 +51,7 @@ object EffectsPreferences {
     const val DEFAULT_SPATIAL_AMOUNT = 50
     const val DEFAULT_SPATIAL_ROOM_SIZE = 40
     const val DEFAULT_BASS_ENHANCE_AMOUNT = 50
-    const val DEFAULT_BASS_ENHANCE_CUTOFF = 100
+    const val DEFAULT_BASS_ENHANCE_CUTOFF = 85
     const val DEFAULT_CLARITY_AMOUNT = 40
     const val DEFAULT_LOUDNESS_LEVEL = 60
     const val DEFAULT_LEVELER_AMOUNT = 50
@@ -63,7 +69,8 @@ object EffectsPreferences {
             BASS_ENHANCE_ENABLED, BASS_ENHANCE_AMOUNT, BASS_ENHANCE_CUTOFF,
             CLARITY_ENABLED, CLARITY_AMOUNT,
             LOUDNESS_ENABLED, LOUDNESS_LEVEL,
-            LEVELER_ENABLED, LEVELER_AMOUNT, LEVELER_TARGET
+            LEVELER_ENABLED, LEVELER_AMOUNT, LEVELER_TARGET,
+            MB_BEAT_DB, MB_BASS_DB, MB_HARMONY_DB, MB_MELODY_DB
     )
 
     // --------------------------------------------------------------------------------------------- //
@@ -90,6 +97,46 @@ object EffectsPreferences {
         setReverbOn(false)
         setLevelerEnabled(false)
         setBassEnhanceEnabled(false)
+        setLoudnessEnabled(false)
+        resetMusicalBalance()
+    }
+
+    /** Resets all four Musical Balance sliders to 0 dB (exact bypass). */
+    fun resetMusicalBalance() {
+        SharedPreferences.getSharedPreferences().edit {
+            putInt(MB_BEAT_DB, 0)
+            putInt(MB_BASS_DB, 0)
+            putInt(MB_HARMONY_DB, 0)
+            putInt(MB_MELODY_DB, 0)
+        }
+    }
+
+    fun getMusicalBeatDb(): Int =
+        SharedPreferences.getSharedPreferences().getInt(MB_BEAT_DB, 0).coerceIn(-12, 12)
+
+    fun setMusicalBeatDb(db: Int) {
+        SharedPreferences.getSharedPreferences().edit { putInt(MB_BEAT_DB, db.coerceIn(-12, 12)) }
+    }
+
+    fun getMusicalBassDb(): Int =
+        SharedPreferences.getSharedPreferences().getInt(MB_BASS_DB, 0).coerceIn(-12, 12)
+
+    fun setMusicalBassDb(db: Int) {
+        SharedPreferences.getSharedPreferences().edit { putInt(MB_BASS_DB, db.coerceIn(-12, 12)) }
+    }
+
+    fun getMusicalHarmonyDb(): Int =
+        SharedPreferences.getSharedPreferences().getInt(MB_HARMONY_DB, 0).coerceIn(-12, 12)
+
+    fun setMusicalHarmonyDb(db: Int) {
+        SharedPreferences.getSharedPreferences().edit { putInt(MB_HARMONY_DB, db.coerceIn(-12, 12)) }
+    }
+
+    fun getMusicalMelodyDb(): Int =
+        SharedPreferences.getSharedPreferences().getInt(MB_MELODY_DB, 0).coerceIn(-12, 12)
+
+    fun setMusicalMelodyDb(db: Int) {
+        SharedPreferences.getSharedPreferences().edit { putInt(MB_MELODY_DB, db.coerceIn(-12, 12)) }
     }
 
     // ---- Removal of the old FxSound preset layer ---------------------------------------------- //

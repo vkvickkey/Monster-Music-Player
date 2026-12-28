@@ -49,6 +49,16 @@ object BitPerfectRules {
         return "Active — USB exclusive driver: no DSP, ReplayGain, fades, DVC or software volume; $volume"
     }
 
+    /**
+     * Reason a multichannel track cannot claim bit-perfect when forced stereo downmix is enabled.
+     */
+    fun channelRefusal(forceStereo: Boolean, channels: Int): String? =
+        if (forceStereo && channels > 2) {
+            "forced stereo downmix is on for this $channels-channel track. Turn off Force Stereo Downmix for bit-perfect."
+        } else {
+            null
+        }
+
     /** True for a bit depth that a 16-bit stream would cut. */
     fun isDeep(bits: Int): Boolean = bits > 16
 }

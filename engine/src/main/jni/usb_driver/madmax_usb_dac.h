@@ -143,6 +143,11 @@ Java_com_madmax_player_engine_usb_UsbDacDriver_nativeGetPlaybackPositionUs(
         JNIEnv *env, jobject thiz,
         jint channelCount, jint sampleRate);
 
+/** Measured queued audio depth in microseconds, or -1 if the stream is inactive. */
+JNIEXPORT jlong JNICALL
+Java_com_madmax_player_engine_usb_UsbDacDriver_nativeGetBufferedLatencyUs(
+        JNIEnv *env, jobject thiz);
+
 #ifdef __cplusplus
 }
 #endif

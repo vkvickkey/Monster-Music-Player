@@ -138,14 +138,16 @@ class FfmpegExtractor(private val context: Context, private val uri: Uri) : Extr
         decimator = if (factor > 1) DsdPcmDecimator(d.channelCount, factor) else null
         val outputRate = d.sampleRate / factor
 
-        val format = Format.Builder()
+        val bitrateBps = FfmpegFormats.estimateAverageBitrateBps(d.fileSize, d.durationUs)
+        val formatBuilder = Format.Builder()
                 .setContainerMimeType(FfmpegFormats.mimeTypeForDemuxer(d.formatAndCodec.substringBefore('/')))
                 .setSampleMimeType(MimeTypes.AUDIO_RAW)
                 .setChannelCount(d.channelCount)
                 .setSampleRate(outputRate)
                 .setPcmEncoding(encoding)
                 .setMaxInputSize(OUTPUT_BUFFER_BYTES)
-                .build()
+        if (bitrateBps > 0) formatBuilder.setAverageBitrate(bitrateBps)
+        val format = formatBuilder.build()
 
         val track = extractorOutput.track(0, C.TRACK_TYPE_AUDIO)
         track.format(format)

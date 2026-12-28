@@ -8,4 +8,15 @@
     <string name="fx_amount">Amount</string>
     <string name="fx_all_off">Turn all effects off</string>
     <string name="fx_all_off_summary">Plain sound: only the equalizer stays</string>
+    <string name="mb_header">Volume control — Musical Balance</string>
+    <string name="mb_beat">Beat / percussion</string>
+    <string name="mb_beat_summary">Kicks, snares, hi-hats, and grooves that anchor time and energy</string>
+    <string name="mb_bass">Bass</string>
+    <string name="mb_bass_summary">Low-end weight and root movement that locks with the kick and grounds the chords</string>
+    <string name="mb_harmony">Harmonic filler</string>
+    <string name="mb_harmony_summary">Chords, pads, rhythm guitars, or arpeggios that set mood and fill the middle</string>
+    <string name="mb_melody">Melody / lead</string>
+    <string name="mb_melody_summary">Vocals, hooks, or solo lines that carry the main focus</string>
+    <string name="mb_reset">Reset Musical Balance</string>
+    <string name="mb_reset_summary">Returns all four musical balance controls to 0 dB</string>
 </resources>

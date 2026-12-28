@@ -6,6 +6,7 @@ import com.madmax.player.BuildConfig
 import com.madmax.player.R
 import com.madmax.player.enums.PreferenceType
 import com.madmax.player.models.Preference
+import com.madmax.player.ui.preferences.sub.DeviceTestingFragment
 import kotlinx.coroutines.launch
 
 /**
@@ -83,8 +84,19 @@ internal fun BasePreferenceFragment.buildAboutPanel(): List<Preference> {
             onPreferenceAction = { _, _ -> diagnosticsLauncher.launch("madmax-diagnostics.txt") }
     )
 
+    val deviceTesting = Preference(
+            title = R.string.device_testing_title,
+            summary = R.string.device_testing_summary,
+            icon = -1,
+            type = PreferenceType.PANEL,
+            onPreferenceAction = { _, _ ->
+                openFragment(DeviceTestingFragment.newInstance(), DeviceTestingFragment.TAG)
+            }
+    )
+
     preferences.add(appHeader)
     preferences.add(appVersion)
+    preferences.add(deviceTesting)
     preferences.add(backupHeader)
     preferences.add(exportSettings)
     preferences.add(importSettings)

@@ -90,8 +90,11 @@ class PlaybackInfo : ScopedBottomSheetFragment() {
                         } else {
                             getString(R.string.never_played)
                         }
-                        binding.lastPlayedRelative.text = TimeUtils.getLocalizedRelativeTime(
-                                stat.lastPlayed, LocaleUtils.getAppLocale())
+                        binding.lastPlayedRelative.text = if (stat.lastPlayed > 0) {
+                            TimeUtils.getLocalizedRelativeTime(stat.lastPlayed, LocaleUtils.getAppLocale())
+                        } else {
+                            "—"
+                        }
                     } else {
                         // If there are no stats yet (or they were just cleared), show zeroes
                         binding.playCount.text = 0.toString()

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="device_testing_title">Device Testing</string>
+    <string name="device_testing_summary">Interactive real-device validation center for all checklist sections, PASS/FAIL/BLOCKED tracking, Signal Test, and report export.</string>
+    <string name="device_testing_loading">Loading checklist…</string>
+    <string name="device_testing_run_signal">Signal Test</string>
+    <string name="device_testing_export">Export</string>
+    <string name="device_testing_reset">Reset</string>
+    <string name="device_testing_reset_confirm">Clear all saved device test results for this phone? Audio settings will not be changed.</string>
+    <string name="device_testing_search_hint">Search test ID, section, or description…</string>
+    <string name="device_testing_dsd_warning">Safety warning: DoP / native DSD requires a compatible USB DAC. Keep volume low before starting.</string>
+    <string name="device_testing_actual_hint">Actual result observed on this device</string>
+    <string name="device_testing_notes_hint">Notes / error details / log reference</string>
+</resources>

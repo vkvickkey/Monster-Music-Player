@@ -51,7 +51,8 @@ object AlbumArtPreferences {
     const val PLAYER_BACKDROP_BLUR = "player_backdrop_blur"
 
     fun getPlayerBackdropStyle(): Int = com.madmax.player.core.ui.PlayerBackdrop.styleOrDefault(
-            SharedPreferences.getSharedPreferences().getInt(PLAYER_BACKDROP_STYLE, 0))
+            SharedPreferences.getSharedPreferences().getInt(PLAYER_BACKDROP_STYLE,
+                    com.madmax.player.core.ui.PlayerBackdrop.STYLE_GRADIENT))
 
     fun setPlayerBackdropStyle(style: Int) {
         SharedPreferences.getSharedPreferences().edit().putInt(PLAYER_BACKDROP_STYLE, style).apply()

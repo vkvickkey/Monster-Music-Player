@@ -10,8 +10,8 @@ class SkinsTest {
     fun proximaSkinUsesItsOwnPlayerAndPowerampKeepsTheChosenOne() {
         assertEquals(Skins.PLAYER_PROXIMA, Skins.playerStyle(Skins.SKIN_PROXIMA, chosenStyle = 3))
         assertEquals(3, Skins.playerStyle(Skins.SKIN_POWERAMP, chosenStyle = 3))
-        assertEquals(4, Skins.playerStyle(99, chosenStyle = 4))   // unknown skin: Poweramp-style
-        assertEquals(Skins.SKIN_POWERAMP, Skins.skinOrDefault(7))
+        assertEquals(4, Skins.playerStyle(99, chosenStyle = 4))
+        assertEquals(Skins.SKIN_PROXIMA, Skins.skinOrDefault(7))
     }
 
     @Test

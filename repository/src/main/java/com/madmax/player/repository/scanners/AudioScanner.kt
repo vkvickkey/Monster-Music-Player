@@ -33,9 +33,21 @@ class AudioScanner {
         /** Formats Media3 (plus MadMax's AIFF extractor) can always play. */
         private val AUDIO_EXTENSIONS = hashSetOf(
                 "mp3", "m4a", "m4b", "aac", "flac", "mid", "xmf", "mxmf",
-                "rtttl", "rtx", "ota", "imy", "ogg", "opus", "wav", "alac",
-                "aiff", "aif", "aifc", "pcm", "mka"
+                "rtttl", "rtx", "ota", "imy", "ogg", "oga", "opus", "wav", "alac",
+                "aiff", "aif", "aifc", "pcm", "mka",
+                "ac3", "eac3", "ec3"
         )
+
+        /**
+         * Raw elementary surround streams not supported as standalone files because the
+         * bundled Media3/FFmpeg build lacks dedicated raw DTS/TrueHD extractors (BUG-17).
+         * Containerized streams inside `.mka`/`.mp4` remain indexed and playable when a
+         * device decoder exists.
+         */
+        internal val UNSUPPORTED_RAW_SURROUND_EXTENSIONS = hashSetOf("dts", "thd", "truehd")
+
+        /** Uncompressed DSD handled directly by MadMax's Kotlin DsdExtractor (no FFmpeg needed). */
+        private val DSD_EXTENSIONS = hashSetOf("dsf", "dff")
 
         /** Video containers that often hold audio only; scanned unless the user turns it off. */
         private val VIDEO_CONTAINER_EXTENSIONS = hashSetOf("ts", "webm")
@@ -56,9 +68,10 @@ class AudioScanner {
          * modules (MOD, S3M, XM, IT, ...) when it includes libopenmpt. Without them those files
          * cannot play, so they are kept out of the library.
          */
-        private fun isAudioExtension(ext: String): Boolean {
+        internal fun isAudioExtension(ext: String): Boolean {
             val lower = ext.lowercase()
             return AUDIO_EXTENSIONS.contains(lower) ||
+                    DSD_EXTENSIONS.contains(lower) ||
                     (lower in VIDEO_CONTAINER_EXTENSIONS && LibraryPreferences.isScanVideoContainers()) ||
                     (lower in FfmpegFormats.EXTENSIONS && FfmpegSupport.isAvailable) ||
                     (lower in TrackerFormats.EXTENSIONS && OpenMptSupport.isAvailable)
